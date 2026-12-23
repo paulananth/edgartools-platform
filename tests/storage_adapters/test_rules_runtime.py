@@ -113,6 +113,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
             assert (version, latest["schema_version"]) == (2, "2")
             assert reading_at(conn, "invented.source", 1)[1]["schema_version"] == "1"
             assert registry.first_contracts(conn, ["invented.source"])["invented.source"]["schema_version"] == "1"
+            assert registry.counts(conn) == (1, 2)
         with pytest.raises(ValueError, match="A Dataset Contract names provider"), owner.begin() as conn:
             register_dataset(conn, "invented.other", "invented-registry", {k: v for k, v in contract.items()
                                                                            if k != "provider"})

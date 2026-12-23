@@ -163,7 +163,7 @@ Keep link keys, record keys and dates needed by the fact. Record any additional 
 
 **No silver column holds JSON**: a list a row owns is a child table keyed on the parent's key
 and a position (`may_be_empty: true` on its snapshot spec when the parent can own none); a fixed set of words or
-properties is typed columns. A spec redesigned this way keeps its table name once the store's owner drops the old table and its `config.table_spec` row.
+properties is typed columns. A spec redesigned this way keeps its table name once the store's owner drops the old table and its registered spec.
 
 A part that looks like two classes is usually two parts: a code list inside a
 master file is reference data plus a master attribute that holds its codes.
@@ -314,7 +314,7 @@ The spec is advice; this skill does not build the table. Name the table and its 
 
 - **Source-key link:** Declare the master kind and Dataset Contract source
   code; store the source key on the fact. At read time, join
-  `silver.master_binding` on the source code and key to resolve the master ID.
+  the master binding on the source code and key to resolve the master ID.
   That ID is not a stored fact column.
 - **A fact every row repeats about the master** (a category, a country, a
   currency the instrument is in) is a master field, so it must reach MDM: the

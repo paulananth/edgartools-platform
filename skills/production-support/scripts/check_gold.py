@@ -78,11 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     import load_jobs
     import readiness
     import snowflake.connector
-    from sqlalchemy import text
 
     from bezalel.database_connections import store_engine
 
     from bezalel.gold import views
+    from bezalel.mastering.links import held_back
     from bezalel.mdm import identifier_types
 
     config = views.load()
@@ -115,9 +115,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # Each link resolves its declared share of the keys given, the held-back keys left out.
         with store_engine("silver").connect() as store:
-            held = {}
-            for namespace, value in store.execute(text("select namespace, value from silver.held_back_identifier")):
-                held.setdefault(namespace, set()).add(value)
+            held = held_back(store)
         report["links"] = {}
         for link in links(config):
             view_columns = columns.get(link["view"], {})

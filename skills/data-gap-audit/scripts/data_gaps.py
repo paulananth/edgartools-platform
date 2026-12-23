@@ -186,8 +186,10 @@ def ordered(types, times):
 
 
 def no_master_question(table, column, kinds):
+    from bezalel.mastering.links import HELD_BACK
+
     return (f"How many rows of {table} have a {column} that no single {kinds} master holds (no master, or more than one), "
-            f"leaving out the values listed in the held_back_identifier table?")
+            f"leaving out the values listed in the {HELD_BACK} table?")
 
 
 def located(source, schema):

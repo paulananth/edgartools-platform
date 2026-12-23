@@ -272,7 +272,7 @@ prepared statement whose plan was chosen for a different list size.
 
 **Build a derived table only for a named reader.** Before a load or its finish builds one, name what reads it, and read the
 store's own statistics to see that it does. A table no load, view or question reads costs every load its time and its space.
-A master is found by name through AutoOntology and by identifier through `golden_record_identifier`. In a load only the
+A master is found by name through AutoOntology and by identifier through the golden record's identifiers. In a load only the
 source extract and the merge read the rules; a silver table's writer reads its own spec. Code builds a rules file's name as it runs (`<member>-<format>.yaml`), so a search for the
 name does not show it unread: take it away and run every test CI runs.
 
@@ -391,7 +391,7 @@ Reuse checked branches only while their inputs and evidence match; reopen only d
 Hand supported configuration to [Data Onboarding](../data-onboarding/SKILL.md) or [Refining Rules](REFINING-RULES.md); link a separately scoped case for a demonstrated engine or store gap. Send recovery of a frozen run to [Data Operations](../data-operations/OPERATIONALIZE.md#resume-from-the-source-log) with its run ID, not a copy of control state.
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
-assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by
+assertion id and publication key. Silver rows: column by column, without the load time; the master binding by
 how many keys find a master. Links: each master and assertion id mapped to the records it holds, and each evidence
 list sorted, since it keeps store order. Build the links (`silver links`) after the kinds they point to are mastered. Two full loads side by side on one laptop share its memory, so
 each runs slower than alone; say the pair's time.

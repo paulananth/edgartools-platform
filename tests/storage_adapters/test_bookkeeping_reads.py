@@ -189,3 +189,34 @@ def test_original_work_keys_are_exact_under_default_collations(control_tables):
         add_work(owner, models, rid, key=key, ordinal=0)
         assert storage.work(runtime, rid, step="read", key=key)[0]["unit_key"] == key
         assert storage.work(runtime, rid, step="read", key=other) == []
+
+
+def test_a_load_profile_counts_units_and_errors_and_times_the_journal(control_tables):
+    owner, runtime, models = control_tables
+    rid, _ = add_run(owner, models, state="running")
+    add_work(owner, models, rid, key="a", ordinal=0)
+    add_work(owner, models, rid, key="b", ordinal=1)
+    work, outbox = models["work_item"], models["journal_outbox"]
+    began = datetime(2030, 1, 1, tzinfo=UTC)
+    with owner.begin() as conn:
+        conn.execute(work.update().where(work.c.run_id == rid, work.c.unit_key == "b").values(error="invented failure"))
+        for seconds in (0, 5):
+            conn.execute(outbox.insert(), dict(event_id=str(uuid4()), run_id=rid, step="read", created_at=began
+                                               + timedelta(seconds=seconds), **_outbox_rest(outbox)))
+
+    assert [(step, position, units) for step, position, _, units in storage.unit_states(runtime, rid)] == [("read", 0, 2)]
+    assert [(step, error, units) for step, _, error, units in storage.unit_errors(runtime, rid)] == [
+        ("read", "invented failure", 1)]
+    (step, events, first, last), = storage.journal_steps(runtime, rid)
+    assert (step, events, (last - first).total_seconds()) == ("read", 2, 5.0)
+    runs, since, now = storage.running_since(runtime, rid)
+    assert runs == 1 and since is not None and now is not None
+    done, _ = add_run(owner, models, at=datetime(2031, 1, 1, tzinfo=UTC))
+    assert str(storage.latest_complete(runtime)) == done and storage.latest_complete(runtime, size=999) is None
+
+
+def _outbox_rest(outbox):
+    """The outbox's other required columns, with a value of each one's type."""
+    given = {"event_id", "run_id", "step", "created_at"}
+    return {column.name: {} if "JSON" in str(column.type).upper() or column.type.__class__.__name__ == "ExactJSON" else "x"
+            for column in outbox.columns if column.name not in given and not column.nullable}

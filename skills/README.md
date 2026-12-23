@@ -12,6 +12,9 @@ Install every skill for Claude, Codex and Grok from this checkout with
 copies them instead: `bezalel skill install`. On Windows, `skills\install.ps1` installs the
 prerequisites, the command line and the skills in one run.
 
+**A skill hardcodes nothing** (operator, 2026-12-23): it names no table, schema, list or count. Its text points at the
+file or command that holds the name, and its scripts call the platform for what they read.
+
 ## Lifecycle role map
 
 Role names organize existing skills; they do not add authority. Follow each skill's trigger and handoff. Start at [data-platform](data-platform/SKILL.md) when the platform phase is unclear. This repository's exact store boundaries override generic Medallion labels: captured files are Bronze; MDM owns masters; RDM owns code sets; Silver holds source facts; consumers use the configured mirror and, when required, Gold transformations. See [aws-snowflake-operations](aws-snowflake-operations/SKILL.md).

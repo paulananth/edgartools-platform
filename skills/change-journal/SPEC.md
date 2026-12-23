@@ -41,7 +41,7 @@ The full warehouse distribution still carries its other commands' dependencies.
 No container rollout or package publication is included in this refactor.
 
 On PostgreSQL, the `journal` schema contains exactly one append-only
-`journal_event` table. Checksummed migrations
+event table (`bezalel/change_journal/migrations/schema.sql`). Checksummed migrations
 are recorded in its schema comment. Migration and runtime connections are
 separate. Runtime has only schema usage and bounded append/read functions;
 direct table/sequence privileges and mutation functions are refused.
@@ -75,7 +75,7 @@ manifests and the producer's verified checks, not an event listing.
 ## Transaction and recovery boundaries
 
 At unit grain, Bookkeeping's verified progress, checkpoint advancement
-and control delivery intent commit together. Resource checkpoints use the same `run_progress` table: their
+and control delivery intent commit together. Resource checkpoints use the same run progress table: their
 leased resource is unique across runs, and each frozen unit names its expected
 prior `revision` and `position` in `cursor.resource_checkpoint`. Advancement
 is one position at a time, requires the current resource lease and cannot skip

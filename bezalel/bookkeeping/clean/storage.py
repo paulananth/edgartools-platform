@@ -279,3 +279,52 @@ def runs(engine, limit, *, state=None):
         return rows(conn, statement)
 
 
+
+
+def journal_steps(engine, run_id):
+    """(step, events, first, last) of one run's journal, in the order the steps began."""
+    outbox = tables(engine.dialect.name)["journal_outbox"]
+    query = select(outbox.c.step, count(engine), func.min(outbox.c.created_at), func.max(outbox.c.created_at)).where(
+        outbox.c.run_id == run_id).group_by(outbox.c.step).order_by(func.min(outbox.c.created_at))
+    with engine.connect() as conn:
+        return [tuple(row) for row in conn.execute(query)]
+
+
+def latest_complete(engine, size=None):
+    """The newest complete run, of `size` units when given."""
+    run = tables(engine.dialect.name)["pipeline_run"]
+    wanted = [run.c.state == "complete"] + ([] if size is None else [run.c.expected_count == size])
+    with engine.connect() as conn:
+        return conn.execute(select(run.c.run_id).where(*wanted).order_by(run.c.created_at.desc()).limit(1)).scalar()
+
+
+def running_since(engine, run_id=None):
+    """(runs, when the first began, the store's time now): every running run, or the one named."""
+    run = tables(engine.dialect.name)["pipeline_run"]
+    wanted = run.c.state == "running" if run_id is None else run.c.run_id == run_id
+    with engine.connect() as conn:
+        runs, since = conn.execute(select(count(engine), func.min(run.c.created_at)).where(wanted)).one()
+        return runs, since, conn.execute(select(func.now())).scalar()
+
+
+def _units(engine, run_id, columns, *wanted):
+    named = tables(engine.dialect.name)
+    run, work = named["pipeline_run"], named["work_item"]
+    one = run.c.state == "running" if run_id is None else run.c.run_id == run_id
+    return work, select(*columns(work)).join(run, run.c.run_id == work.c.run_id).where(one, *wanted)
+
+
+def unit_states(engine, run_id=None):
+    """(step, first position, state, units) of every running run, or the one named."""
+    work, query = _units(engine, run_id, lambda w: (w.c.step, func.min(w.c.ordinal), w.c.state, count(engine)))
+    with engine.connect() as conn:
+        return [tuple(row) for row in conn.execute(query.group_by(work.c.step, work.c.state))]
+
+
+def unit_errors(engine, run_id=None):
+    """(step, state, error, units) of the units that hold an error."""
+    work = tables(engine.dialect.name)["work_item"]
+    work, query = _units(engine, run_id, lambda w: (w.c.step, w.c.state, w.c.error, count(engine)),
+                         work.c.error.is_not(None))
+    with engine.connect() as conn:
+        return [tuple(row) for row in conn.execute(query.group_by(work.c.step, work.c.state, work.c.error))]

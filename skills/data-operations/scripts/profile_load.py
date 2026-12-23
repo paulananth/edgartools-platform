@@ -22,26 +22,8 @@ from collections import Counter
 
 from sqlalchemy import create_engine, text
 
-STEPS = text("""
-    SELECT step, count(*) AS events, min(created_at) AS first, max(created_at) AS last
-    FROM bookkeeping.journal_outbox WHERE run_id = :run GROUP BY step ORDER BY min(created_at)""")
-LATEST = text("""
-    SELECT run_id FROM bookkeeping.pipeline_run WHERE state = 'complete' AND expected_count = coalesce(CAST(:size AS BIGINT), expected_count)
-    ORDER BY created_at DESC LIMIT 1""")
-PROGRESS = text("""
-    SELECT w.step, min(w.ordinal) AS position, w.state, count(*) AS units
-    FROM bookkeeping.work_item w JOIN bookkeeping.pipeline_run r USING (run_id)
-    WHERE CASE WHEN :run IS NULL THEN r.state = 'running' ELSE r.run_id = CAST(:run AS uuid) END
-    GROUP BY w.step, w.state""")
-RUNNING_SINCE = text("""
-    SELECT count(*), min(created_at), now() FROM bookkeeping.pipeline_run
-    WHERE CASE WHEN :run IS NULL THEN state = 'running' ELSE run_id = CAST(:run AS uuid) END""")
-FAILURES = text("""
-    SELECT w.step, w.state, w.error, count(*) AS units
-    FROM bookkeeping.work_item w JOIN bookkeeping.pipeline_run r USING (run_id)
-    WHERE w.error IS NOT NULL
-      AND CASE WHEN :run IS NULL THEN r.state = 'running' ELSE r.run_id = CAST(:run AS uuid) END
-    GROUP BY w.step, w.state, w.error""")
+from bezalel.bookkeeping.clean import storage
+
 ACTIVE = text("""
     SELECT datname, query FROM pg_stat_activity
     WHERE state = 'active' AND pid <> pg_backend_pid() AND datname IS NOT NULL""")
@@ -96,8 +78,7 @@ def failure_table(rows) -> list[tuple[str, str, str, int]]:
 
 def failures(url: str, run: str | None) -> None:
     engine = create_engine(url)
-    with engine.connect() as conn:
-        table = failure_table(conn.execute(FAILURES, {"run": run}).all())
+    table = failure_table(storage.unit_errors(engine, run))
     if not table:
         print("No unit holds an error")
     for step, state, error, units in table:
@@ -106,9 +87,8 @@ def failures(url: str, run: str | None) -> None:
 
 def progress(url: str, run: str | None) -> None:
     engine = create_engine(url)
-    with engine.connect() as conn:
-        runs, since, now = conn.execute(RUNNING_SINCE, {"run": run}).one()
-        table = progress_table(conn.execute(PROGRESS, {"run": run}).all())
+    runs, since, now = storage.running_since(engine, run)
+    table = progress_table(storage.unit_states(engine, run))
     if not runs:
         sys.exit("No running run found")
     print(f"{runs} run(s), running for {(now - since).total_seconds() / 60:.0f} min")
@@ -119,11 +99,10 @@ def progress(url: str, run: str | None) -> None:
 
 def steps(url: str, run: str | None, size: int | None) -> None:
     engine = create_engine(url)
-    with engine.connect() as conn:
-        run = run or conn.execute(LATEST, {"size": size}).scalar()
-        if run is None:
-            sys.exit("No complete run found")
-        table = step_table(conn.execute(STEPS, {"run": run}).all())
+    run = run or storage.latest_complete(engine, size)
+    if run is None:
+        sys.exit("No complete run found")
+    table = step_table(storage.journal_steps(engine, run))
     total = sum(seconds for _, _, seconds in table) or 1
     for step, events, seconds in table:
         print(f"{step:<14}{events:>8} events {seconds:>9.1f} s {100 * seconds / total:>5.1f}%")

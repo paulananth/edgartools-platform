@@ -107,3 +107,7 @@ def store_engine(store: str, *, runtime_role=None, environment=None):
 
 
 owner_engine = store_engine  # the owner file's URLs are read the same way: the duty is the file, not the function
+
+
+# The store each schema of the platform's databases belongs to.
+SCHEMA_STORES = {"mdm": "mdm", "rdm": "rdm", "silver": "silver", "config": "silver", "silver_change_journal": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}

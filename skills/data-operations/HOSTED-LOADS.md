@@ -65,7 +65,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
 - **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
-  (`mdm.source_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
+  (MDM's source records, in `bezalel/mastering/schema/`, the revision a key of each record's body) with the reader login: a revision that already holds records whose content the
   current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml`; a pattern input's `revision:` is a floor under every folder's own, so a later folder's higher revision stays higher.
 - **An older day captured late must not outrank a newer one.** A daily folder states its capture time as its revision. For a source whose documents
   are filings, `day_ranks_from: <revision>` in its `inputs.yaml` ranks each folder captured from there on by the day in its name; a source whose
@@ -247,11 +247,11 @@ uses the AWS parameter.
   authorized, Data Operations uses `orbctl stop` then `orbctl start` and resumes
   the local load with the same label. `orbctl restart` does not restart the engine.
 - **A subpipeline with no CPU, no session and no rows may be waiting, not stalled.** The mastering lease serializes subpipelines that write the same masters.
-  Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.resource_lease`) and the working sessions
+  Read Bookkeeping's runs not yet complete and its resource leases and the working sessions
   (`db_monitor.py sessions`); stop a subpipeline only when nothing holds what it waits for. A silver subpipeline may be uploading: a session `idle in
   transaction` (`ClientRead`) with little client CPU is the next batch waiting on the upload, not a lock; measure both ends before adding workers.
-- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `merged_file_source` (`records`, `deferred`
-  per `source_code`) against the file's `record_count`. Rows written a minute is no measure of it.
+- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): the merge's progress per file and source, declared in `bezalel/mastering/schema/` (records and deferred
+  records) against the file's `record_count`. Rows written a minute is no measure of it.
 - **`readiness.py` beside a load is read-only in effect**: it fails QUIET and leaves the passing record in place.
 - **A scheduler that "stopped" has usually finished everything it could**: it names the failed subpipelines and what waits on them. Fix the cause
   and start it again.
@@ -265,7 +265,7 @@ uses the AWS parameter.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
 - **The finish runs two builds together, once every load is done: the derived tables (`silver derive`: a derived table may read masters that other loads make; the builds that share a partition run together a batch of companies at a time, and the finish starts one
-  worker process a core, as many as the memory free carries at 1.5 GB each) and the links tables with `master_binding` and `set_aside`.** Each reads the stored records and writes tables of its own, so none waits for another; `run_report.py` gives each one's seconds and exit. The links are built whole at every finish, about 7 minutes on the full store. A batch may empty its companies' rows, so a whole rebuild (`silver derive --all`) whose rule gives a table no rows from a source that holds rows empties it batch by batch and then stops at the floor check (`empty although ... holds rows`): fix the rule and rebuild, since a derived table is made from its reads. Only a snapshot is built a batch at a time; any other derived table lands whole. Its log ends with one `checks: <table>:` line for each table that has checks: the rows flagged and refused, by check, over every batch. Verify the elapsed time and
+  worker process a core, as many as the memory free carries at 1.5 GB each) and the links tables with the master binding and `set_aside`.** Each reads the stored records and writes tables of its own, so none waits for another; `run_report.py` gives each one's seconds and exit. The links are built whole at every finish, about 7 minutes on the full store. A batch may empty its companies' rows, so a whole rebuild (`silver derive --all`) whose rule gives a table no rows from a source that holds rows empties it batch by batch and then stops at the floor check (`empty although ... holds rows`): fix the rule and rebuild, since a derived table is made from its reads. Only a snapshot is built a batch at a time; any other derived table lands whole. Its log ends with one `checks: <table>:` line for each table that has checks: the rows flagged and refused, by check, over every batch. Verify the elapsed time and
   equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 

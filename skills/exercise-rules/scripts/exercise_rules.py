@@ -323,8 +323,7 @@ def together(cases: list, policy: dict, fresh) -> Iterator[Result]:
                 bound = store.bound(keys)
                 shown = {entity: (body["fields"].get(field) or {}).get("value")
                          for entity, body in store.master_bodies(sorted(set(bound.values()))).items()}
-                reviewed = {subject for subject, in store.rows(
-                    "select subject from steward_review where open_review=1 and reason<>%s", ["binding_required"])}
+                reviewed = store.under_review(but_for="binding_required")
             found = [(sorted(keys[s] for s in bound if bound[s] == entity), value) for entity, value in shown.items()]
             alone = [([keys[s]], "review" if s in reviewed else "waits") for s in keys if s not in bound]
             given[repr(sorted([*found, *alone]))] += 1

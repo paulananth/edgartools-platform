@@ -63,9 +63,7 @@ def described(rules, schema):
         engine = store_engine("rdm")
         rdm = RDM(engine)
         held = {row["code_set"]: row for row in rdm.code_sets()}
-        schema_of_rdm = rdm.tables["code_set"].schema  # none on a store without schemas
-        comments = {each["name"]: each.get("comment")
-                    for each in sa.inspect(engine).get_columns("published_code", schema=schema_of_rdm)}
+        comments = rdm.published_comments()
     except sa.exc.SQLAlchemyError as error:  # its message quotes the address
         sys.exit(f"RDM could not be read: {type(error).__name__}")
     return reference_datasets(code_set_views(files.combined(CONFIG), rules), held, comments)

@@ -36,7 +36,7 @@ Two different ids, never confused:
   column beside the source code, `source_key`, so a join needs no digest. The `subject` digest of source code and key is the engine's
   internal index, never a join key.
 
-Silver and Gold read the master by a join, never by a copy written onto the row: the finish builds `master_binding` (source code, source key, kind, master id)
+Silver and Gold read the master by a join, never by a copy written onto the row: the finish builds the master binding (source code, source key, kind, master id)
 by statements inside the data database, writing only what changed (never a row through the client: `links.bind`), the mirror carries it as a table (a mirror copies tables, not views), and a
 silver row joins it on its own source key. An identifier link joins the one canonical master of its kinds that holds the value, whichever
 feed mastered it. No id is stored
