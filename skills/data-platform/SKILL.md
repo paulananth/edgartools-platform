@@ -160,7 +160,7 @@ alerting integration or replace the normal run verifier.
 | Step | Mode | Detail in |
 |---|---|---|
 | 0 | Setup, once per machine | this file |
-| 1 | Onboard a new feed or kind | [data-onboarding](../data-onboarding/SKILL.md) |
+| 1 | Onboard a new feed or entity type | [data-onboarding](../data-onboarding/SKILL.md) |
 | 1b | Change a live feed's rules | [refining-rules](../refining-rules/SKILL.md) |
 | 2 | Parse: read captured files with the configured engine | [data-operations](../data-operations/SKILL.md) owns the run procedure; [bookkeeping RUN](../bookkeeping/RUN.md) owns execution contract semantics. The Parse section below is reference only. |
 | 2b | Combine keyed collections and join configured source extracts | [COMBINING.md](COMBINING.md) |
@@ -236,7 +236,7 @@ checks and points to the repository lifecycle script.
    rules the bundle was built with into the new folder. It refuses to replace
    a skill it did not install (an older `link.sh` link): remove that link first, or keep using the linked copy. Then
    `export BEZALEL_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. An ark (a domain's
-   kinds, or a provider's sources) goes in with `bezalel ark install <ark folder>`, which refuses a missing
+   entity types, or a provider's sources) goes in with `bezalel ark install <ark folder>`, which refuses a missing
    domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records. A
    checkout reads `install/`: its core with every ark under `arks/`, built by `bezalel ark assemble` (run it after pulling or editing an ark).
 
@@ -362,7 +362,7 @@ says whether a profile exists.
 
 ## 3. Master
 
-Author merge priorities in the policy by kind and field, including profile
+Author merge priorities in the policy by entity type and field, including profile
 role fields, source order, authorized clears and freshness. Use the common
 Merge Stage for consolidation; field priority does not establish identity.
 The implemented Rust kernels replay accepted identity decisions and rank
@@ -479,7 +479,7 @@ onboarding, write the ticket and ask first (configuration only,
 a checkout on your own branch and is reviewed in a PR.
 
 1. Write one plain function of one value in `bezalel/rules/steps.py`,
-   registered in `STEPS` as `<name>@<version>`. It names no source or kind
+   registered in `STEPS` as `<name>@<version>`. It names no source or entity type
    (`epoch_microseconds@1` is the reviewed-trial pattern).
 2. Test it alone in `tests/engine/test_source_engine.py`: every value shape it
    accepts, and each one it refuses.

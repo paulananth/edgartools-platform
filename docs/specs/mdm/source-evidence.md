@@ -2,7 +2,7 @@
 
 ## Datasets and their evidence
 
-`source_code` identifies a dataset, not a provider or entity kind. SEC
+`source_code` identifies a dataset, not a provider or entity type. SEC
 submissions, SEC ownership filings, and IAPD ADV bulk are different datasets
 even when their records describe one Company. Provider, source authority,
 acquisition family, and dataset code are separate fields.
@@ -11,7 +11,7 @@ acquisition family, and dataset code are separate fields.
 | --- | --- |
 | Dataset contract | Immutable `source_code`, provider and authority, acquisition family, registry version, adapter/version, schema version, source-record key definition, publication key/order rules, time semantics, declared completeness scope, supported kinds/roles/fields, deletion semantics, enabled consumers |
 | Source publication | Dataset and native publication ID, schema version, publication/effective times, source-native revision/predecessor, complete/delta classification, coverage interval, member inventory/hashes/counts, verification result, capture run and source evidence references |
-| Normalized assertion | Stable assertion ID, dataset, source-record key, publication, subject anchor, asserted kind, namespaced field/relationship/role, typed value and operation, source effective interval, native correction position, normalization version, artifact/member/record location and hash |
+| Normalized assertion | Stable assertion ID, dataset, source-record key, publication, subject anchor, asserted entity type, namespaced field/relationship/role, typed value and operation, source effective interval, native correction position, normalization version, artifact/member/record location and hash |
 | Identity decision | Candidate anchors/IDs, input assertions, all conflicts and scores, selected action, policy/version/hash, reviewer or deterministic rule, originating run, superseded decision if any |
 | Selected field | Identity/profile, field and value, winning assertion, eligible losing assertions, authority rule and policy digest, applicable valid time and projection watermark |
 | Record disposition | Consumer and contract version, publication/record identity, accepted/unchanged/retracted/deferred/conflict/rejected outcome, reason and evidence, batch and originating run |

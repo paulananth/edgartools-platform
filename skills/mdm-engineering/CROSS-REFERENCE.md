@@ -7,10 +7,10 @@ Part of the `mdm-engineering` skill: [SKILL.md](SKILL.md) says when to read this
 The cross-reference is the
 one table of every identifier, each row the master id, the identifier kind,
 the value, matching or lookup only, the source, first and last seen. Built
-for one kind first (switched on): a record may carry a list of values
-for one kind; the Merge Stage looks up every matching value: none mints, one
+for one entity type first (switched on): a record may carry a list of values
+for one entity type; the Merge Stage looks up every matching value: none mints, one
 binds, two consolidate automatically where the rule says so (below). The one
-table for the other kinds is still to build; until then the rest of this
+table for the other entity types is still to build; until then the rest of this
 section holds.
 
 **What a matching rule does with several masters is data on the rule.**
@@ -73,7 +73,7 @@ withheld value; the readers drop it.
 MDM owns source-record identity bindings, canonical master redirects and
 lookup-only cross-references. Keep those roles distinct: a cross-reference
 finds records but is never a master's identifier, and merges masters only through a `quoted_identifier` rule. Binding/merging goes through
-approved matching rules or authorized steward decisions, with the kind's
+approved matching rules or authorized steward decisions, with the entity type's
 Identifier Contract enforced.
 RDM owns versioned code-set crosswalks; they do not resolve source records to
 master entities. Use the packaged
@@ -95,7 +95,7 @@ scope instead of inventing a mapping or silently omitting the check.
 - **The issuing authority is the contract's `authority`; its `sources` are the feeds whose value joins.** The contract names the
   authority's own feed and any feed the operator accepted as a source. A feed that states an identifier it does not issue and is not
   named in `sources` maps it as a cross-reference (above): found by a rule that names the feed, never held or minted, and merged by only with an agreeing name. An
-  identifier of one kind (a security's) is never another kind's (an entity's), whatever feed states it.
+  identifier of one entity type (a security's) is never another entity type's (an entity's), whatever feed states it.
 - **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
   yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
   names (`yields_to`, `conflicts_with`). Both can be open on one record. A record held back by a classification rule is in

@@ -52,7 +52,7 @@ carries, one its source issues under `identifiers` and one it only quotes under 
 
 - **A holder is found only by the compared form of an identifier.** A type whose compared form differs from its stored form joins nothing,
   without an error. The reading stores the compared form, or the type compares values as filed.
-- **Then count the harm on the store** as the reader, counts only: identifier values that two masters of one kind hold, once each is put
+- **Then count the harm on the store** as the reader, counts only: identifier values that two masters of one entity type hold, once each is put
   in its compared form.
 
 A rule that does not work is fixed by its owner: [refining-rules](../refining-rules/SKILL.md) for configuration,
@@ -66,14 +66,14 @@ A rule that does not work is fixed by its owner: [refining-rules](../refining-ru
 4. One case serves every check that says the same thing: silver cases are found by the check's id, with `*` for the column. Checks with
    different lists have a case each, holding every word of the list: a shared case hides the check that lacks one.
 
-5. **Exercise each kind with its sources together** (`together`), since a rule that works alone can fail beside the others. Cover:
-   - every source of the kind naming one thing, some records carrying two identifiers and some one;
+5. **Exercise each entity type with its sources together** (`together`), since a rule that works alone can fail beside the others. Cover:
+   - every source of the entity type naming one thing, some records carrying two identifiers and some one;
    - two things that must stay two: two classes of one issuer, one number in two identifier types, an identifier filed beside a stronger one;
    - each ruling on a record that names two masters already held: joins one, merges them, or goes to review.
 
    The exerciser merges the records in every order they can arrive. Where a rule's stated reason makes the order decide, write one case for
    each order (`as_listed`) and quote the reason above it. An order that matters with no reason stated is a finding: count it on the store
-   within one kind, since two kinds may hold one identifier. Read the names behind the count
+   within one entity type, since two entity types may hold one identifier. Read the names behind the count
    ([merging masters](../refining-rules/SKILL.md#change-matching-add-or-tune-a-matching-rule)), then take the choice to the operator. These cases join by identifier; a name
    match is a matching-rule case with `paired`.
 

@@ -1,6 +1,6 @@
 ---
 name: data-modeling
-description: Decide where one profiled part of a data set sits in the model - its class, its master kind or code set, which identifiers decide identity and which are lookup only, how a code list becomes a code set (hierarchy, crosswalk, usage, hints), how a relationship is typed, and its time model - from approved profiling findings and the language the platform already has. Use when the operator asks what a part is in the model, which kind or code set a column belongs to, whether an identifier may join records, how a code list or relationship should be modeled, how approved final tables become a Gold fact and its conformed dimensions, or to review the model itself.
+description: Decide where one profiled part of a data set sits in the model - its class, its master entity type or code set, which identifiers decide identity and which are lookup only, how a code list becomes a code set (hierarchy, crosswalk, usage, hints), how a relationship is typed, and its time model - from approved profiling findings and the language the platform already has. Use when the operator asks what a part is in the model, which entity type or code set a column belongs to, whether an identifier may join records, how a code list or relationship should be modeled, how approved final tables become a Gold fact and its conformed dimensions, or to review the model itself.
 ---
 
 # Data modeling
@@ -18,8 +18,8 @@ anything: it proposes, and the operator rules.
 | Decision or artifact | Authoritative owner | Handoff |
 |---|---|---|
 | Approved findings (`approval.status: approved` in `findings.yaml`): class tests, new-kind tests, keys, `identifiers.pairs`, links, hierarchies, time roles, the silver spec | [Data Profiling](../data-profiling/SKILL.md#decisions-artifacts-and-handoffs) | The input. None approved, or a count the decision needs is missing: hand back to profiling; this skill does not scan the files again |
-| The part's class; its kind or a proposed new kind; which identifiers match and which are lookup only; the code set and where each code field goes; a relationship's type, ends, capacity, hierarchy rules and dates; a transaction or child part's grain, key and links; business and recorded time; the final outputs and their current/history scope; a Gold fact and its dimensions | Data Modeling: the written decision (Workflow step 5) and the proof report (section 9) | A new kind, a new identity namespace, a second type for one fact, or which field is the identity: one question to the operator |
-| `source.yaml`, a new kind's rules file and `entity-types` code, a code set version drafted in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md), the plan of parts, silver tables, the approved exposure selection | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They write configuration from the accepted decision; this skill does not restate their steps |
+| The part's class; its entity type or a proposed new entity type; which identifiers match and which are lookup only; the code set and where each code field goes; a relationship's type, ends, capacity, hierarchy rules and dates; a transaction or child part's grain, key and links; business and recorded time; the final outputs and their current/history scope; a Gold fact and its dimensions | Data Modeling: the written decision (Workflow step 5) and the proof report (section 9) | A new entity type, a new identity namespace, a second type for one fact, or which field is the identity: one question to the operator |
+| `source.yaml`, a new entity type's rules file and `entity-types` code, a code set version drafted in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md), the plan of parts, silver tables, the approved exposure selection | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They write configuration from the accepted decision; this skill does not restate their steps |
 | A check or a fix for a defect the decision exposes (a clash on a lookup-only identifier, a provisional start date) | [Data Quality](../data-quality/SKILL.md) | It reads the decision, the findings' `quality` items and `invalid_rows.jsonl` |
 | The data class tag, relationship assets and catalog words | [Data Catalog](../data-catalog/SKILL.md) | It projects the decision and never decides a class |
 | The proof level a merge change needs | [MDM Engineering](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) | Section 9's archetypes and population counts |
@@ -33,10 +33,10 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 |---|---|
 | Approve findings, a designed key or a code set version, or write words the operator did not say | Findings and designed keys require explicit approval in the operator's exact words ([Data Profiling](../data-profiling/SKILL.md#hard-stops)); each new relationship-type/capacity code-set version requires exact operator words before publication—standing routine approval is insufficient ([CODE-SETS.md](../data-profiling/CODE-SETS.md)); switching a rule on remains the operator's (`CONTEXT.md`, "Rule Activation Approval") |
 | Guess a class, a key, a link or a meaning | Leave it unknown and name the failing tests from the findings |
-| Add a kind, or treat a profile as a kind | A missing kind is an operator ruling |
-| Treat an NER mention or name similarity as identity, join on a lookup-only identifier, or merge text matches | NER locates mention spans; resolution uses a kind's Identifier Contract or operator-switched matching rule. Ambiguity remains review, never an automatic merge. |
+| Add an entity type, or treat a profile as an entity type | A missing entity type is an operator ruling |
+| Treat an NER mention or name similarity as identity, join on a lookup-only identifier, or merge text matches | NER locates mention spans; resolution uses an entity type's Identifier Contract or operator-switched matching rule. Ambiguity remains review, never an automatic merge. |
 | Put a part in RDM that fails any test of what may be in RDM (`docs/specs/rdm/spec.md`, section 1.1): a licensed or personal identifier, an identifier of a record, a value from a delivery, a list that changes with each load | A code set is stored in full, published to git and mirrored, so every reader sees its codes. Such a part lands in silver (a list with a status, its identifier column `personal` where it is one) or in MDM (an entity), never RDM |
-| Split one kind into loads by the identifier asked, or pair two identifiers of one master in a source's own rules | One record carries every identifier it has; the Merge Stage looks each one up in the Cross-reference and puts them on one master |
+| Split one entity type into loads by the identifier asked, or pair two identifiers of one master in a source's own rules | One record carries every identifier it has; the Merge Stage looks each one up in the Cross-reference and puts them on one master |
 | Name a new relationship type when an existing one, or its inverse, means the same | Use it, or ask the operator why a second type is needed |
 | Write rules, contracts, quality files, or a code set version | Hand off by the table above: Data Onboarding (a new feed) or Refining Rules (a live one) drafts a code set version in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md) |
 | Request anything from a provider (its site, API or documentation) without the operator's permission for that request | Use the captured files and this repo; a fact only the provider holds is a blocker named to the operator ([data-platform hard stops](../data-platform/SKILL.md#hard-stops)) |
@@ -51,9 +51,9 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 Use this for each part whose class, identity, relationship or destination needs mapping. Start only from approved `findings.yaml` and `REPORT.md`. Read `CONTEXT.md`. Do not rescan the files.
 
 1. Require `approval.status: approved` and the class tests, new-kind tests, key and identifiers. Missing approval or a needed measurement goes back to [Data Profiling](../data-profiling/SKILL.md#decisions-artifacts-and-handoffs).
-2. Read held kinds with `bezalel context entity-types` and the kind's Identifier Contract in `rules/merge/kinds/<kind>.yaml`. A proposed kind needs all three new-kind tests; otherwise use the existing kind or leave it unknown. An identifier pair or a profile is not a kind.
+2. Read held entity types with `bezalel context entity-types` and the entity type's Identifier Contract in `rules/merge/entity_types/<kind>.yaml`. A proposed entity type needs all three new-kind tests; otherwise use the existing entity type or leave it unknown. An identifier pair or a profile is not an entity type.
 3. For a reference code set or relationship type, run `bezalel rdm list`, then `bezalel rdm describe <code set>`. Compare the part with the published rows. An absent or uncertain meaning stops under the hard stops.
-4. Write one decision: class and destination, kind or code set, matching identity versus lookup-only identifiers, and why. Carry an unknown with the finding that failed to settle it.
+4. Write one decision: class and destination, entity type or code set, matching identity versus lookup-only identifiers, and why. Carry an unknown with the finding that failed to settle it.
 5. Hand the decision and the approved findings to Data Onboarding for a new feed, or Refining Rules for a live one. A change to joins or row grain also completes [Prove the model](#9-prove-the-model-on-the-data-before-building) first.
 
 Open [GOLD.md](GOLD.md), [DIMENSIONAL.md](DIMENSIONAL.md), [TEMPORAL.md](TEMPORAL.md) or [EXTERNAL-SOURCES.md](EXTERNAL-SOURCES.md) (an outside registry's relationship or identifier) or [STATEMENTS.md](STATEMENTS.md) (income, balance sheet and cash flow numbers) only for that kind of decision. The [hard stops](#hard-stops) stay in force.
@@ -63,7 +63,7 @@ Open [GOLD.md](GOLD.md), [DIMENSIONAL.md](DIMENSIONAL.md), [TEMPORAL.md](TEMPORA
 Read these before deciding, and use their words:
 
 - `CONTEXT.md`: the glossary (data classes, code set, crosswalk, reference
-  and master data hierarchies, the kinds and their profiles). The data catalog
+  and master data hierarchies, the entity types and their profiles). The data catalog
   projects these words and the classes below. It does not decide them, and this
   skill does not publish the catalog. Projection rules are the data-catalog skill.
   Gold and Silver certification of a store is that projection, not a class decision.
@@ -71,15 +71,15 @@ Read these before deciding, and use their words:
   a table and not a member of every permitted endpoint domain. For actual facts and their
   evidence layers, follow data-catalog's **Confirm relationships before showing
   them**. Metadata lineage describes data flow, not a link between masters.
-- RDM code set `entity-types`: the master kinds, one code each with its definition
-  ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
-- `bezalel/mdm/evidence.py`: `PROFILE_KINDS` (a profile and the kinds it may hang on).
-- `rules/merge/kinds/<kind>.yaml`, `identifiers`: the kind's Identifier
+- RDM code set `entity-types`: the master entity types, one code each with its definition
+  ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM entity type").
+- `bezalel/mdm/evidence.py`: `PROFILE_ENTITY_TYPES` (a profile and the entity types it may hang on).
+- `rules/merge/entity_types/<kind>.yaml`, `identifiers`: the entity type's Identifier
   Contract, the namespaces that decide identity.
 - RDM code set `mdm-relationship-types`, at the version and sha256 pinned in
   `rules/merge/reference-pins.yaml`: the authority for code → `label` /
   preferred `labels`, plain-language `definition` and source, allowed endpoint
-  kinds (`properties.from` / `to`), optional endpoint profiles (`from_profile` /
+  entity types (`properties.from` / `to`), optional endpoint profiles (`from_profile` /
   `to_profile`), hierarchy rules (`hierarchy`, `cycles`, `one_parent`,
   `ultimate_parent`, `ultimate_type`) and other type constraints. A capacity is
   a child code with `parent_code` naming its type and its own label. Read the
@@ -141,7 +141,7 @@ Take the class from approved findings and check it against the glossary. A class
 
 | Class | The part... | Lives in |
 |---|---|---|
-| Master data | describes things with their own identity and lifecycle; grows with the business | MDM, as a kind |
+| Master data | describes things with their own identity and lifecycle; grows with the business | MDM, as an entity type |
 | Reference data | gives other values their meaning; small, near-constant, changed as a whole new version | RDM, as a code set |
 | Relationship | links two masters, with a type, ends, and dates | MDM, with its masters |
 | Transaction data | records events or facts about masters over time; only grows | silver |
@@ -168,26 +168,26 @@ properties is typed columns. A spec redesigned this way keeps its table name onc
 A part that looks like two classes is usually two parts: a code list inside a
 master file is reference data plus a master attribute that holds its codes.
 
-### 2. A master part: its kind
+### 2. A master part: its entity type
 
-- The kind is a code of the RDM code set `entity-types`, the one list of kinds (the engine reads its pinned
-  version as `KINDS`). A role a thing plays (an adviser, an auditor) is
-  a profile on a kind (`PROFILE_KINDS`), never a kind. A fund is a collection of securities, never a profile.
-- **A new kind only when all three hold,** each read from the findings'
+- The entity type is a code of the RDM code set `entity-types`, the one list of entity types (the engine reads its pinned
+  version as `ENTITY_TYPES`). A role a thing plays (an adviser, an auditor) is
+  a profile on an entity type (`PROFILE_ENTITY_TYPES`), never an entity type. A fund is a collection of securities, never a profile.
+- **A new entity type only when all three hold,** each read from the findings'
   new-kind tests ([data-profiling](../data-profiling/SKILL.md), "Identify an
-  MDM kind"): other records or another source point to the part's key; it
+  MDM entity type"): other records or another source point to the part's key; it
   carries its own identifier, or a designed key that persists from one
   delivery to the next; and no code of `entity-types` names it (its names find no
-  golden record of an existing kind, and its identifiers are no existing
-  kind's namespace). A part that fails one is a role an existing kind plays, a
+  golden record of an existing entity type, and its identifiers are no existing
+  entity type's namespace). A part that fails one is a role an existing entity type plays, a
   detail of one, or silver; a value list that names no entity (a trading
   venue's MIC) is a code set. All three hold: say why the part is master data,
   propose a code, a label and a definition, and ask the operator. Stop.
-- **One kind, however many identifiers.** Two identifier schemes for one
+- **One entity type, however many identifiers.** Two identifier schemes for one
   thing (a national number and an international number) are two identifiers
-  of one master, never two kinds, two contracts or two loads. A provider
+  of one master, never two entity types, two contracts or two loads. A provider
   asked once per scheme still describes one thing: each answer is a record of
-  the same kind that carries every identifier it has, and the Merge Stage
+  the same entity type that carries every identifier it has, and the Merge Stage
   puts them on one master. Pairing two schemes in a source's own rules, or
   loading one scheme after the other so the second can read the first, is the
   smell to remove.
@@ -197,8 +197,8 @@ master file is reference data plus a master attribute that holds its codes.
 The Cross-reference is the one table of every identifier a master carries,
 each joined to the master id and marked matching or lookup only. For each identifier, decide which it is:
 
-- **Matching:** a namespace the kind's Identifier Contract declares
-  (`rules/merge/kinds/<kind>.yaml`, `identifiers`): two records with the same
+- **Matching:** a namespace the entity type's Identifier Contract declares
+  (`rules/merge/entity_types/<kind>.yaml`, `identifiers`): two records with the same
   value are one entity. A record looks up each matching identifier first and
   mints a master only when none is found ("first lookup if not exists then
   master"). Records of two sources also join through the matching rules the
@@ -213,8 +213,8 @@ each joined to the master id and marked matching or lookup only. For each identi
   and never joins them, even when two records share it.
 - **Today:** the engine stores only lookup-only identifiers in the
   cross-reference (`cross_references`) and the matching ones apart
-  (`identifiers`), one value per kind. The one table, with a list of values
-  for one kind, is decided and not built; see the Examples.
+  (`identifiers`), one value per entity type. The one table, with a list of values
+  for one entity type, is decided and not built; see the Examples.
 - **Know the identifier's level.** Some identifiers name a thing at several
   levels (one trading line, one country group, the thing worldwide). Match on
   the level that every source's records carry and that pairs them; a level
@@ -275,7 +275,7 @@ each joined to the master id and marked matching or lookup only. For each identi
   are swapped and whose meaning is the same is its inverse. Two types for one
   fact (one per source, or one per direction) make every reader ask both; name
   the existing one, or ask the operator why a second is needed.
-- **Check the ends:** the kinds at each end must be the type's `from` and `to`;
+- **Check the ends:** the entity types at each end must be the type's `from` and `to`;
   a profile at an end is `from_profile` or `to_profile`.
 - **Capacity, not type:** the role a person holds in a link (director,
   officer, owner) is a capacity of one type, not a new type. Check the type's
@@ -286,7 +286,7 @@ each joined to the master id and marked matching or lookup only. For each identi
   explicit words for that version before it is published; standing routine
   approval does not authorize publication. Then pin it in
   `rules/merge/reference-pins.yaml` before a contract, rule or test names it.
-  The same holds for any other type a model uses (a kind's status, an event
+  The same holds for any other type a model uses (an entity type's status, an event
   type, a role): it is a code in an RDM code set, never a list in a rules file,
   a constant or a test. A source's own value for it (a form's adviser type, a
   filer type) is read as the source writes it and named in the code's
@@ -312,13 +312,13 @@ From the findings' Silver spec, record what one row represents, its key,
 each master link and its measured overlap, time columns, and load mode.
 The spec is advice; this skill does not build the table. Name the table and its columns by [the naming standards](NAMING.md).
 
-- **Source-key link:** Declare the master kind and Dataset Contract source
+- **Source-key link:** Declare the master entity type and Dataset Contract source
   code; store the source key on the fact. At read time, join
   the master binding on the source code and key to resolve the master ID.
   That ID is not a stored fact column.
 - **A fact every row repeats about the master** (a category, a country, a
   currency the instrument is in) is a master field, so it must reach MDM: the
-  value most rows report, none on a tie, on the kind's fields and the Dataset
+  value most rows report, none on a tie, on the entity type's fields and the Dataset
   Contract, and not on the silver row (one system of record). Ask
   before taking a fact that describes the holder's view (a valuation level, a
   position) to the master: that one stays on the row.
@@ -389,13 +389,13 @@ reality"). Before a build starts:
    with the failing test that left it unknown. Measure every proposed key and
    every identifier's uniqueness on the data before proposing it; a key or a
    matching identifier goes to the operator with its repeat count.
-5. **Write the decision in plain words:** class; kind, code set or silver
+5. **Write the decision in plain words:** class; entity type, code set or silver
    table; identity and cross-references; for a code set, where each field
    goes, its usage and hints; for a relationship, the type, its ends, its
    capacity and its dates; the time columns. For a Gold fact, the technique,
    the grain sentence, the fact type, the conformed dimensions and the time
    scope ([GOLD.md](GOLD.md)).
-6. **Ask at most one question** when the choice is the operator's: a new kind,
+6. **Ask at most one question** when the choice is the operator's: a new entity type,
    a new identity namespace, a second type for one fact, or which of two
    fields is the identity. Give the recommendation. Only the part it decides
    waits; carry on with the parts it does not touch.
@@ -417,16 +417,16 @@ Asked to review the model, check:
   directions, which the definitions do not say are inverses.
 - **Names that need their definition:** a type whose capacities its name
   alone does not describe.
-- **Reference data outside RDM:** code lists a kind's fields or a contract
+- **Reference data outside RDM:** code lists an entity type's fields or a contract
   carry with no code set behind them.
 - **Code sets that cannot be checked:** a crosswalk to a code set RDM does not
   hold.
-- **One kind split by identifier:** two contracts, targets or loads for one
-  kind that differ only by the identifier asked; a source's rules that pair
+- **One entity type split by identifier:** two contracts, targets or loads for one
+  entity type that differ only by the identifier asked; a source's rules that pair
   two identifiers of one master.
 - **A key the data repeats:** a child table or record key whose values
   repeat in the captured data, or that rests on a column read from another.
-- **A master in review for holding many values:** a kind whose Identifier
+- **A master in review for holding many values:** an entity type whose Identifier
   Contract lets one master hold many values (`reverse` open) but whose
   masters are set to review when they do.
 
@@ -437,17 +437,17 @@ operator's.
 
 Examples only; nothing above depends on them.
 
-- **Identity:** the company kind's Identifier Contract declares `cik`
-  (`rules/merge/kinds/company.yaml`); its records join GLEIF's through the
+- **Identity:** the company entity type's Identifier Contract declares `cik`
+  (`rules/merge/entity_types/company.yaml`); its records join GLEIF's through the
   matching rules switched on in the policy. An EIN mapped by a contract's
   `cross_references` would be a cross-reference, lookup only (no contract maps
   one today).
-- **One kind, many identifiers:** a CUSIP and an ISIN are two
-  identifiers of one Security, not two kinds or two loads. An OpenFIGI answer
+- **One entity type, many identifiers:** a CUSIP and an ISIN are two
+  identifiers of one Security, not two entity types or two loads. An OpenFIGI answer
   has no CUSIP or ISIN field; the CUSIP answer and the ISIN answer of one
   security share their listing FIGIs, so the FIGI, matching in the
   Cross-reference, puts them on one master id. A ticker and exchange stays
-  lookup only: many such pairs are on two or more CUSIPs. The one table is built for Security first; the other kinds follow
+  lookup only: many such pairs are on two or more CUSIPs. The one table is built for Security first; the other entity types follow
   in their own tickets.
 - **A grouping as a crosswalk:** the EDGAR place codes (`DE`, `X1`, `XX`)
   carry a `type` (US, CANADIAN, FOREIGN, UNKNOWN). Parent codes `US` and
@@ -468,7 +468,7 @@ Examples only; nothing above depends on them.
   `BENEFICIAL_OWNER_OF`.
 - **The Security model: every rule above, applied.**
   The domain ark's security skill states the rulings and holds the measurements.
-  - *One kind, many identifiers.* OpenFIGI loads as one target, one record
+  - *One entity type, many identifiers.* OpenFIGI loads as one target, one record
     per answer with every identifier, whether the question was a CUSIP or an
     ISIN.
   - *The identifier's level.* A FIGI exists per trading line, per country

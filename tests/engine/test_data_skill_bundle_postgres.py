@@ -685,7 +685,7 @@ def mastered(engine):
 
     with engine.connect() as conn:
         records = conn.execute(text("SELECT count(*) FROM mdm.source_record")).scalar()
-        rows = conn.execute(text("SELECT kind, status, body FROM mdm.golden_record")).all()  # kind and status are columns
+        rows = conn.execute(text("SELECT entity_type, status, body FROM mdm.golden_record")).all()  # kind and status are columns
     current = [(kind, json.loads(body)) for kind, status, body in rows if status != "alias"]
     return records, dict(Counter(kind for kind, _ in current)), [body.get("fields", {}).get("name") for _, body in current]
 

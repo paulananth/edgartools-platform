@@ -24,10 +24,10 @@ def codes_of(types: dict) -> list[dict]:
 
 def read_types(types: dict) -> dict:
     """The types as the Rust engine reads them from code rows; ValueError names a refusal."""
-    from bezalel.mdm.evidence import KINDS
+    from bezalel.mdm.evidence import ENTITY_TYPES
     from bezalel.rules.source_engine import prepare_relationship_types
 
-    return prepare_relationship_types(codes_of(types), sorted(KINDS))
+    return prepare_relationship_types(codes_of(types), sorted(ENTITY_TYPES))
 
 
 def pinned_types(types: dict, code_set: str = "invented-relationship-types", root=None) -> dict:

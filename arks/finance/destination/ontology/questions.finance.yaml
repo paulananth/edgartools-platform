@@ -22,7 +22,7 @@ ontology_questions:
       WHERE x.line_item = 'capex' AND x.currency = 'USD' AND x.fiscal_year = 2022) c
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = c.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     WHERE c.after > 5000000000 ORDER BY c.after - c.before DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
@@ -36,7 +36,7 @@ ontology_questions:
       WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2022) n
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = n.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     WHERE n.before < 0 AND n.after > 0 ORDER BY n.after DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
@@ -57,7 +57,7 @@ ontology_questions:
       WHERE x.line_item = 'total_debt' AND x.currency = 'USD' AND x.fiscal_year = 2022) d ON d.company_key = p.company_key AND d.after > d.before
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = p.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     ORDER BY p.paid DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
@@ -72,7 +72,7 @@ ontology_questions:
           GROUP BY o.company_key HAVING COUNT(*) = 3) short ON short.company_key = d.company_key
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = d.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     WHERE JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL AND d.line_item = 'total_debt' AND d.currency = 'USD' AND d.fiscal_year = 2025 AND d.line_item_amount IS NOT NULL
     ORDER BY d.line_item_amount DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
@@ -87,7 +87,7 @@ ontology_questions:
       ON y.company_key = x.company_key AND y.place <= 100
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     ORDER BY x.place - y.place DESC FETCH FIRST 8 ROWS ONLY
 - view: company_fundamentals
@@ -105,7 +105,7 @@ ontology_questions:
           GROUP BY y.company_key HAVING COUNT(*) = 5) grew ON grew.company_key = r.company_key
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     WHERE r.before > 0 AND r.after > 10000000000 ORDER BY r.after / r.before DESC FETCH FIRST 5 ROWS ONLY
 - view: company_fundamentals
@@ -123,7 +123,7 @@ ontology_questions:
       WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2024) n ON n.company_key = r.company_key AND n.after < n.before
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     WHERE r.after > r.before ORDER BY r.after - r.before DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
@@ -137,7 +137,7 @@ ontology_questions:
     JOIN silver.company_line_item h ON h.company_key = r.company_key AND h.line_item = 'gross_profit' AND h.fiscal_year = 2020
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
     JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     WHERE r.line_item = 'revenue' AND r.fiscal_year = 2025 AND r.currency = 'USD' AND r.line_item_amount > 50000000000
       AND q.line_item_amount > 0 AND g.line_item_amount IS NOT NULL AND h.line_item_amount IS NOT NULL
@@ -172,7 +172,7 @@ ontology_questions:
                 GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
           WHERE p.fund_id IS NOT NULL GROUP BY b.master_id, p.fund_id) f
     JOIN mdm.golden_record a ON a.entity_id = f.master_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     WHERE JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL
     GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 5 ROWS ONLY
 
@@ -209,7 +209,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), x.v FROM (SELECT company_key, SUM(line_item_amount) AS v FROM silver.company_line_item WHERE
     line_item = 'buybacks' AND currency = 'USD' AND fiscal_year BETWEEN 2021 AND 2025 GROUP BY company_key) x JOIN mdm.golden_record_identifier i ON
     i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'company'
+    a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC NULLS LAST FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -222,7 +222,7 @@ ontology_questions:
     COUNT(*) = 5) x JOIN (SELECT company_key, SUM(line_item_amount) AS v FROM silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD'
     AND fiscal_year BETWEEN 2021 AND 2025 AND line_item_amount IS NOT NULL GROUP BY company_key HAVING COUNT(*) = 5) y ON y.company_key = x.company_key
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > y.v ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -235,7 +235,7 @@ ontology_questions:
     silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD' AND fiscal_year BETWEEN 2021 AND 2025 AND line_item_amount IS NOT NULL
     AND line_item_amount < 0 GROUP BY company_key HAVING COUNT(*) = 5) y ON y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace =
     'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id
-    AND m.kind = 'company'
+    AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -245,7 +245,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), x.v FROM (SELECT company_key, SUM(line_item_amount) AS v FROM silver.company_line_item WHERE
     line_item = 'net_income' AND currency = 'USD' AND fiscal_year BETWEEN 2021 AND 2025 AND line_item_amount IS NOT NULL AND line_item_amount < 0 GROUP BY
     company_key HAVING COUNT(*) = 5) x JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -257,7 +257,7 @@ ontology_questions:
     line_item = 'ocf' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v FROM
     silver.company_line_item WHERE line_item = 'ocf' AND currency = 'USD' AND fiscal_year = 2022 AND line_item_amount IS NOT NULL) y ON y.company_key =
     x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id =
-    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE y.v < 0 AND x.v > 0 ORDER BY x.v DESC FETCH FIRST
     10 ROWS ONLY
 
@@ -272,7 +272,7 @@ ontology_questions:
     line_item_amount IS NOT NULL) o ON o.company_key = x.company_key JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE
     line_item = 'da' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) d ON d.company_key = x.company_key JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 AND o.v + d.v > 0 ORDER BY x.v / (o.v + d.v)
     DESC FETCH FIRST 10 ROWS ONLY
 
@@ -304,7 +304,7 @@ ontology_questions:
     line_item = 'pretax_income' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount
     AS v FROM silver.company_line_item WHERE line_item = 'income_tax' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) t ON
     t.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 5000000000 ORDER BY t.v / x.v
     FETCH FIRST 10 ROWS ONLY
 
@@ -326,7 +326,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'capex' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c ON
     c.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY c.v /
     x.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -348,7 +348,7 @@ ontology_questions:
     line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) d ON
     d.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v - d.v DESC FETCH FIRST 10
     ROWS ONLY
 
@@ -361,7 +361,7 @@ ontology_questions:
     line_item = 'assets' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c ON
     c.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY c.v /
     x.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -374,7 +374,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, measure_value AS v
     FROM silver.company_measure WHERE measure = 'roe_average' AND window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) e ON
     e.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY e.v DESC
     FETCH FIRST 10 ROWS ONLY
 
@@ -394,7 +394,7 @@ ontology_questions:
     'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key FROM silver.company_measure WHERE
     measure = 'roic_average' AND window_years = 1 AND fiscal_year BETWEEN 2021 AND 2025 AND measure_value > 0.15 GROUP BY company_key HAVING COUNT(*) = 5)
     q ON q.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS
     ONLY
 
@@ -409,7 +409,7 @@ ontology_questions:
     p.company_key = x.company_key JOIN (SELECT company_key, measure_value AS v FROM silver.company_measure WHERE measure = 'operating_margin' AND
     window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) q ON q.company_key = x.company_key JOIN mdm.golden_record_identifier i ON
     i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'company'
+    a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY q.v - p.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -423,7 +423,7 @@ ontology_questions:
     p.company_key = x.company_key JOIN (SELECT company_key, measure_value AS v FROM silver.company_measure WHERE measure = 'operating_margin' AND
     window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) q ON q.company_key = x.company_key JOIN mdm.golden_record_identifier i ON
     i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'company'
+    a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY q.v - p.v FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -435,7 +435,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, measure_value AS v
     FROM silver.company_measure WHERE measure = 'revenue_cagr' AND window_years = 10 AND fiscal_year = 2025 AND measure_value IS NOT NULL) g ON
     g.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY g.v DESC
     FETCH FIRST 10 ROWS ONLY
 
@@ -450,7 +450,7 @@ ontology_questions:
     x.company_key JOIN (SELECT company_key, measure_value AS v FROM silver.company_measure WHERE measure = 'eps_diluted_cagr' AND window_years = 5 AND
     fiscal_year = 2025 AND measure_value IS NOT NULL) e ON e.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND
     i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'company'
+    m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE g.v > 0.2 AND e.v > 0.2 ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -482,7 +482,7 @@ ontology_questions:
     silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2024 AND line_item_amount IS NOT NULL) x JOIN (SELECT
     company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND
     line_item_amount IS NOT NULL) y ON y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
-    JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v
     > 10000000000 AND y.v < x.v ORDER BY (y.v - x.v) / x.v FETCH FIRST 10 ROWS ONLY
 
@@ -498,7 +498,7 @@ ontology_questions:
     = 'USD' AND fiscal_year = 2023 AND line_item_amount IS NOT NULL) a3 ON a3.company_key = x.company_key JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2024 AND line_item_amount IS NOT NULL) a4 ON
     a4.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE a3.v < a2.v AND a4.v < a3.v AND x.v
     > a2.v ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -512,7 +512,7 @@ ontology_questions:
     x JOIN (SELECT company_key, SUM(line_item_amount) AS v FROM silver.company_line_item WHERE line_item = 'ocf' AND currency = 'USD' AND fiscal_year
     BETWEEN 2023 AND 2025 AND line_item_amount < 0 GROUP BY company_key HAVING COUNT(*) = 3) y ON y.company_key = x.company_key JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -524,7 +524,7 @@ ontology_questions:
     line_item = 'ocf' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v FROM
     silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 0 AND y.v < 0 ORDER BY x.v
     DESC FETCH FIRST 10 ROWS ONLY
 
@@ -536,7 +536,7 @@ ontology_questions:
     'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v FROM
     silver.company_line_item WHERE line_item = 'book_value' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) b ON
     b.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 AND b.v < 0 ORDER
     BY b.v FETCH FIRST 10 ROWS ONLY
 
@@ -549,7 +549,7 @@ ontology_questions:
     line_item = 'assets' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'assets' AND currency = 'USD' AND fiscal_year = 2022 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 AND y.v > 0 ORDER
     BY x.v / y.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -562,7 +562,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v
     FROM silver.company_line_item WHERE line_item = 'assets' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 50000000000 ORDER BY x.v /
     y.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -577,7 +577,7 @@ ontology_questions:
     x.company_key JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD' AND
     fiscal_year = 2025 AND line_item_amount IS NOT NULL) n ON n.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND
     i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'company'
+    m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v - c.v - n.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -589,7 +589,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, measure_value AS v
     FROM silver.company_measure WHERE measure = 'fcf_margin' AND window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) f ON f.company_key
     = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id =
-    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 ORDER BY f.v DESC FETCH FIRST
     10 ROWS ONLY
 
@@ -604,7 +604,7 @@ ontology_questions:
     g.company_key = x.company_key JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income' AND
     currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) n ON n.company_key = x.company_key JOIN mdm.golden_record_identifier i ON
     i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'company'
+    a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE g.v > 0.7 AND n.v < 0 ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -613,7 +613,7 @@ ontology_questions:
   sql: >-
     SELECT s.label, SUM(x.v) FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income' AND currency =
     'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
-    JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' JOIN
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company' JOIN
     reference.ref_sec_sic_codes s ON s.code = JSON_VALUE(m.body, '$.fields.sic.value') GROUP BY s.code, s.label ORDER BY SUM(x.v) DESC FETCH FIRST 10 ROWS
     ONLY
 
@@ -626,7 +626,7 @@ ontology_questions:
     measure = 'operating_margin' AND window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) x JOIN (SELECT company_key, line_item_amount
     AS v FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) u ON
     u.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' JOIN reference.ref_sec_sic_codes s ON
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company' JOIN reference.ref_sec_sic_codes s ON
     s.code = JSON_VALUE(m.body, '$.fields.sic.value') GROUP BY s.code, s.label HAVING COUNT(*) >= 20 ORDER BY 2 DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -638,7 +638,7 @@ ontology_questions:
     'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE
     line_item = 'capex' AND currency = 'USD' AND fiscal_year = 2022 AND line_item_amount IS NOT NULL) y ON y.company_key = x.company_key JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' JOIN reference.ref_sec_sic_codes s ON s.code = JSON_VALUE(m.body,
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company' JOIN reference.ref_sec_sic_codes s ON s.code = JSON_VALUE(m.body,
     '$.fields.sic.value') GROUP BY s.code, s.label ORDER BY SUM(x.v - y.v) DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -649,7 +649,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.state_of_incorporation.value'), COUNT(*) FROM (SELECT company_key, line_item_amount AS v FROM
     silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' WHERE x.v > 1000000000 AND JSON_VALUE(m.body,
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company' WHERE x.v > 1000000000 AND JSON_VALUE(m.body,
     '$.fields.state_of_incorporation.value') IS NOT NULL GROUP BY 1 ORDER BY 2 DESC FETCH FIRST 5 ROWS ONLY
 
 - view: company_fundamentals
@@ -679,7 +679,7 @@ ontology_questions:
     'net_income' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS v FROM
     silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD' AND fiscal_year = 2020 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 1000000000 AND NOT EXISTS
     (SELECT 1 FROM silver.company_line_item e WHERE e.company_key = x.company_key AND e.line_item = 'net_income' AND e.currency = 'USD' AND e.fiscal_year
     < 2025 AND e.line_item_amount > 1000000000) ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
@@ -704,7 +704,7 @@ ontology_questions:
     'net_income' WHERE d.line_item = 'dividends_paid' AND d.currency = 'USD' AND d.fiscal_year BETWEEN 2023 AND 2025 AND d.line_item_amount > 0 AND
     d.line_item_amount > n.line_item_amount GROUP BY d.company_key HAVING COUNT(*) = 3) x JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND
     i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'company'
+    m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -731,7 +731,7 @@ ontology_questions:
     line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, line_item_amount AS
     v FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2022 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON
-    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v - y.v DESC FETCH FIRST 10
     ROWS ONLY
 
@@ -746,7 +746,7 @@ ontology_questions:
     y.company_key = x.company_key JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'revenue' AND currency =
     'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) r ON r.company_key = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace =
     'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id
-    AND m.kind = 'company'
+    AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE y.v < 1000000000000 AND r.v > 10000000000 ORDER BY y.v - x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: company_fundamentals
@@ -758,7 +758,7 @@ ontology_questions:
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT company_key, measure_value AS v
     FROM silver.company_measure WHERE measure = 'net_margin' AND window_years = 1 AND fiscal_year = 2025 AND measure_value IS NOT NULL) n ON n.company_key
     = x.company_key JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id =
-    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 10000000000 AND n.v > 0 ORDER BY n.v FETCH
     FIRST 10 ROWS ONLY
 
@@ -797,7 +797,7 @@ ontology_questions:
     h.market_value ELSE -h.market_value END) AS v FROM silver.thirteenf_holding h JOIN silver.thirteenf_filing f ON f.accession_number =
     h.accession_number AND f.form = '13F-HR' AND f.report_date IN (DATE '2026-03-31', DATE '2026-09-30') GROUP BY f.cik HAVING COUNT(DISTINCT
     f.report_date) = 2) x JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id =
-    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
@@ -828,7 +828,7 @@ ontology_questions:
     SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date
     = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY
     f.cik, h.cusip) p GROUP BY cik HAVING SUM(v) > 10000000000) x JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN
-    mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY
     x.share DESC FETCH FIRST 10 ROWS ONLY
 
@@ -858,7 +858,7 @@ ontology_questions:
     silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form
     = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) x JOIN
     mdm.golden_record_identifier i ON i.namespace IN ('cusip', 'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -868,7 +868,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name_of_issuer.value'), x.n FROM (SELECT h.cusip, COUNT(DISTINCT f.cik) AS n FROM
     silver.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) x JOIN
     mdm.golden_record_identifier i ON i.namespace IN ('cusip', 'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -881,7 +881,7 @@ ontology_questions:
     accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR') f ON f.accession_number =
     h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) y ON y.cusip = x.cusip JOIN mdm.golden_record_identifier i ON i.namespace IN ('cusip',
     'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
+    a.canonical_id AND m.entity_type = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -914,7 +914,7 @@ ontology_questions:
     (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY
     accession_number) f ON f.accession_number = h.accession_number WHERE h.put_call = 'Put' GROUP BY f.cik) x JOIN mdm.golden_record_identifier i ON
     i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'company'
+    a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: fund_portfolios
@@ -925,7 +925,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), r.net_assets FROM (SELECT * FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY f.series_id ORDER BY
     f.filed DESC, f.accession_number DESC) AS place FROM silver.nport_fund_report f WHERE f.as_of = DATE '2026-03-31' AND f.series_id IS NOT NULL) l WHERE
     place = 1) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id =
-    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
+    i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.as_of = DATE '2026-03-31' ORDER BY
     r.net_assets DESC NULLS LAST FETCH FIRST 10 ROWS ONLY
 
@@ -948,7 +948,7 @@ ontology_questions:
     f.series_id ORDER BY f.filed DESC, f.accession_number DESC) AS place FROM silver.nport_fund_report f LEFT JOIN (SELECT accession_number, COUNT(*) AS v
     FROM silver.nport_holding WHERE as_of = DATE '2026-03-31' GROUP BY accession_number) h ON h.accession_number = f.accession_number WHERE f.as_of = DATE
     '2026-03-31' AND f.series_id IS NOT NULL) l WHERE place = 1 AND v IS NOT NULL) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND
-    i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind
+    i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type
     = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY r.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -962,7 +962,7 @@ ontology_questions:
     SUM(percentage) AS v FROM silver.nport_holding WHERE as_of = DATE '2026-03-31' AND fair_value_level = '3' GROUP BY accession_number) h ON
     h.accession_number = f.accession_number WHERE f.as_of = DATE '2026-03-31' AND f.series_id IS NOT NULL) l WHERE place = 1 AND v IS NOT NULL) r JOIN
     mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.net_assets > 5000000000 ORDER BY r.v DESC FETCH FIRST 10
     ROWS ONLY
 
@@ -977,7 +977,7 @@ ontology_questions:
     COALESCE(r.redemption_flow_third_month, 0) FROM (SELECT * FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY f.series_id ORDER BY f.filed DESC,
     f.accession_number DESC) AS place FROM silver.nport_fund_report f WHERE f.as_of = DATE '2026-03-31' AND f.series_id IS NOT NULL) l WHERE place = 1) r
     JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.as_of = DATE '2026-03-31' ORDER BY 2 FETCH FIRST 10
     ROWS ONLY
 
@@ -1001,7 +1001,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), 100 * r.total_liabilities / r.total_assets FROM (SELECT * FROM (SELECT f.*, ROW_NUMBER() OVER
     (PARTITION BY f.series_id ORDER BY f.filed DESC, f.accession_number DESC) AS place FROM silver.nport_fund_report f WHERE f.as_of = DATE '2026-03-31'
     AND f.series_id IS NOT NULL) l WHERE place = 1) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN
-    mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
+    mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE
     r.as_of = DATE '2026-03-31' AND r.net_assets > 1000000000 ORDER BY r.total_liabilities / r.total_assets DESC NULLS LAST FETCH FIRST 10 ROWS ONLY
 
@@ -1035,7 +1035,7 @@ ontology_questions:
     MAX(percentage) AS v FROM silver.nport_holding WHERE as_of = DATE '2026-03-31' AND payoff_profile = 'Long' GROUP BY accession_number) h ON
     h.accession_number = f.accession_number WHERE f.as_of = DATE '2026-03-31' AND f.series_id IS NOT NULL) l WHERE place = 1 AND v IS NOT NULL) r JOIN
     mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.net_assets > 10000000000 ORDER BY r.v DESC FETCH FIRST 10
     ROWS ONLY
 
@@ -1068,7 +1068,7 @@ ontology_questions:
     ORDER BY CAST(n.filing_date AS DATE) DESC, n.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing n ON n.accession_number =
     f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') l WHERE place = 1) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id'
     AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'fund_structure' WHERE r.period = '2026-03-31T00:00:00+00:00' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY
+    m.entity_type = 'fund_structure' WHERE r.period = '2026-03-31T00:00:00+00:00' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY
     r.avg_value_sec_loan DESC NULLS LAST FETCH FIRST 10 ROWS ONLY
 
 - view: registered_funds
@@ -1090,7 +1090,7 @@ ontology_questions:
     ORDER BY CAST(n.filing_date AS DATE) DESC, n.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing n ON n.accession_number =
     f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') l WHERE place = 1) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id'
     AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'fund_structure'
+    m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.period = '2026-03-31T00:00:00+00:00' AND r.is_money_market = 'Y' ORDER BY r.daily_avg_net_assets DESC NULLS LAST
     FETCH FIRST 10 ROWS ONLY
 
@@ -1103,7 +1103,7 @@ ontology_questions:
     f.series_id ORDER BY CAST(n.filing_date AS DATE) DESC, n.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing n ON n.accession_number =
     f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') l WHERE place = 1) r JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id'
     AND i.value = r.series_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND
-    m.kind = 'fund_structure'
+    m.entity_type = 'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.period = '2026-03-31T00:00:00+00:00' AND r.is_etf = 'Y' ORDER BY r.monthly_avg_net_assets DESC NULLS LAST FETCH
     FIRST 10 ROWS ONLY
 
@@ -1131,7 +1131,7 @@ ontology_questions:
   sql: >-
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), x.v FROM (SELECT fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report WHERE
     published = '2026-03-31T00:00:00+00:00' AND fund_id IS NOT NULL GROUP BY fund_id) x JOIN mdm.golden_record_identifier i ON i.namespace = 'pfid' AND
-    i.value = x.fund_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind =
+    i.value = x.fund_id JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type =
     'fund_structure'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC NULLS LAST FETCH FIRST 10 ROWS ONLY
 
@@ -1158,7 +1158,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value'), x.n FROM (SELECT a.canonical_id, COUNT(DISTINCT p.fund_id) AS n FROM (SELECT DISTINCT filing_id,
     fund_id FROM silver.private_fund_report WHERE published = '2026-03-31T00:00:00+00:00') p JOIN silver.master_binding b ON b.source_code =
     'iapd.adv.filings.v2' AND b.source_key = p.filing_id JOIN mdm.golden_record a ON a.entity_id = b.master_id GROUP BY a.canonical_id) x JOIN
-    mdm.golden_record m ON m.entity_id = x.canonical_id AND m.kind = 'company' WHERE JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.n
+    mdm.golden_record m ON m.entity_id = x.canonical_id AND m.entity_type = 'company' WHERE JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.n
     DESC FETCH FIRST 10 ROWS ONLY
 
 - view: private_funds
@@ -1222,7 +1222,7 @@ ontology_questions:
     'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT cik, MIN(filing_date) AS d FROM
     silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) p ON p.cik = x.company_key AND p.d BETWEEN DATE '2020-01-01' AND DATE '2025-12-31' JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: public_offerings
@@ -1254,7 +1254,7 @@ ontology_questions:
     FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2021 AND line_item_amount IS NOT NULL) y ON
     y.company_key = x.company_key AND y.v > 100000000 JOIN (SELECT cik, MIN(filing_date) AS d FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik)
     p ON p.cik = x.company_key AND p.d BETWEEN DATE '2020-01-01' AND DATE '2021-12-31' JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value
-    = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind =
+    = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type =
     'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL ORDER BY x.v / y.v DESC FETCH FIRST 10 ROWS ONLY
 
@@ -1275,7 +1275,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name.value') FROM (SELECT * FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE
     line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) s ORDER BY v DESC FETCH FIRST 10 ROWS ONLY) x JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE EXISTS (SELECT 1 FROM silver.thirteenf_filing f WHERE f.cik =
     x.company_key AND f.form = '13F-HR' AND f.report_date = DATE '2026-09-30')
 
@@ -1288,5 +1288,5 @@ ontology_questions:
     'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) x JOIN (SELECT cik, COUNT(DISTINCT accession_number) AS n FROM
     silver.company_filing WHERE form = '8-K' AND filing_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31' GROUP BY cik) r ON r.cik = x.company_key JOIN
     mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN
-    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    mdm.golden_record m ON m.entity_id = a.canonical_id AND m.entity_type = 'company'
     AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE x.v > 1000000000 ORDER BY r.n DESC FETCH FIRST 10 ROWS ONLY

@@ -21,8 +21,8 @@ The server listens on loopback and runs until stopped; `--family <name>` without
 | Group, join or count across inputs | `combine` or `reduce` / native kernels and workers | [6. Combination](#6-combining-and-aggregating-records) |
 | Map rows into MDM | Dataset Contract `adapter` / MDM preparation and normalization | [7. Mapping](#7-mapping-records-into-mdm) |
 | Fix or check MDM input | Source `quality.yaml` / quality engine | [8. Quality](#8-mdm-data-quality) |
-| Decide kind and identity | Kind policy rules / mastering engine | [9. Matching](#9-classification-and-identity-matching) |
-| Choose authoritative field values | Kind defaults, field and group rules / mastering engine | [10. Survivorship](#10-choosing-field-values-survivorship) |
+| Decide entity type and identity | Entity type policy rules / mastering engine | [9. Matching](#9-classification-and-identity-matching) |
+| Choose authoritative field values | Entity type defaults, field and group rules / mastering engine | [10. Survivorship](#10-choosing-field-values-survivorship) |
 | Build links, hierarchies and role periods | Adapter assertions + pinned RDM type rules / mastering engine | [11. Relationships](#11-relationships-hierarchies-and-profiles) |
 | Run work, land Silver and expose metadata | Target configuration and registered workers | [12. Workflow](#12-workflow-silver-and-metadata-rules) |
 
@@ -30,7 +30,7 @@ The vocabulary below was checked against the source at
 `90ef96a77` and the accompanying examples against the current checkout.
 Support for a rule does not establish that a particular source is qualified,
 activated or deployed. Examples labeled **fragment** require the enclosing
-contract, registered kinds, reference pins or pipeline inputs described there.
+contract, registered entity types, reference pins or pipeline inputs described there.
 
 ## 1. Reading files and choosing rows
 
@@ -296,7 +296,7 @@ A Dataset Contract identifies source records and maps them to accepted model
 concepts. Its `adapter` can configure:
 
 - Record/publication identity, format validation and effective time.
-- Fixed kind, category-to-kind mappings, or a declared classification rule.
+- Fixed entity type, category-to-kind mappings, or a declared classification rule.
 - Matching identifiers, separately declared lookup-only cross-references and
   their formats. An identifier of another subject belongs to that subject.
 - A `reading` with one `mapped` table and `fields`/`matching` object columns.
@@ -327,7 +327,7 @@ adapter:
             matching: {object: {fields: {}}}
 ```
 
-The `company` kind must already exist. The snippet deliberately does not invent
+The `company` entity type must already exist. The snippet deliberately does not invent
 an approved identity identifier. The adapter reading exposes source paths for
 stewards; computed mapping expressions such as `choose` are restricted there,
 even when supported in an earlier source-reading step. Adding an engine
@@ -386,14 +386,14 @@ the supported primitive and its arguments; code owns the implementation.
 
 | Rule family | Function |
 | --- | --- |
-| `classification` | Ordered record tests choose an allowed kind or deferred verdict. |
+| `classification` | Ordered record tests choose an allowed entity type or deferred verdict. |
 | `binding` | Find compatible holders by approved identifiers; follow declared missing/conflict outcomes. |
 | `name_binding` | Compare qualified candidate pairs using declared name/place evidence and population counts. |
 | `exact_name_binding` | Use a supported exact key such as `name_id@1`, `name_place_id@1` or `issuer_symbol_id@1`; retain explicit holder scope and creation/review policy. |
 
 | Function | Supported primitives |
 | --- | --- |
-| Determine kind from evidence | `evidence_present@1`, `field_in_set@1`, `token_match@1`, `token_match@2`, `values_overlap@1`, `values_within@1`, `name_shape@1`, `fields_all_empty@1` |
+| Determine entity type from evidence | `evidence_present@1`, `field_in_set@1`, `token_match@1`, `token_match@2`, `values_overlap@1`, `values_within@1`, `name_shape@1`, `fields_all_empty@1` |
 | Bind by approved identifier | `identifier_match@1`, `identifier_cardinality@1`, `kind_equal@1` |
 | Qualified name-pair matching | `right_record_eligible@1`, `holds_no_other_identifier@1`, `waterfall_pass@1` — existing specialized compatibility operations, not universal fuzzy-matching primitives. |
 
@@ -452,11 +452,11 @@ References: [primitive registry](../bezalel/mdm/primitives.py),
 
 ## 10. Choosing field values: survivorship
 
-A kind's source priority determines which eligible contribution fills each
+An entity type's source priority determines which eligible contribution fills each
 field. It does not decide which records represent the same entity.
 
 ```yaml
-# Fragment of rules/merge/kinds/<kind>.yaml:
+# Fragment of rules/merge/entity_types/<kind>.yaml:
 defaults:
   sources: [example.register.v1, example.directory.v1]
   allow_unknown_effective: true
@@ -489,7 +489,7 @@ that fold into periods. Role profiles carry role/authority/registration,
 jurisdiction, dates and fields; they do not create new identities automatically.
 
 The Mastering Policy pins the RDM `mdm-relationship-types` version. Its codes
-govern allowed kinds/profiles, hierarchy/cycle behavior, one-parent constraints,
+govern allowed entity types/profiles, hierarchy/cycle behavior, one-parent constraints,
 ultimate-parent and capacity semantics. A type declaration is not evidence that
 a relationship exists.
 

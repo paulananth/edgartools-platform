@@ -2,7 +2,7 @@
 ticket 11).
 
 One workbook per source that feeds MDM (`sources/<source>/MAPPING.xlsx`)
-and one per kind (`rules/merge/kinds/<kind>.xlsx`). Every sheet but Notes is
+and one per entity type (`rules/merge/entity_types/<kind>.xlsx`). Every sheet but Notes is
 generated from the rules; stewards change it, `diff` prints what they
 changed, cell by cell, and Claude turns that into the rules. The Notes sheet
 is the stewards' own and is kept as written when the workbook is regenerated.
@@ -149,7 +149,7 @@ def critical_elements(block: dict) -> list[tuple[int, str, str]]:
             for i, check in enumerate(block.get("dq_checks") or []) if check.get("on_fail") == "exception"]
 
 
-def _kind_of(adapter: dict) -> str:
+def _entity_type_of(adapter: dict) -> str:
     if adapter.get("kind"):
         return adapter["kind"]
     if adapter.get("kind_values"):
@@ -158,11 +158,11 @@ def _kind_of(adapter: dict) -> str:
 
 
 def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -> dict[str, dict[str, tuple[list[str], list[str]]]]:
-    """kind -> MDM field -> (the datasets that fill it, first wins; the sheet
+    """entity type -> MDM field -> (the datasets that fill it, first wins; the sheet
     row: those datasets, the winner, which rule orders them, its path), as
     the merge engine picks a winner
     (`survivorship._select_values`): a field with its own rule
-    (`fields.<name>`) takes the kind's `defaults` and changes any part of
+    (`fields.<name>`) takes the entity type's `defaults` and changes any part of
     it, its source order included; every other field takes the default."""
     if sources is None:
         sources = {path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}
@@ -172,26 +172,26 @@ def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -
             for field in mapped((entry.get("contract") or {}).get("adapter") or {}, "fields"):
                 filled[field].add(code)
     found: dict[str, dict] = {}
-    for kind, rules in (policy.get("kinds") or {}).items():
+    for entity_type, rules in (policy.get("kinds") or {}).items():
         defaults = rules.get("defaults") or {}
         own = rules.get("fields") or {}
-        found[kind] = {}
+        found[entity_type] = {}
         for field in sorted(set(filled) | set(own)):
             rule = {**defaults, **own.get(field, {})}
             order = rule.get("sources") or []
             sources = [c for c in order if c in filled.get(field, set())]
             if not sources and field not in own:
-                continue  # no source of this kind fills it
+                continue  # no source of this entity type fills it
             if field in own:
                 extra = {k: v for k, v in own[field].items() if k != "sources"}
                 which = "Its own rule" + (f" ({_text(extra)})" if extra else "")
-                at = f"merge/kinds/{kind}.yaml fields.{field}"
-                if "sources" not in own[field]:  # its order is still the kind's
+                at = f"merge/entity_types/{entity_type}.yaml fields.{field}"
+                if "sources" not in own[field]:  # its order is still the entity type's
                     which += ", order from the sources' rank"
-                    at += f"; each source's merge.yaml {kind}.rank"
+                    at += f"; each source's merge.yaml {entity_type}.rank"
             else:
-                which, at = "Sources' rank", f"each source's merge.yaml {kind}.rank"
-            found[kind][field] = (sources, [_text(sources), sources[0] if sources else "", which, at])
+                which, at = "Sources' rank", f"each source's merge.yaml {entity_type}.rank"
+            found[entity_type][field] = (sources, [_text(sources), sources[0] if sources else "", which, at])
     return found
 
 
@@ -218,7 +218,7 @@ def custom_parsing(read: dict) -> list[list[str]]:
 
 
 def _source_sheets(name: str, body: dict, policy: dict, root: Path,
-                   by_kind: dict | None = None) -> dict[str, list[list[str]]]:
+                   by_entity_type: dict | None = None) -> dict[str, list[list[str]]]:
     about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Source", name],
              ["Captured files (bronze family)", _text((body.get("bronze") or {}).get("family"))]]
     fields = [["Dataset", "MDM field", "Part", "Source path", "Used for", "Rules path"]]
@@ -226,7 +226,7 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
                     "Can it change", "Rules path"]]
     critical = [["Dataset", "MDM field", "Test", "When it fails", "Rules path"]]
     quality = [["Dataset", "Id", "Fix or check", "What it does", "Reads", "When it fails", "Rules path"]]
-    wins = [["Kind", "MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
+    wins = [["Entity type", "MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
     from bezalel.mdm.activation import binding_namespaces
 
     def joins(code: str) -> set[str]:
@@ -236,15 +236,15 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
                 if rule.get("family") == "binding" and rule.get("source") in (None, code)
                 for n in binding_namespaces(rule)}
 
-    if by_kind is None:
-        by_kind = winners(policy, root)
+    if by_entity_type is None:
+        by_entity_type = winners(policy, root)
     for code, entry in (body.get("dataset_contracts") or {}).items():
         contract = entry.get("contract") or {}
         adapter = contract.get("adapter") or {}
         at = f"mdm.{code}.contract"
         about += [
             [f"{code}: provider", _text(contract.get("provider"))],
-            [f"{code}: kind", _kind_of(adapter)],
+            [f"{code}: entity type", _entity_type_of(adapter)],
             [f"{code}: one record is", _text(contract.get("record_key"))],
             [f"{code}: one publication is", _text(contract.get("publication_key"))],
             [f"{code}: a file covers", _text(contract.get("completeness") or contract.get("semantics"))],
@@ -293,17 +293,17 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
                             _text(check.get("value")), fails, f"quality.{code}.dq_checks[{i}]"])
         for i, field, test in critical_elements(block):
             critical.append([code, field, test, ON_FAIL_WORDS["exception"], f"quality.{code}.dq_checks[{i}]"])
-        for kind, by_field in by_kind.items():
+        for entity_type, by_field in by_entity_type.items():
             for field, (sources, row) in by_field.items():
                 if code in sources:
-                    wins.append([kind, field, *row])
+                    wins.append([entity_type, field, *row])
     declared_steps = custom_parsing(body.get("read") or {})
     extra = {"Custom Parsing": declared_steps} if len(declared_steps) > 1 else {}
     return {**extra, "Source": about, "Fields": fields, "Identifiers": identifiers,
             "Critical data elements": critical, "Data quality": quality, "Who wins": wins}
 
 
-# --- a kind's workbook --------------------------------------------------------------
+# --- an entity type's workbook --------------------------------------------------------------
 
 def _compare(parts: list | None) -> str:
     """A waterfall pass's address parts in words: none listed is the country
@@ -326,9 +326,9 @@ def _count(args: dict) -> str:
     return f"at least {low} and at most {high}" if low else f"at most {high}"
 
 
-def _conditions(items: list[dict], kind: str) -> str:
+def _conditions(items: list[dict], entity_type: str) -> str:
     def args(w: dict) -> dict:
-        found = {**(w.get("args") or {}), "holder": kind.replace("_", " ").capitalize()}
+        found = {**(w.get("args") or {}), "holder": entity_type.replace("_", " ").capitalize()}
         if "namespace" in found:  # an identifier, as the business writes it: CIK, LEI
             found = {**found, "namespace": str(found["namespace"]).upper()}
         if "min_count" in found or "max_count" in found:
@@ -355,12 +355,12 @@ QUOTED_OTHERWISE = ("review by a data steward; two values of the stated identifi
                     "split, both without a review")
 
 
-def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict[str, list[list[str]]]:
+def _entity_type_sheets(entity_type: str, rules: dict, by_field: dict[str, list[str]]) -> dict[str, list[list[str]]]:
     """`by_field`: this kind's rows from `winners`."""
     preferred = [["Rank (1 wins)", "Dataset", "Rules path"]]
     owners = files.dataset_folders()
     for i, code in enumerate((rules.get("defaults") or {}).get("sources") or []):
-        preferred.append([str(i + 1), _text(code), f"sources/{owners.get(code, code)}/merge.yaml {kind}.rank"])
+        preferred.append([str(i + 1), _text(code), f"sources/{owners.get(code, code)}/merge.yaml {entity_type}.rank"])
     per_field = [["MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
     for field, (_, row) in by_field.items():
         per_field.append([field, *row])
@@ -369,25 +369,25 @@ def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict
                  "Rules path"]]
     order = 0
     for i, rule in enumerate(rules.get("rules") or []):
-        at = f"sources/{owners.get(rule.get('source'), rule.get('source'))}/merge.yaml {kind}.rules"
+        at = f"sources/{owners.get(rule.get('source'), rule.get('source'))}/merge.yaml {entity_type}.rules"
         if rule.get("family") == "classification":
             for j, step in enumerate(rule.get("steps") or []):
-                when = "Otherwise" if step.get("otherwise") else _conditions(step.get("when") or [], kind)
+                when = "Otherwise" if step.get("otherwise") else _conditions(step.get("when") or [], entity_type)
                 classification.append([_text(rule.get("rule_id")), _text(rule.get("version")),
                                        _text(rule.get("source")), _text(step.get("step")),
                                        _text(step.get("verdict")), _text(step.get("probable_kind")), when,
                                        f"{at}.steps[{j}]"])
         else:
             order += 1
-            must_hold, otherwise = _conditions(rule.get("when") or [], kind), _text(rule.get("on_no_match"))
+            must_hold, otherwise = _conditions(rule.get("when") or [], entity_type), _text(rule.get("on_no_match"))
             if rule.get("family") == "quoted_identifier":
                 must_hold, otherwise = QUOTED_WORDS.format(**rule), QUOTED_OTHERWISE
             matching.append([str(order), _text(rule.get("rule_id")), _text(rule.get("version")),
                              _text(rule.get("source")), _text(rule.get("holder_source")),
                              must_hold, otherwise, at])
-    about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Kind", kind],
+    about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Entity type", entity_type],
              ["Rules version", _text(rules.get("version"))]]
-    return {"Kind": about, "Preferred sources": preferred, "Who wins each field": per_field,
+    return {"Entity type": about, "Preferred sources": preferred, "Who wins each field": per_field,
             "Classification": classification, "Matching rules": matching}
 
 
@@ -436,7 +436,7 @@ def relationship_rows(root: Path, policy: dict) -> list[dict]:
 
 
 def relationship_sheets(rows: list[dict]) -> dict[str, list[list[str]]]:
-    types = [["Type", "Meaning", "From kinds", "To kinds", "Properties"]]
+    types = [["Type", "Meaning", "From entity types", "To entity types", "Properties"]]
     capacities = [["Capacity", "Relationship type", "Meaning", "Properties"]]
     for row in sorted(rows, key=lambda r: r["code"]):
         props = row.get("properties") or {}
@@ -450,16 +450,16 @@ def relationship_sheets(rows: list[dict]) -> dict[str, list[list[str]]]:
 
 def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[list[str]]], list[Path]]]:
     """Every Mapping Document the rules under `root` generate, by path: the
-    source or kind it describes, its sheets, and the rules files behind it."""
+    source or entity type it describes, its sheets, and the rules files behind it."""
     root = root or files.ROOT
     policy = files.policy(root)
     sources = {path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}
-    by_kind = winners(policy, root, sources)
+    by_entity_type = winners(policy, root, sources)
     found: dict[Path, tuple] = {}
     for path, body in sources.items():
         name = path.parent.name
         found[path.parent / "MAPPING.xlsx"] = (
-            name, {**_source_sheets(name, body, policy, root, by_kind), **pipeline_sheets(body)},
+            name, {**_source_sheets(name, body, policy, root, by_entity_type), **pipeline_sheets(body)},
             [path, path.parent / "quality.yaml"])
     for path in sorted((root / "pipelines").glob("*/pipeline.yaml")):
         body = files.load(path)
@@ -470,11 +470,11 @@ def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[
             "relationships", relationship_sheets(rows),
             [*files.part_files(root / "merge" / "relationships.yaml"),
              *files.part_files(root / "merge" / "reference-pins.yaml")])
-    for kind, rules in sorted((policy.get("kinds") or {}).items()):
-        yaml = root / "merge" / "kinds" / f"{kind}.yaml"
+    for entity_type, rules in sorted((policy.get("kinds") or {}).items()):
+        yaml = root / "merge" / "entity_types" / f"{entity_type}.yaml"
         parts = sorted(path for path in (root.parent / "sources").glob(f"*/{files.SOURCE_POLICY}")
-                       if kind in (files.load(path) or {}))
-        found[yaml.with_suffix(".xlsx")] = (kind, _kind_sheets(kind, rules, by_kind.get(kind, {})), [yaml, *parts])
+                       if entity_type in (files.load(path) or {}))
+        found[yaml.with_suffix(".xlsx")] = (entity_type, _entity_type_sheets(entity_type, rules, by_entity_type.get(entity_type, {})), [yaml, *parts])
     return found
 
 

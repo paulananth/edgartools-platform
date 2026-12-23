@@ -106,7 +106,7 @@ Verified in the browser against OpenMetadata 2.0.7.
 MDM checks remain in each source's registered quality contract. Every source
 adapter uses the shared evaluator and emits the same versioned evidence shape;
 do not add source-specific result adapters or entity branches. Counts use the
-configured check id and kind, distinguishing `flag`, `withhold`, and
+configured check id and entity type, distinguishing `flag`, `withhold`, and
 `exception`. An exception ends evaluation for that record at the failed check;
 later checks are unknown for that record. Missing or incomplete evidence is
 never a pass or fail.

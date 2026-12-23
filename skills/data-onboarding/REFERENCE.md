@@ -52,7 +52,7 @@ When the files arrive as releases the reader numbers and verifies, also set
 A record set aside for a reason in `nonblocking_deferred_reasons` does not
 stop its batch; any other reason stops the batch until a person resolves it.
 Only an expected, explained exclusion is non-blocking: a record outside the
-approved scope, or of a kind MDM does not take yet. **A defect always
+approved scope, or of an entity type MDM does not take yet. **A defect always
 blocks:** a bad identifier (a failed check digit), a malformed record, a
 missing key. Never list a defect as non-blocking.
 
@@ -61,7 +61,7 @@ The reason codes the code raises today:
 | What happened | Code | List it as non-blocking? |
 |---|---|---|
 | Outside the approved scope | `outside_approved_company_scope` | yes |
-| A kind MDM does not take yet | `unsupported_identity_kind` | yes |
+| An entity type MDM does not take yet | `unsupported_identity_kind` | yes |
 | A valid reporting exception | `reported_parent_exception` | yes |
 | A data quality exception: a critical data element is missing | `quality_<id>` | yes, always |
 | Held back by a classification rule | `classification_deferred`, `classification_entity_undetermined`, `classification_not_listed` | yes |
@@ -102,7 +102,7 @@ require it to equal `adapter.version`. So:
 
 | Key | Meaning |
 |---|---|
-| `nonblocking_deferred_reasons` | Reasons a record is set aside that do **not** block its batch, for example records outside the approved scope, or of a kind MDM does not take yet. Any other reason blocks the batch until a person resolves it. List only reasons you expect and can explain. |
+| `nonblocking_deferred_reasons` | Reasons a record is set aside that do **not** block its batch, for example records outside the approved scope, or of an entity type MDM does not take yet. Any other reason blocks the batch until a person resolves it. List only reasons you expect and can explain. |
 | `publication_families` | For a source whose files arrive as numbered native publications: the families this contract accepts, for example a full release. |
 
 ## Values
@@ -132,17 +132,17 @@ source's parser produces it, not from the raw file, when a parser exists.
 | `version` | The mapping's own version name, e.g. `acme-firm-record-v1`. |
 | `record_key` | A list of paths that together identify one record. |
 | `record_key_format` | A named format, checked and normalized: a declared identifier type ("Identifier types", below) or one written in code (`FORMATS`, `bezalel/mdm/adapters.py`). |
-| `kind` | Every record is this kind (from `KINDS`). |
-| `kind_field`, `kind_values` | The path holding the source's category, and the kind for each category the source accepts, e.g. `CORP: <kind>`. |
+| `kind` | Every record is this entity type (from `ENTITY_TYPES`). |
+| `kind_field`, `kind_values` | The path holding the source's category, and the entity type for each category the source accepts, e.g. `CORP: <kind>`. |
 | `probable_kind_values` | What a record in another category probably is. It sorts the record without making an identity. |
-| `classification` | Instead of a kind: the Mastering Policy rule that decides it: `kind`, `rule_id`, `version`. |
+| `classification` | Instead of an entity type: the Mastering Policy rule that decides it: `kind`, `rule_id`, `version`. |
 | `effective_at` | The path of the time the record states for itself (when it took effect, or was last updated). Map it whenever the records carry one: without it each record takes the publication's time, if the publication states one, and otherwise none, so a source cannot win a field on recency and the run's checks report no newest record and no age. |
 | `identifiers` | `namespace: path`, e.g. `registry_id: firm.registry_id`. |
 | `identifier_formats` | `namespace: format`, a named format as for `record_key_format`. |
-| `cross_references` | `namespace: path`: an id kept on the record and shown with its master, **never used to join records or to find a master**. Matching and binding read `identifiers` only. Decided, not built (one kind first): one cross-reference holds every identifier, each marked matching or kept only; until it is built, map matching ones under `identifiers`. Name it for what it is (`tax_id`, or `<source>_<id>` for a source's own copy of another register's id); registration refuses a namespace that is also one of `identifiers`, or one a binding rule matches on (the kind's merge rules name them). An empty value is left out. An id of another kind of entity goes on that kind's contract, not here. |
+| `cross_references` | `namespace: path`: an id kept on the record and shown with its master, **never used to join records or to find a master**. Matching and binding read `identifiers` only. Decided, not built (one entity type first): one cross-reference holds every identifier, each marked matching or kept only; until it is built, map matching ones under `identifiers`. Name it for what it is (`tax_id`, or `<source>_<id>` for a source's own copy of another register's id); registration refuses a namespace that is also one of `identifiers`, or one a binding rule matches on (the entity type's merge rules name them). An empty value is left out. An id of another type of entity goes on that entity type's contract, not here. |
 | `cross_reference_formats` | `namespace: format`, a named format as for `record_key_format`, for a cross-reference. |
 | `name_id` (a cross-reference) | **Only when the records carry no id another source shares.** Map the name: `cross_references: {name_id: <name path>}`, `cross_reference_formats: {name_id: name_id@1}`. The format keeps every token of the name (a share class or series number stays), so one name gives one id in every source. Never matched on, like any cross-reference. Measure it first with the data-profiling skill's `match_names.py`. |
-| `reading` | The record's fields and matching values, read by the configured engine: the contract's one statement of them (registration refuses `fields`, `matching` and `field_shape` lists). One table, `mapped`, read from the whole record (`each: .`), with two object columns: `fields` (`mdm_field: expression`) and `matching` (`name: expression`, the values the matching rules compare, kept with the record outside its fields; `fields: {}` when there are none). Each field and matching value is a `value`, a `join` or an `object` of them: the Mapping Document shows each one's source path and refuses a computed one (`choose`), so compute it in an earlier step of the source and read its result. Name fields as MDM already names them for the kind (its field list in code, or, for a kind with none, its consumer spec; see Examples). For text, write `value: {path: <path>, path_mode: literal, type: text, null_if_blank: true}`: blank text is no value, and a value that is not text sets the record aside (`invalid_field_shape`). An address is `object: {fields: {<part>: <value, with trim: true>}, omit_nulls: true, null_if_empty: true}` with any of `street`, `street2`, `city`, `region`, `postcode`, `country`; a list of lines is `join: {path, item_path, separator, trim, skip_empty}`. Expressions are the source engine's (`skills/data-platform/READING.md`); the workbook and the catalog read each field's path from here. |
+| `reading` | The record's fields and matching values, read by the configured engine: the contract's one statement of them (registration refuses `fields`, `matching` and `field_shape` lists). One table, `mapped`, read from the whole record (`each: .`), with two object columns: `fields` (`mdm_field: expression`) and `matching` (`name: expression`, the values the matching rules compare, kept with the record outside its fields; `fields: {}` when there are none). Each field and matching value is a `value`, a `join` or an `object` of them: the Mapping Document shows each one's source path and refuses a computed one (`choose`), so compute it in an earlier step of the source and read its result. Name fields as MDM already names them for the entity type (its field list in code, or, for an entity type with none, its consumer spec; see Examples). For text, write `value: {path: <path>, path_mode: literal, type: text, null_if_blank: true}`: blank text is no value, and a value that is not text sets the record aside (`invalid_field_shape`). An address is `object: {fields: {<part>: <value, with trim: true>}, omit_nulls: true, null_if_empty: true}` with any of `street`, `street2`, `city`, `region`, `postcode`, `country`; a list of lines is `join: {path, item_path, separator, trim, skip_empty}`. Expressions are the source engine's (`skills/data-platform/READING.md`); the workbook and the catalog read each field's path from here. |
 | `relationships` | A list. Each has `type` (or `type_field` + `type_values`), `target_key` (paths), `target_source` (the other end's source code), optional `source_key` and `source_source` when the link starts at another record than the one stating it (a relationship record that starts at another record of the same source), `valid_from`, `valid_to` and `properties` (paths), and `scope`: fixed text, `<Provider> <relationship family>` (for example `ACME ownership`), not a path. Name each property after its source field with a `source_` prefix, so it cannot be mistaken for an MDM value. The `type` must be a code in RDM code set `mdm-relationship-types` (below). A path reads one value; for a list, `each: <path>` makes one link per item, its paths starting `item.` (an item with no target key makes no link), and `find: {<name>: {in: <path>, where: {<path>: <text>, a list of texts (any of them), or {path: <path>}}}}` adds the first item of another list whose `where` paths all match, read under `<name>.`; a `where` path through a nested list matches when any element does, and no match leaves `<name>.` paths empty. Neither name may be a field of the record; a mapping that breaks this, or a `find` without `in` and `where`, stops the run. A link in a capacity (a type with `capacities`) names it with `capacity` (fixed text) and replaces `valid_from` with `on` (the record's event date) and `held` (a boolean: true is held; false or absent is a drop, since each record restates its capacities; any other value sets the record aside, `invalid_field_shape`), both required, and an optional `title`: each record is a dated sighting, and the Merge Stage folds the sightings into periods. A link's times are read as they are, unless `time_format` says otherwise: `instant` reads ISO 8601 instants; `date` reads a calendar date (`YYYY-MM-DD`) as the instant its day starts in UTC; a value that is not one sets the record aside (`invalid_time`). Three optional rules set the record aside, each with its own `reason` (list it in `nonblocking_deferred_reasons` when it must not stop the run): `ends: {reason}`, a record whose link names no end (without it, a link with no end is no link); `interval: {reason}`, a link with no start (`valid_from`, or `on` for a capacity), or an end not after its start; `status: {path, values, need_end, reason}`, a status outside `values`, or one in `need_end` with no end. |
 | `profiles` | A role profile: `role`, `authority`, `registration`, `jurisdiction`, `valid_from`, `valid_to`, `fields`. |
 | `provenance` | `name: path` kept with each record. Only values that stay the same across captures (the source's own record); capture hashes, run ids and sync times stay beside the record. |
@@ -237,7 +237,7 @@ properties:
 ```
 
 After the new version is pinned and approved, run `bezalel rules catalog publish --root install/rules` (the
-assembled folder, never `rules/`): the type appears as one glossary term, in the glossary of its first `from` kind,
+assembled folder, never `rules/`): the type appears as one glossary term, in the glossary of its first `from` entity type,
 with its allowed endpoints and capacities in the description. A type is a value of the silver `relationship`
 table's `relationship_type`, so it gets no catalog table. Check the term in the
 catalog after the publish.
@@ -246,7 +246,7 @@ A capacity (a person's link in a capacity, dated by sightings) is a child code
 `<TYPE_NAME>:<capacity>` under its type. The Rust engine
 (`crates/source-contract/src/relationship_types.rs`) reads the pinned rows and
 is the one check, at registration and before every calculation: it refuses an
-unknown kind or property, a hierarchy that does not say what its cycles do, an
+unknown entity type or property, a hierarchy that does not say what its cycles do, an
 unknown ultimate-parent algorithm, and an ultimate parent without its
 `ultimate_type`. A policy that pins no types masters no link: each reported
 link goes to review as unsupported.
@@ -258,7 +258,7 @@ agent context words a link with the code set the policy that mastered it pins (`
 ## Reading MDM's context
 
 `bezalel context` reads what MDM already holds, read only, as JSON of
-at most 8 KB. Use it before proposing a kind, an identifier or a relationship
+at most 8 KB. Use it before proposing an entity type, an identifier or a relationship
 type, and cite what it showed in your question to the operator.
 
 - A master by its name: ask AutoOntology (the auto-ontology-product-query skill).
@@ -272,17 +272,17 @@ type, and cite what it showed in your question to the operator.
   then, of those holding now; names as MDM holds them now, said in
   `trust.current_parts`). Follow `next_step` in each answer.
 
-What each kind means is its code's `definition` in `entity-types`; what each
+What each entity type means is its code's `definition` in `entity-types`; what each
 relationship type means is its code's `definition` in `mdm-relationship-types`.
-A new kind adds its code there (`golden_records: true`) and its rules file in the same PR; a test fails until both exist.
+A new entity type adds its code there (`golden_records: true`) and its rules file in the same PR; a test fails until both exist.
 
 ## Merge rules
 
-Each source's `sources/<source>/merge.yaml` gives its `rank` for each kind it
+Each source's `sources/<source>/merge.yaml` gives its `rank` for each entity type it
 fills (the lower wins every field it fills) and holds its matching rules; the
 rules check refuses two sources of one rank, and the install's own
-`rules/ranking.yaml` may override a rank. `rules/merge/kinds/<kind>.yaml` holds
-the kind. One field may have
+`rules/ranking.yaml` may override a rank. `rules/merge/entity_types/<kind>.yaml` holds
+the entity type. One field may have
 its own rule, `fields.<name>`: it takes `defaults` and changes any part of
 it, such as `sources` (its own order), `clear_sources` (who may empty it),
 `max_age_days` or `allow_unknown_effective`: one source may win one field
@@ -293,13 +293,13 @@ source wins; the losing values that differ stay beside the winner as its
 Propose a field that must agree only with real disagreeing examples in hand.
 Its comments record
 which of a source's values fills a field that two sources share. Adding a
-source to a kind's ranks, adding a field or adding a kind changes what MDM
+source to an entity type's ranks, adding a field or adding an entity type changes what MDM
 decides. Each one needs the operator's
-ruling and approval. Every source whose records are of a kind must be in that
-kind's ranking (a `rank` in its `merge.yaml`), or its batch fails: adding it is such a change.
+ruling and approval. Every source whose records are of an entity type must be in that
+entity type's ranking (a `rank` in its `merge.yaml`), or its batch fails: adding it is such a change.
 A relationship record becomes a link only once a matching rule joins its
-record to the kind's records. A matching rule on an identifier names one
-namespace, and only one that has an Identifier Contract in a kind file
+record to the entity type's records. A matching rule on an identifier names one
+namespace, and only one that has an Identifier Contract in an entity type file
 (`identifiers`); a new joining identifier is its contract and its rule, with
 no code. Its `when`
 may add record tests (`evidence_present@1`, `field_in_set@1` and the other
@@ -309,7 +309,7 @@ some records (`provenance.matching.<name>`). A rule that creates records
 (`on_no_match: mint`) must name a source its Identifier Contract lists.
 
 Not expressible yet, so log them: a publication-level contract (a reader's
-list of approved identifiers, or the files that make one release), a kind
+list of approved identifiers, or the files that make one release), an entity type
 taken from a record in another file. A source placeholder that means "none"
 is a data quality fix (`blank_values@1`, below).
 
@@ -382,7 +382,7 @@ workbook cells are not an independent relationship-vocabulary authority.
 | Workbook | Sheets |
 |---|---|
 | `sources/<source>/MAPPING.xlsx` (every configured source) | Source, Fields (MDM field or matching only), Identifiers, Critical data elements (a `present@1` check with `on_fail: exception`), Data quality, Who wins, Notes |
-| `rules/merge/kinds/<kind>.xlsx` | Kind, Preferred sources, Who wins each field, Classification, Matching rules (each condition in plain words), Notes |
+| `rules/merge/entity_types/<kind>.xlsx` | Entity type, Preferred sources, Who wins each field, Classification, Matching rules (each condition in plain words), Notes |
 
 Source workbooks also contain Pipeline targets and Pipeline steps. Standalone
 pipelines have `rules/pipelines/<pipeline>/MAPPING.xlsx`; pinned relationship
@@ -404,11 +404,11 @@ It is one database service, `edgartools-rules`:
 
 | Database | Schema | Tables | Columns |
 |---|---|---|---|
-| `sources` | one per source | one per feed, one per Dataset Contract | a feed: the keys naming a captured file; a dataset: each source path it reads, with its use (identifier, record key, MDM field, matching only, kind) |
-| `mdm` | `clean` | one per kind | each MDM field: the datasets that fill it in order (the first with a value wins) and the rule |
+| `sources` | one per source | one per feed, one per Dataset Contract | a feed: the keys naming a captured file; a dataset: each source path it reads, with its use (identifier, record key, MDM field, matching only, entity type) |
+| `mdm` | `clean` | one per entity type | each MDM field: the datasets that fill it in order (the first with a value wins) and the rule |
 
 Lineage runs from a feed to the datasets that read its files, and from a
-dataset to its kind, column by column (an address's parts all feed one
+dataset to its entity type, column by column (an address's parts all feed one
 field; matching-only paths feed none). A dataset's critical data elements
 are in its description. The service description carries a sha256 of every
 rules file, so a reader can tell which rules it shows. `publish` creates or
@@ -420,7 +420,7 @@ The catalog also publishes pinned relationship type definitions and capacities,
 all dataset quality rules, and native pipeline definitions for every source and
 standalone target, with task operations, checks and downstream dependencies.
 The configuration-only publisher emits vocabulary, not domain-to-type or
-identity-to-type relationship-fact edges from configured endpoint kinds. It
+identity-to-type relationship-fact edges from configured endpoint entity types. It
 does not read live relationship evidence. Definitions are not activation or
 fact evidence; unknown facts leave vocabulary and genuine metadata lineage
 publishable. For actual MDM links, retained assertions and landed Silver
@@ -431,7 +431,7 @@ and fails on drift; it does not establish business truth.
 
 Full business completion also requires native entity domains, glossaries,
 meaningful asset/column definitions and associations, and named quality cases.
-Discover kinds from configuration; do not hardcode entity lists or patch examples
+Discover entity types from configuration; do not hardcode entity lists or patch examples
 with rename dictionaries. The technical plan/publish/check commands do not prove
 these additional native objects exist; inspect support and record capability gaps.
 See [Business catalog](CATALOG.md) for test-first, scoped reset and API-only checks.

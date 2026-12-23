@@ -79,7 +79,7 @@ def test_normalization_preserves_assertion_ids_classification_quality_and_deferr
                                      publication=publication,policy=files.policy())
         normalized=('assertion',digest(assertion))
     except adapters.UnsupportedRecord as error:
-        normalized=('deferred',error.reason,digest(error.detail),error.probable_kind)
+        normalized=('deferred',error.reason,digest(error.detail),error.probable_entity_type)
     expected(f'sec/normalize/{source}/{case}',normalized)
 
 

@@ -120,7 +120,7 @@ class RDM:
                              for r in codes if (r["code"], "en") not in named)]
         key = code_set["code_set"]
         if key in self.reserved_subjects:
-            raise Blocked(f"{key!r} names a master kind or relationships; give the code set another id")
+            raise Blocked(f"{key!r} names a master entity type or relationships; give the code set another id")
         given = {**{k: "" for k in DRAFT_FIELDS["code_set"]}, **{k: v for k, v in code_set.items() if v is not None}}
         with transaction(self.engine) as conn:
             catalog = self.tables["code_set"]

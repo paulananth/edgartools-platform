@@ -31,7 +31,7 @@ from similar display names.
 
 `bezalel rules inventory` prints it: each dataset (a source) with its owner and Certified entry, its exposure, and for
 each silver table the description, domains, fields with their sensitivity labels, the targets that land it, and its quality
-rules, each with the case name a result is posted under; and the `masters`, each mastered kind with its identifiers and
+rules, each with the case name a result is posted under; and the `masters`, each mastered entity type with its identifiers and
 limits, the datasets that fill it and its exposure. It is made from the rules files alone, so a new source enters by
 adding its files, and its version is the rules digest. No file holds it and no destination edits it; the catalog plan reads
 it for owners and Certified tables. `rules inventory --odcs <source> <table>` writes one table as an Open Data Contract
@@ -40,7 +40,7 @@ lineage, a quality result or the exposure ceiling.
 
 ## What a destination adapter does
 
-One contract serves every destination kind: a catalog (assets, glossary, lineage, quality definitions and results), a
+One contract serves every destination entity type: a catalog (assets, glossary, lineage, quality definitions and results), a
 semantic layer (terms, mappings, relationships and metrics; it reads only Certified datasets) and a renderer. The
 adapter reads only the inventory, never another destination, and does four things:
 

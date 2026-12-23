@@ -3,11 +3,11 @@
 Profiling ticket 05; `docs/specs/agent-context/spec.md` §3. One command reads
 MDM's context through read-only connections and answers in JSON of at most
 8 KB: names first, what the thing is, where each value came from, and what an
-agent can ask next. It names no identifier or relationship type, and no kind
-beyond MDM's own storage (companies keep their own versioned table): the kinds
+agent can ask next. It names no identifier or relationship type, and no entity type
+beyond MDM's own storage (companies keep their own versioned table): the entity types
 come from MDM, their meanings from RDM code set `entity-types`.
 
-A subject that is no master kind and not `relationship` is a code set: it is
+A subject that is no master entity type and not `relationship` is a code set: it is
 read from RDM (`bezalel/rdm/context.py`, the rdm schema of the data database). The
 subject `silver` is a silver table's spec (`bezalel/silver_writer/context.py`,
 the silver schema of the data database).
@@ -51,7 +51,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
             "Answers are JSON of at most 8 KB; follow next_step."
         ),
     )
-    parser.add_argument("subject", help="A master kind (company, person, ...), 'relationship', 'silver', or a code set")
+    parser.add_argument("subject", help="A master entity type (company, person, ...), 'relationship', 'silver', or a code set")
     parser.add_argument("key", nargs="?", help="An entity id, <namespace>:<value> for an identifier, or a code")
     parser.add_argument("--search", help="Words to find in a code set's labels, in place of a code")
     parser.add_argument("--limit", type=int, default=5, help=f"How many search matches (1-{SEARCH_MAX})")
@@ -86,7 +86,7 @@ STORES = {
 
 
 def store_for(subject: str) -> Store:
-    """A master kind or `relationship` is MDM's, `silver` is the silver schema's; any other subject is a code set."""
+    """A master entity type or `relationship` is MDM's, `silver` is the silver schema's; any other subject is a code set."""
     from bezalel.rules.files import context_subjects
 
     if subject == "silver":
@@ -128,14 +128,14 @@ def _engine(store: Store = STORES["MDM"], subject: str | None = None):
     from bezalel.database_connections import configured, url_variable
 
     if not configured(store.variable):
-        if store.name == "RDM" and subject:  # a misspelled kind lands here too
+        if store.name == "RDM" and subject:  # a misspelled entity type lands here too
             from bezalel.rules.files import context_subjects
 
-            kinds = context_subjects() - {"relationship"}
+            entity_types = context_subjects() - {"relationship"}
 
-            raise ContextError(f"{subject!r} is not a master kind ({', '.join(sorted(kinds))}) or 'relationship'; "
+            raise ContextError(f"{subject!r} is not a master entity type ({', '.join(sorted(entity_types))}) or 'relationship'; "
                                f"as a code set it is read from RDM, and {url_variable(store.variable)} is not set.",
-                               f"Source the loader file (a login that may read RDM), or name a kind.")
+                               f"Source the loader file (a login that may read RDM), or name an entity type.")
         raise ContextError(f"{url_variable(store.variable)} is not set.",
                            f"Source the loader file (a login that may read {store.name}), then run the command again.")
     engine = store_engine(store.variable,
@@ -155,7 +155,7 @@ def definitions() -> dict:
     """Each kind's plain words: its code's definition in RDM code set entity-types."""
     from bezalel.rules import files
 
-    return {"kinds": {code["code"]: code["definition"] for code in files.kinds()}}
+    return {"kinds": {code["code"]: code["definition"] for code in files.entity_types()}}
 
 
 def relationship_definitions() -> dict:
@@ -266,17 +266,17 @@ class Context:
             engine.dispose()
 
     def answer(self, args: argparse.Namespace) -> dict:
-        from bezalel.mdm.evidence import KINDS
+        from bezalel.mdm.evidence import ENTITY_TYPES
 
         if args.as_at:
             raise ContextError("MDM keeps current masters, so --as-at reads code sets only.",
                                f"{PROG} {args.subject} {args.key or ''}".rstrip())
         if args.subject == "relationship":
             return self.relationships(args)
-        if args.subject not in KINDS:
+        if args.subject not in ENTITY_TYPES:
             raise ContextError(
-                f"{args.subject!r} is not a master kind. Kinds: {', '.join(sorted(KINDS))}, or 'relationship'.",
-                f"{PROG} {sorted(KINDS)[0]} <namespace>:<value>",
+                f"{args.subject!r} is not a master entity type. Entity types: {', '.join(sorted(ENTITY_TYPES))}, or 'relationship'.",
+                f"{PROG} {sorted(ENTITY_TYPES)[0]} <namespace>:<value>",
             )
         if args.as_of:
             raise ContextError("MDM keeps current masters, so --as-of reads relationships only.",
@@ -290,7 +290,7 @@ class Context:
 
     # -- Entities ------------------------------------------------------------
 
-    def _resolve(self, store, kind: str | None, key: str) -> str:
+    def _resolve(self, store, entity_type: str | None, key: str) -> str:
         """The entity a key names: an id, or the one entity carrying an identifier."""
         from bezalel.mastering import reads
         from bezalel.rules import files
@@ -298,16 +298,16 @@ class Context:
         if ":" not in key:
             return key
         namespace, value = key.split(":", 1)
-        found = reads.carriers(store, files.policy(), kind, namespace, value)
+        found = reads.carriers(store, files.policy(), entity_type, namespace, value)
         if not found:
-            raise ContextError(f"No {kind or 'entity'} carries {namespace}:{value}.",
-                               f"{PROG} {kind or 'company'} <entity_id>")
+            raise ContextError(f"No {entity_type or 'entity'} carries {namespace}:{value}.",
+                               f"{PROG} {entity_type or 'company'} <entity_id>")
         if len(found) > 1:
             names = self._names(store, list(found))
             listed = "; ".join(f"{names.get(i, {}).get('name') or '(no name)'} ({i})" for i in sorted(found))
             raise ContextError(
                 f"{namespace}:{value} is carried by {len(found)} entities: {listed}. Pick one by its id.",
-                f"{PROG} {kind or 'relationship'} {sorted(found)[0]}",
+                f"{PROG} {entity_type or 'relationship'} {sorted(found)[0]}",
             )
         return next(iter(found))
 

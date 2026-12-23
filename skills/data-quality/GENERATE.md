@@ -114,7 +114,7 @@ rules, and list what changed for the operator.
 ## 5. Other classes the profile gives
 
 - **Sensitivity.** TestGen's personal-data screen reads the class, the name and the pattern and gives a risk letter and a
-  kind (a name, a birth date, a demographic term, a card or bank number, a tax or passport number, a medical term, a
+  entity type (a name, a birth date, a demographic term, a card or bank number, a tax or passport number, a medical term, a
   credential). Use it to propose the `sensitivity` of each field; the steward decides.
 - **Key.** A column that is wholly filled and wholly distinct, not floating point, ranks by identifier class, then whole
   numbers, then dates, then text. Use it to propose a silver key, never to set one.

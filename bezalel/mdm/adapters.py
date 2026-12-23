@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from .activation import activated
-from .classification import fired, probable_kind, resolve_rule
-from .evidence import KINDS, assertion, subject_key
+from .classification import fired, probable_entity_type, resolve_rule
+from .evidence import ENTITY_TYPES, assertion, subject_key
 from .identifier_types import TYPES, IdentifierType
 from .store import Conflict, canonical
 
@@ -23,13 +23,13 @@ class UnsupportedRecord(ValueError):
         self,
         reason: str,
         detail: dict | None = None,
-        probable_kind: str | None = None,
+        probable_entity_type: str | None = None,
     ):
         self.reason = reason
         self.detail = detail or {}
-        # The kind the record probably is, when a rule step or the contract
-        # says (CONTEXT.md, Probable Kind); the deferred record keeps it.
-        self.probable_kind = probable_kind
+        # The entity type the record probably is, when a rule step or the contract
+        # says (CONTEXT.md, Probable Entity Type); the deferred record keeps it.
+        self.probable_entity_type = probable_entity_type
         super().__init__(reason)
 
 
@@ -49,7 +49,7 @@ def _declared(kind: IdentifierType):
 
 
 # The named formats, read by identifiers, record keys and registration alike: every one a declared identifier type.
-FORMATS = {kind.format: _declared(kind) for kind in TYPES.values()}
+FORMATS = {identifier_type.format: _declared(identifier_type) for identifier_type in TYPES.values()}
 
 
 def format_value(item, format_name=None):
@@ -75,18 +75,18 @@ def value(row: dict, path: str):
     return result
 
 
-def category_kind(row: dict, mapping: dict) -> str | None:
-    """The kind a `kind_field` contract names for a record's category.
+def category_entity_type(row: dict, mapping: dict) -> str | None:
+    """The entity type a `kind_field` contract names for a record's category.
 
-    The kind it accepts, else the category's Probable Kind (CONTEXT.md), else
+    The entity type it accepts, else the category's Probable Entity Type (CONTEXT.md), else
     None: a category the contract does not name says nothing.
     """
-    source_kind = value(row, mapping["kind_field"])
-    if not isinstance(source_kind, str):
+    source_entity_type = value(row, mapping["kind_field"])
+    if not isinstance(source_entity_type, str):
         return None
-    return mapping["kind_values"].get(source_kind) or mapping.get(
+    return mapping["kind_values"].get(source_entity_type) or mapping.get(
         "probable_kind_values", {}
-    ).get(source_kind)
+    ).get(source_entity_type)
 
 
 def record_key(row: dict, paths: list[str]) -> str:
@@ -101,10 +101,10 @@ def classify_record(
 ) -> tuple[str, dict]:
     """Run the classification rule a Dataset Contract names, at read time.
 
-    The decided kind is hashed into the assertion id, so it is settled here and
+    The decided entity type is hashed into the assertion id, so it is settled here and
     never afterwards (company mastering ticket 03, decision 4). A verdict that
-    decides no kind, or one the policy has not activated, sets the record aside
-    for a Steward with the rule that decided it; it never becomes a kind by
+    decides no entity type, or one the policy has not activated, sets the record aside
+    for a Steward with the rule that decided it; it never becomes an entity type by
     default (`docs/engine-rules-primer.md` §9).
     """
     if policy is None:
@@ -126,8 +126,8 @@ def classify_record(
         "version": rule["version"],
         "step": step,
     }
-    probable = probable_kind(rule, step, verdict)
-    if verdict not in KINDS:
+    probable = probable_entity_type(rule, step, verdict)
+    if verdict not in ENTITY_TYPES:
         raise UnsupportedRecord(
             f"classification_{verdict}",
             {"classification": {**labelled, "verdict": verdict}},
@@ -182,7 +182,7 @@ def _matching_values(row: dict, mapping: dict) -> dict:
 
 def _refuse(row: dict, mapping: dict) -> None:
     """The contract's own record checks come first: a record they set aside
-    defers with their reason, before its kind, key or fields are read.
+    defers with their reason, before its entity type, key or fields are read.
 
     After the reading's checks, `every_in` rules test each value of a list
     (the engine's checks test one value): `{path, item, values, missing,
@@ -209,7 +209,7 @@ def _refuse(row: dict, mapping: dict) -> None:
 def mapped_values(row: dict, contract: dict) -> tuple[dict, dict, dict | None]:
     """A row's mapped fields and matching values, after the feed's data
     quality rule: what `normalize` puts on a record, read by the same parts,
-    and what the waterfall's name count reads for every record, of whatever kind, so the two cannot differ."""
+    and what the waterfall's name count reads for every record, of whatever entity type, so the two cannot differ."""
     _refuse(row, contract["adapter"])
     fields = _fields(row, contract["adapter"])
     matching = _matching_values(row, contract["adapter"])
@@ -289,12 +289,12 @@ def normalize(
 ) -> dict:
     """Consume approved mapping metadata and a pinned source publication.
 
-    No name-based kind inference, role creation from a stated status, or
+    No name-based entity type inference, role creation from a stated status, or
     automatic attachment to an existing master. Conditional domains retain
     their source artifact until a registered adapter contract supports them.
 
-    The kind comes from the contract when every record of the source is one
-    kind, and from the Mastering Policy rule the contract names when a record
+    The entity type comes from the contract when every record of the source is one
+    entity type, and from the Mastering Policy rule the contract names when a record
     may be one of several. `policy` is needed only for the second.
     """
     mapping = contract["adapter"]
@@ -302,23 +302,23 @@ def normalize(
         raise UnsupportedRecord("invalid_record_shape")
     _refuse(row, mapping)
     labelled = None
-    kind = mapping.get("kind")
+    entity_type = mapping.get("kind")
     if mapping.get("classification"):
-        kind, labelled = classify_record(
+        entity_type, labelled = classify_record(
             row, mapping["classification"], policy, source_code
         )
     elif "kind_field" in mapping:
-        source_kind = value(row, mapping["kind_field"])
-        if source_kind is not None and not isinstance(source_kind, str):
+        source_entity_type = value(row, mapping["kind_field"])
+        if source_entity_type is not None and not isinstance(source_entity_type, str):
             raise UnsupportedRecord("invalid_identity_kind")
-        kind = mapping["kind_values"].get(source_kind)
-        if not kind:
+        entity_type = mapping["kind_values"].get(source_entity_type)
+        if not entity_type:
             # A category the contract does not accept may still say what the
             # record probably is (a fund, a branch), so the Stage can sort it.
             raise UnsupportedRecord(
-                "unsupported_identity_kind", probable_kind=category_kind(row, mapping)
+                "unsupported_identity_kind", probable_entity_type=category_entity_type(row, mapping)
             )
-    if not kind:
+    if not entity_type:
         raise UnsupportedRecord("unsupported_identity_kind")
     key = record_key(row, mapping["record_key"])
     key = format_value(key, mapping.get("record_key_format"))
@@ -413,7 +413,7 @@ def normalize(
         # A contract may name where each record states its own time (its last
         # update date); otherwise the publication states one for all.
         effective_at=value(row, mapping["effective_at"]) if mapping.get("effective_at") else publication.get("effective_at"),
-        kind=kind,
+        kind=entity_type,
         fields=fields,
         identifiers=identifiers,
         cross_references=cross_references,

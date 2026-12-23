@@ -1,7 +1,7 @@
 # The Set Aside records (CONTEXT.md, Set Aside), by the identifiers a Gold link resolves by. Built whole by the finish,
 # beside master_binding: a Gold link's test leaves out a key this table holds, and every other key resolves to one master.
 table: held_back_identifier
-definition: "An identifier of a record a classification rule held back by decision, with the feed, the reason and the Probable Kind."
+definition: "An identifier of a record a classification rule held back by decision, with the feed, the reason and the Probable Entity Type."
 grain: "one row per identifier namespace, value and source code"
 columns:
 - name: namespace
@@ -28,10 +28,10 @@ columns:
   definition: "The verdict that held it back (classification_deferred, classification_entity_undetermined, ...)."
   source: "deferred_record.reason"
   sensitivity: none
-- name: probable_kind
+- name: probable_entity_type
   type: VARCHAR
   nullable: true
-  definition: "The kind the rule step names for it, when it names one."
+  definition: "The entity type the rule step names for it, when it names one."
   source: "deferred_record.body probable_kind"
   sensitivity: none
 key:

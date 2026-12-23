@@ -41,7 +41,7 @@ gates.
 
 ## Sources in the repository
 
-These definitions make up the **finance ark**, the collection of kinds and sources installed beside the core. There are **23 source definitions and 22 Dataset Contracts**
+These definitions make up the **finance ark**, the collection of entity types and sources installed beside the core. There are **23 source definitions and 22 Dataset Contracts**
 under [arks/finance/sources](arks/finance/sources). A source folder describes a feed; a
 Dataset Contract describes one record type mapped from it. One provider or
 captured delivery can therefore support several contracts, and a source that only
@@ -233,7 +233,7 @@ inside MDM Engineering.
 | --- | --- |
 | [data-platform](skills/data-platform/SKILL.md) | Starting point for data work: setup, connections, readiness and the route from captured evidence to verified operation. Coordinates specialist skills and their handoffs. |
 | [data-profiling](skills/data-profiling/SKILL.md) | Reads captured deliveries and records structure, keys, relationships, time roles, code-set needs and quality findings. Produces a report and machine-readable findings; compares new deliveries with approved findings. |
-| [data-modeling](skills/data-modeling/SKILL.md) | Turns approved profiling evidence into model decisions: data class, master kind, identity versus lookup identifiers, relationships, hierarchies, grain and time. Defines approved Gold facts and dimensions when required. |
+| [data-modeling](skills/data-modeling/SKILL.md) | Turns approved profiling evidence into model decisions: data class, master entity type, identity versus lookup identifiers, relationships, hierarchies, grain and time. Defines approved Gold facts and dimensions when required. |
 | [data-onboarding](skills/data-onboarding/SKILL.md) | Configures a new feed or domain from approved findings and model decisions: readers, Dataset Contracts, mappings, targets and steward metadata. Hands execution and proof to their owning skills. |
 | [data-quality](skills/data-quality/SKILL.md) | Investigates defects and traces mastered data into downstream fields. Proposes and measures checks and fixes, then turns approved findings into configured input quality rules. |
 | [mdm-engineering](skills/mdm-engineering/SKILL.md) | Owns MDM implementation and refinement: configuration-first changes, shared merge behavior, storage adapters, migrations and qualification. Adds engine code only for a demonstrated capability gap. |
@@ -295,7 +295,7 @@ rules and a verified result**. Start with
 [data-platform](skills/data-platform/SKILL.md), then follow
 [data-onboarding](skills/data-onboarding/SKILL.md) for the detailed procedure.
 Use [refining-rules](skills/refining-rules/SKILL.md) when the feed already has
-a contract and you are changing it. A second master kind from the same files
+a contract and you are changing it. A second master entity type from the same files
 gets its own onboarding and source folder.
 
 1. **Prepare the working environment and source evidence.** Follow the
@@ -312,18 +312,18 @@ gets its own onboarding and source folder.
    tables and separate relationships in silver. Metadata parts go to Bookkeeping.
 3. **Name the feed and define its contracts.** Create
    `arks/<ark>/sources/<source>/source.yaml`. Declare how to read the capture and
-   how each record type maps to a master kind: record key, identity identifiers,
+   how each record type maps to a master entity type: record key, identity identifiers,
    cross-references, fields, relationships and source time. State whether
    the delivery is full or incremental; absence from a later file does not by
    itself retire an identity or close a relationship.
 4. **Define quality and mastering decisions.** Add the measured checks and
-   fixes in `quality.yaml`. Reuse the destination kind's matching and field
+   fixes in `quality.yaml`. Reuse the destination entity type's matching and field
    priorities; adding the feed to them is a merge-policy change requiring review.
-   A new kind also needs its own supported model and merge rules. Declare the
+   A new entity type also needs its own supported model and merge rules. Declare the
    worker steps and verify that every required profile exists. If configuration
    cannot express an operation, record the gap for separate engineering work.
 5. **Make the rules readable to stewards.** Generate the source's Mapping
-   Document, and the kind's workbook when its rules changed. Reconcile steward
+   Document, and the entity type's workbook when its rules changed. Reconcile steward
    feedback with the YAML and regenerate the workbook. Preview the Data Catalog
    from the files. From a checkout, first run `bezalel ark assemble`, which
    builds the install from the core and every ark. The commands below use an
@@ -370,11 +370,11 @@ They answer different questions; one rule should not silently answer another.
 | Question | Where the answer lives | In plain words |
 | --- | --- | --- |
 | How do we read this file? | The source's `read:` block or accompanying reading YAML | Locate records and extract typed fields from the captured format. |
-| What does a row mean? | Dataset Contracts under `dataset_contracts:` in `source.yaml` | Name its kind, record key, identifiers, fields, links and time. |
+| What does a row mean? | Dataset Contracts under `dataset_contracts:` in `source.yaml` | Name its entity type, record key, identifiers, fields, links and time. |
 | Is a value usable? | `quality.yaml` | Apply declared fixes, check the result and report what was set aside or withheld. |
-| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the kind in `arks/<ark>/rules/merge/kinds/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
+| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the entity type in `arks/<ark>/rules/merge/entity_types/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
 | Which source supplies a field? | Each source's `rank` in its `merge.yaml` (the lower wins), which the install's `ranking.yaml` may override | Rank eligible source values after identity has been resolved. |
-| Is an identifier well formed, and may it decide identity? | `arks/<ark>/rules/identifiers/` and the kind's Identifier Contracts | Format validation and identity authority are separate requirements. |
+| Is an identifier well formed, and may it decide identity? | `arks/<ark>/rules/identifiers/` and the entity type's Identifier Contracts | Format validation and identity authority are separate requirements. |
 | What do codes and links mean? | `arks/<ark>/rules/reference/`, pinned reference versions, including the relationship types (RDM code set `mdm-relationship-types`) | Give values and relationship types a shared, explicit meaning. |
 | What runs, and when is it complete? | The source's `bookkeeping` section or `arks/<ark>/rules/pipelines/<pipeline>/pipeline.yaml` | Declare worker steps, dependencies, checks and completion requirements. |
 
@@ -427,7 +427,7 @@ contract's declared reasons; a rejected record must remain visible in the report
 For a concrete example, read the
 [Company source contract](arks/finance/sources/sec.company/source.yaml),
 its [quality rules](arks/finance/sources/sec.company/quality.yaml) and
-the [Company merge policy](arks/finance/rules/merge/kinds/company.yaml) together. The
+the [Company merge policy](arks/finance/rules/merge/entity_types/company.yaml) together. The
 [contract reference](skills/data-onboarding/REFERENCE.md) explains the full language.
 
 ## Implementing and operating MDM
@@ -449,7 +449,7 @@ cannot express.
 | **2. Domains and physical models** | Master subjects, fields, identity, relationships, grain and time; durable structures that enforce the accepted model. | Profile captured evidence, then use [Data Modeling](skills/data-modeling/SKILL.md). Configure the shared MDM model; schema changes require a demonstrated gap. |
 | **3. Integration** | Repeatable capture, provenance and source-to-model mappings. | [Data Onboarding](skills/data-onboarding/SKILL.md) configures a new feed; [Data Operations](skills/data-operations/SKILL.md) runs it. Source APIs require separate acquisition permission; processing reads retained captures. |
 | **4. Profiling, quality and matching** | Measure source defects, enforce approved input checks and resolve identity under matching policy. | [Data Profiling](skills/data-profiling/SKILL.md) informs design before loading; [Data Quality](skills/data-quality/SKILL.md) and MDM Engineering's refinement workflow govern changes. Name variation alone never establishes identity. |
-| **5. Stewardship** | Review ambiguous or conflicting cases with accountable human decisions. | Hold unsafe identity effects while retaining source/review evidence. Supported stewardship commands record actor and reason. New records follow the kind's creation rule rather than universally requiring manual approval. |
+| **5. Stewardship** | Review ambiguous or conflicting cases with accountable human decisions. | Hold unsafe identity effects while retaining source/review evidence. Supported stewardship commands record actor and reason. New records follow the entity type's creation rule rather than universally requiring manual approval. |
 | **6. Hierarchies and relationships** | Typed endpoints, parent/child constraints, cardinality and valid dates. | Model the meaning before activation; configure supported relationship rules and qualify any missing shared primitive through MDM Engineering. |
 | **7. Publication** | Choose operational or analytical consumers and verify what each receives. | Consumers read committed MDM state and provenance. Source-system write-back APIs and downstream BI integration require their own implemented, qualified delivery path. |
 
@@ -468,7 +468,7 @@ piece of equipment may be a master subject. A price's classification depends
 on its grain and time model. A slowly changing value alone is not proof of
 master data.
 
-Multi-domain MDM manages several accepted kinds through one engine, each with
+Multi-domain MDM manages several accepted entity types through one engine, each with
 its own identity contract and governed relationships. A customer contract or
 invoice can involve several domains without collapsing them into one identity.
 These examples do not claim that this repository configures every such domain.
@@ -496,7 +496,7 @@ to MDM. Reference changes retain approval, access controls and version history.
    Dataset Contract, keeping identifiers distinct from lookup references.
 3. **Check and standardize:** apply approved input quality rules and versioned
    reference meanings, retaining the original source evidence.
-4. **Match:** resolve identity using the kind's approved Identifier Contracts
+4. **Match:** resolve identity using the entity type's approved Identifier Contracts
    and matching rules. Similar names are evidence to investigate, not an
    instruction to merge.
 5. **Review exceptions:** route unresolved/conflicting identity effects to
@@ -555,7 +555,7 @@ Ambiguous records stay unbound or go to a steward for review.
    approved name rules follow where applicable. The proposal names the
    evidence and pinned policy it relies on.
 3. **Merge.** `mastering.merge` takes the prepared records one file at a
-   time under the kind's database lock (shared, so merges of one kind run beside
+   time under the entity type's database lock (shared, so merges of one entity type run beside
    each other; a part falls back to the exclusive lock only when contended),
    finds or creates each master, and commits the file with its masters,
    identifiers and reviews. A large batch is cut into parts, each its own file
@@ -606,7 +606,7 @@ the rules files** into the platform's `edgartools-rules` service.
 | Catalog area | What a reader can discover | Metadata input |
 | --- | --- | --- |
 | **Sources and datasets** | Feeds, record meaning, source paths, identifier use, mappings and critical data elements. | `source.yaml` and its Dataset Contracts. |
-| **Master fields** | Master kinds, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `arks/<ark>/rules/merge/kinds/*.yaml` and each source's `merge.yaml`. |
+| **Master fields** | Master entity types, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `arks/<ark>/rules/merge/entity_types/*.yaml` and each source's `merge.yaml`. |
 | **Silver** | A table specification per profiled part, every field's logical type, nullability and sensitivity, and the quality rules it needs with failed-row counts from that profiled delivery. | Approved profiling findings summarized in `profile.yaml`. |
 | **Reference data** | Code sets the profiled data needs, whether existing or proposed, and lineage to the silver tables that use them. | Code-set metadata in the same approved profile summary. |
 
@@ -723,7 +723,7 @@ root is the [load machine](infra/terraform/README.md#the-load-machine). The one 
 | [CONTEXT.md](CONTEXT.md) | Business vocabulary, identity and relationship meanings. |
 | [skills](skills) | Versioned agent workflows and operating guides. |
 | [rules](rules) | The core's rules: shared lists and settings that name no domain. |
-| [arks](arks) | Domain arks; [arks/finance](arks/finance) holds the finance sources, kinds, rules, code sets and Gold objects. |
+| [arks](arks) | Domain arks; [arks/finance](arks/finance) holds the finance sources, entity types, rules, code sets and Gold objects. |
 | [Runtime responsibility map](docs/architecture/runtime-responsibilities.md) | Current Rust/Python/database ownership and migration prerequisites. |
 | [Combining and reducing extracts](skills/data-platform/COMBINING.md) | Configured joins, collections and complete-set reduction. |
 | [crates/source-contract](crates/source-contract) | Generic Rust engine, reached through Python callers. |

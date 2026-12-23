@@ -1,6 +1,6 @@
 # Naming standards
 
-Every name a model creates (a silver table, a reader, a column, a kind, a link) is the one a reader understands without the
+Every name a model creates (a silver table, a reader, a column, an entity type, a link) is the one a reader understands without the
 provider's manual. Data modeling owns these standards; data-onboarding applies them when it writes the configuration.
 
 - **Never a nonsense or a common name** (operator, 2026-12-23: "Never create nonsense and common names"). A nonsense name

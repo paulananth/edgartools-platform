@@ -99,7 +99,7 @@ def _scope(task: dict) -> tuple[dict[str, str], dict[str, str], SimpleNamespace,
             or not isinstance(kinds, list) or not all(_label(kind) for kind in kinds)):
         raise ValueError("invalid profiling settings")
     if len(set(kinds)) != len(kinds):
-        raise ValueError("duplicate master kinds")
+        raise ValueError("duplicate master entity types")
 
     if not isinstance(task["inputs"], dict) or not task["inputs"]:
         raise ValueError("task requires at least one named capture")
@@ -118,7 +118,7 @@ def _scope(task: dict) -> tuple[dict[str, str], dict[str, str], SimpleNamespace,
         if str(path) in expected:
             raise ValueError("the same capture appears more than once")
         sources[name], expected[str(path)] = str(path), sha
-    args = SimpleNamespace(name=task["name"], kinds=",".join(kinds), limit_gb=limit, sample=sample, seed=seed)
+    args = SimpleNamespace(name=task["name"], entity_types=",".join(kinds), limit_gb=limit, sample=sample, seed=seed)
     return sources, expected, args, out
 
 
@@ -187,7 +187,7 @@ def _execute(task: dict, prior: dict | None) -> dict:
     else:
         with profile_data._work() as work:
             findings = run.profile_inputs(sources, args.name, int(args.limit_gb * inputs.GB), args.sample, args.seed,
-                                          tuple(args.kinds.split(",")) if args.kinds else (), work)
+                                          tuple(args.entity_types.split(",")) if args.entity_types else (), work)
         _capture_results(findings, expected)
         findings["dataset"]["profiled_with"] = basis
         out.mkdir(mode=0o700)  # exclusive: no path that already holds findings is written

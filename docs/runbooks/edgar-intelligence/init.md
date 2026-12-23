@@ -201,7 +201,7 @@ rules state three kinds of ordering:
   target that publishes the first. The links tables and `master_binding` follow every load (`--finish`).
 - **Prefer** (records wait until the other load is done; never wrong, only later). A source with a
   matching rule that waits follows the source the rule names (`holder_source`), else the sources whose minting rules use the
-  same identifier namespace, else the sources that mint its kind. Links set no order. Two sources that each prefer the
+  same identifier namespace, else the sources that mint its entity type. Links set no order. Two sources that each prefer the
   other have no order to keep.
 - **Alone** (these take turns; they are not dependencies). Merges of one kind of master data that merge golden records or create them by exact name (one that joins stored ones, or creates by an identifier, runs beside the others), and two loads of one source and target (their outputs would collide).
 

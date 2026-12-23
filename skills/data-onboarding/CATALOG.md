@@ -11,8 +11,8 @@ their own authorization.
 
 Apply one source-neutral method to the whole selected rules root:
 
-1. Discover entity kinds from the configured mastering model, policies and pinned
-   relationship endpoints. Distinguish declared kinds from kinds with qualified
+1. Discover entity types from the configured mastering model, policies and pinned
+   relationship endpoints. Distinguish declared entity types from entity types with qualified
    operational mappings. Never enumerate entity or provider names in code.
 2. Read each dataset's business definition, grain, record/publication keys,
    field definitions, lineage, master links and source-owned comments. Use the
@@ -42,7 +42,7 @@ name is not semantic enrichment.
 
 | Object | Completion evidence |
 |---|---|
-| Entity domain | One native domain for every declared entity kind; distinguish definition-only kinds from operationally qualified ones |
+| Entity domain | One native domain for every declared entity type; distinguish definition-only entity types from operationally qualified ones |
 | Business glossary | One glossary per entity domain, projected from `CONTEXT.md`; no shared glossary or `Shared` domain. Suggested, not approved. OpenMetadata storage is the openmetadata skill |
 | Business terms | Definitions and asset/column associations derived from the model and contracts; actual review status recorded |
 | Datasets and fields | Clear business names, definitions, grain, provenance, master links and system-of-record boundaries |
@@ -53,7 +53,7 @@ name is not semantic enrichment.
 | Ownership | The `owner` team of the source's `source.yaml` (published and read back); a source with no entry shows no owner, never the ingestion bot as a fabricated business owner |
 | Data product | Three named packages: the mastered legal entity, the mastered instrument, and fundamental measures. Each takes that subject's domain. The test is in `skills/data-catalog/references/MODEL.md` |
 | Classification | Data class from the data-modeling skill, and the built-in certification that marks the store: Gold on the master and reference stores, Silver on the prepared store. A proposed prepared-store table is Silver and has no data class. A source dataset has no certification and no data class |
-| Domain relationship | A verified fact, labeled as mastered, reported by its source or a transaction reference, with direction, provenance and known period. Permitted endpoint kinds are not links. Evidence is the data-catalog skill; storage is the openmetadata skill |
+| Domain relationship | A verified fact, labeled as mastered, reported by its source or a transaction reference, with direction, provenance and known period. Permitted endpoint entity types are not links. Evidence is the data-catalog skill; storage is the openmetadata skill |
 
 Include registered Silver/RDM metadata. Label profiling proposals as proposed;
 never present them as existing registered tables or approved code sets. Do not

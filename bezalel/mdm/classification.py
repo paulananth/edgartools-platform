@@ -1,11 +1,11 @@
 """Decide a source record's identity kind from a governed, versioned rule.
 
-Today a Dataset Contract decides the kind with a lookup table on one column
+Today a Dataset Contract decides the entity type with a lookup table on one column
 (`adapters.normalize`). That works for a source that states what it is, and
 not at all for a record whose only evidence is a name.
 
 A Mastering Policy holds the real rules. A Dataset Contract names one, and the
-decided kind is stamped on the assertion and hashed into its id
+decided entity type is stamped on the assertion and hashed into its id
 (`evidence.assertion`), so it is settled when the record is read and never
 afterwards. The policy is therefore resolved at read time, beside the contract
 (operator decision, 2026-09-23).
@@ -20,22 +20,22 @@ would make a pinned digest fail to reproduce its result
 
 from __future__ import annotations
 
-from .evidence import KINDS
+from .evidence import ENTITY_TYPES
 from .primitives import call, primitive_family
 from .store import Conflict
 
-# Every kind a rule may decide, plus the two verdicts that decide no kind.
+# Every entity type a rule may decide, plus the two verdicts that decide no entity type.
 # Derived rather than restated: this list was written out by hand and was the
-# third copy of the kind set. Evidence and destination vocabulary now come
+# third copy of the entity type set. Evidence and destination vocabulary now come
 # from the same mastering configuration; the destination enforces its installed
 # selection through its owner-managed catalog.
-CLASSIFICATION_VERDICTS = KINDS | {"entity_undetermined", "deferred", "not_listed"}
+CLASSIFICATION_VERDICTS = ENTITY_TYPES | {"entity_undetermined", "deferred", "not_listed"}
 
 
 def resolve_rule(policy: dict, named: dict | None) -> dict | None:
-    """The classification rule a Dataset Contract names, by kind, id and version.
+    """The classification rule a Dataset Contract names, by entity type, id and version.
 
-    A contract that names none keeps the adapter's own kind mapping, which is
+    A contract that names none keeps the adapter's own entity type mapping, which is
     how every source registered before this existed keeps working.
 
     Naming a rule that is absent is refused rather than ignored: a contract
@@ -90,18 +90,18 @@ def check_rule(rule: dict) -> None:
             )
         probable = step.get("probable_kind")
         if probable is not None:
-            # A Probable Kind names what a held-back record probably is. A step
-            # that decides a kind already says so, and a second, weaker answer
+            # A Probable Entity Type names what a held-back record probably is. A step
+            # that decides an entity type already says so, and a second, weaker answer
             # beside it could only disagree.
-            if verdict in KINDS:
+            if verdict in ENTITY_TYPES:
                 raise Conflict(
-                    f"Step {step.get('step')} decides {verdict}; a Probable Kind "
+                    f"Step {step.get('step')} decides {verdict}; a Probable Entity Type "
                     "belongs only to a step that holds a record back"
                 )
-            if probable not in KINDS:
+            if probable not in ENTITY_TYPES:
                 raise Conflict(
-                    f"Step {step.get('step')} names Probable Kind {probable}, "
-                    "which is not a kind"
+                    f"Step {step.get('step')} names Probable Entity Type {probable}, "
+                    "which is not an entity type"
                 )
         if step.get("otherwise"):
             continue
@@ -140,10 +140,10 @@ def fired(rule: dict, record: dict, doc: dict) -> tuple[str, str]:
     return verdict, step
 
 
-def probable_kind(rule: dict, step: str, verdict: str) -> str | None:
-    """The kind a held-back record probably is: the verdict when it names a
-    kind the policy has not switched on, else what the step declares."""
-    if verdict in KINDS:
+def probable_entity_type(rule: dict, step: str, verdict: str) -> str | None:
+    """The entity type a held-back record probably is: the verdict when it names a
+    entity type the policy has not switched on, else what the step declares."""
+    if verdict in ENTITY_TYPES:
         return verdict
     for candidate in rule["steps"]:
         if str(candidate["step"]) == step:

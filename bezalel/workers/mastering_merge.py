@@ -58,7 +58,7 @@ def _engine(*, restricted: bool):
     return mdm_engine(restricted=restricted)
 
 
-def _settings(rules, manifest: dict, kind: str):
+def _settings(rules, manifest: dict, entity_type: str):
     from bezalel.mastering.merge import Settings
     from bezalel.rules import registry
 
@@ -66,7 +66,7 @@ def _settings(rules, manifest: dict, kind: str):
         policy = registry.policy(conn, manifest["policy_digest"])
     if policy is None:
         raise ValueError("The manifest's policy is not deployed: deploy the rules first (`rules deploy`)")
-    return Settings(policy, manifest["policy_digest"], kind, manifest["as_of"])
+    return Settings(policy, manifest["policy_digest"], entity_type, manifest["as_of"])
 
 
 def _quiet(rules, deferred: list[dict], known: dict) -> dict:
@@ -175,16 +175,16 @@ def _merge_batches(envelope: dict, manifest: dict, folder: str, work: list[tuple
             found = batch_input(batch, Path(folder), rules, policy_digest=manifest["policy_digest"],
                                 mapping_versions=mapping_versions)
             quality = found.get("quality")
-            kinds = defaultdict(list)
+            entity_types = defaultdict(list)
             for record in found["assertions"]:
-                kinds[record["kind"]].append(record)
+                entity_types[record["kind"]].append(record)
             deferred = found["deferred"]
             quiet = _quiet(rules, deferred, known)
             files = []
-            for kind, records in sorted(kinds.items()) or [("", [])]:
-                if kind not in settings:
-                    settings[kind] = _settings(rules, manifest, kind)
-                made = merge.merge_file(db, settings[kind], records, deferred=deferred, quiet=quiet)
+            for entity_type, records in sorted(entity_types.items()) or [("", [])]:
+                if entity_type not in settings:
+                    settings[entity_type] = _settings(rules, manifest, entity_type)
+                made = merge.merge_file(db, settings[entity_type], records, deferred=deferred, quiet=quiet)
                 files.extend(made["files"])
                 alone.update(made["alone"])
                 deferred = ()

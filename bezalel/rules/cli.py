@@ -34,7 +34,7 @@ def _handle(args):
         result = [{"source": name, "dataset_code": code, "origin": found["origin"],
                    "entity_types": ",".join(found["types"]), "rule_id": found.get("rule_id")}
                   for kind, name, path in files.documents() if kind == "source"
-                  for code, found in sorted(files.entity_types(files.load_source(path)).items())]
+                  for code, found in sorted(files.source_entity_types(files.load_source(path)).items())]
     elif args.rules_command == "deploy":
         deployer = get_engine()  # the duty file sourced: the deployer's login can add a policy and write nothing else
         try:
@@ -132,7 +132,7 @@ def _mapdoc(args):
     if args.only:
         found = {path: item for path, item in found.items() if item[0] == args.only}
         if not found:
-            print(f"No source, kind, pipeline or relationships named {args.only} has a Mapping Document", file=sys.stderr)
+            print(f"No source, entity type, pipeline or relationships named {args.only} has a Mapping Document", file=sys.stderr)
             return 2
     if args.action == "write":
         try:
@@ -668,7 +668,7 @@ def register(subparsers):
     mapping.add_argument("action", choices=("write", "diff", "check"),
                          help="write: regenerate, keeping Notes; diff: what a workbook changed; "
                               "check: fail when any workbook differs from its rules")
-    mapping.add_argument("--only", help="One source, kind, standalone pipeline or relationships")
+    mapping.add_argument("--only", help="One source, entity type, standalone pipeline or relationships")
     mapping.add_argument("--root", default=str(files.ROOT))
     mapping.set_defaults(handler=_mapdoc)
     held = commands.add_parser(

@@ -78,7 +78,7 @@ to cross a phase boundary.
 
 | Concern | Authority and application here |
 |---|---|
-| Approval and activation | `CLAUDE.md`, "Talking with the operator", and the [Data Onboarding hard stops](../data-onboarding/SKILL.md#hard-stops). A measured disposition is a recommendation under the standing rule; it does not approve a source change, a new kind, a load or a switch-on. Preserve the exact approval gate the owner phase requires. |
+| Approval and activation | `CLAUDE.md`, "Talking with the operator", and the [Data Onboarding hard stops](../data-onboarding/SKILL.md#hard-stops). A measured disposition is a recommendation under the standing rule; it does not approve a source change, a new entity type, a load or a switch-on. Preserve the exact approval gate the owner phase requires. |
 | Provider access and secrets | `CLAUDE.md`, "Commits, PRs and secrets", and [Data Platform hard stops](../data-platform/SKILL.md#hard-stops). Work from retained local evidence; a provider request needs permission for that request. Read secrets from configuration and never print them. |
 | Configuration and local proof | [Data Onboarding](../data-onboarding/SKILL.md) owns new-feed configuration and [Refining Rules](../refining-rules/SKILL.md) owns live-feed changes. Use their scoped checks and authorized local proof; this plan only measures records and does not run a source load. |
 | Test scenarios | Follow `CLAUDE.md`, "How to work in this repo", and the owner phase's check/load gate. A planted record required by the measurement helper verifies that check; it does not authorize a new scenario suite or a production-like load. |
@@ -116,7 +116,7 @@ other entities have the same values or defects.
    rules, and reader/writer paths. Include every field carried for the entity,
    including nested fields, derived values, typed relationship edges, and
    identifier cross-references. Verify relationship direction and both
-   endpoint kinds, and trace cross-references through their configured
+   endpoint entity types, and trace cross-references through their configured
    identifier path. Follow the operator's layer boundary; do not add analytics
    or other destinations that were not requested.
 3. For every entity and downstream field, measure whether it is present,
@@ -218,10 +218,10 @@ projection.
 
 When an audit examines fields already selected into master records, first pin
 the projection generation and compare each stored field-authority fingerprint
-and kind version with the policy configured for that generation. For a
+and entity type version with the policy configured for that generation. For a
 full-population comparison, use one repeatable-read snapshot and bounded
 primary-key pages. Keep raw rows traversed separate from canonical, non-alias
-masters, and report the accepted field denominator and mismatch count by kind
+masters, and report the accepted field denominator and mismatch count by entity type
 and mismatch class. Do not combine denominators or policy shares from different
 snapshots.
 
@@ -239,7 +239,7 @@ field-presence count alone is not a quality failure.
 ## Cross-store pointers
 
 Before assessing a nullable downstream pointer, read its declared source key,
-source binding, target kind, null policy, and time basis. Pin the Silver landing
+source binding, target entity type, null policy, and time basis. Pin the Silver landing
 and MDM generations. Classify the key as absent, unmatched, uniquely resolved,
 ambiguous or held, or uniquely resolved without a source binding. An identifier
 match alone does not prove the configured source route exists. Count a pointer
@@ -509,7 +509,7 @@ Gold shows no link turned empty in silence. The Gold generator writes dbt tests,
   none is declared). A small unresolved tail is measured by period and by what sets it apart (counts only), and its reason is read
   from the mastering store's held-back records before a share is declared; a tail that is not set aside and has no reason read is
   a finding, not a share. The unscoped share (held-back keys counted) is read beside the scoped one, since the test leaves those out.
-- **One master per identifier:** for a link by identifier, no value the table reads is held by two masters of the kind. Such a value
+- **One master per identifier:** for a link by identifier, no value the table reads is held by two masters of the entity type. Such a value
   is a mastering defect, shown to a steward; Gold leaves the row unresolved rather than guess.
 - **One master per source key:** the master binding binds each source code and source key to one master, so no join doubles a
   fact row.

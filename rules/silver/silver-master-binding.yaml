@@ -17,11 +17,11 @@ columns:
   definition: "The source's own key for the record, as filed."
   source: "source_record.source_key"
   sensitivity: none
-- name: kind
+- name: entity_type
   type: VARCHAR
   nullable: false
-  definition: "The master's kind (company, security, person, fund_structure, ...)."
-  source: "golden_record.kind"
+  definition: "The master's entity type (company, security, person, fund_structure, ...)."
+  source: "golden_record.entity_type"
   sensitivity: none
 - name: master_id
   type: VARCHAR
@@ -40,7 +40,7 @@ time:
   as_at: loaded_at
   event_time: null
 partition:
-- kind
+- entity_type
 load_mode: snapshot
 may_be_empty: true
 why: >-

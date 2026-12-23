@@ -37,7 +37,7 @@ def split(store, settings_of, *, merge_id: str, actor: str, reason: str, at: str
               "effect": "Both masters return, with their listings and links; the pair becomes a Match Exclusion: "
                         "a later record reaching both never merges them again."}
     if confirm:
-        kind = store.master_bodies([keep])[keep]["kind"]
+        entity_type = store.master_bodies([keep])[keep]["kind"]
         store.rollback()
-        merge.split_merge(store, settings_of(kind), keep, gone, verdict)
+        merge.split_merge(store, settings_of(entity_type), keep, gone, verdict)
     return report

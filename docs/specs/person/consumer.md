@@ -1,6 +1,6 @@
 # Person — SEC multi-source consumer specification
 
-The contract the Person kind is mastered under: what makes a reporting owner a Person, what binds a
+The contract the Person entity type is mastered under: what makes a reporting owner a Person, what binds a
 record to a Person Identity, the Person projection, its relationships and their time.
 
 ## Vocabulary
@@ -77,7 +77,7 @@ and measured in research 18 (5,743 owner rows, 4,831 CIKs, 1,220 labelled):
 | 0 | no bronze `submissions.json` for the CIK | deferred |
 | 1 | SEC `entityType` ∈ {`operating`, `investment`} | company — bind by CIK |
 | 2-guard | single-token, person-shaped, structurally empty | deferred (a surname that is also a legal-form token) |
-| 2 | unambiguous legal-form token in the name | entity of undetermined kind — terminal for Person, retained, no review |
+| 2 | unambiguous legal-form token in the name | entity of undetermined entity type — terminal for Person, retained, no review |
 | 3 | no token **and** structurally empty (`sic`, `stateOfIncorporation`, `ein`, `tickers`, `ownerOrg`, `fiscalYearEnd` all absent) **and** person-shaped name | **person, automatic** |
 | 4 | otherwise | Steward |
 
@@ -88,8 +88,8 @@ not classification evidence; rule C-J and the Person normalizer read
 `owner_name_raw`, the registry form EDGAR disseminated ("DOE JANE Q").
 Flags, `entityType = 'other'` and deputization text are **evidence, never
 deciders** — `other` is 71% person and "10%-only" is 72% entity, so neither may
-decide. Category, asserted legal form and inferred kind are recorded separately
-in `source_reading.body` with rule id and version; a kind
+decide. Category, asserted legal form and inferred entity type are recorded separately
+in `source_reading.body` with rule id and version; an entity type
 correction is review plus bounded rebuild, never a merge.
 
 The **entity arm is gated**: its post-hoc guards must be re-measured in
@@ -207,7 +207,7 @@ and CRD are two typed identifiers, not one mergeable key (research 15).
 | Relationship | `mdm.current_record` (`object_type = 'relationship'`) |
 | Evidence | `mdm.source_reading` — including compensation, which is never projected |
 | Waiting edge / unclassified owner | `mdm.set_aside_record` |
-| Rules | the Person kind file and each source's `merge.yaml` ([engine rules primer](../../engine-rules-primer.md) §9) |
+| Rules | the Person entity type file and each source's `merge.yaml` ([engine rules primer](../../engine-rules-primer.md) §9) |
 
 ### The Person projection
 
@@ -219,7 +219,7 @@ From [ticket 04](../../../.scratch/person-consumer-contract/issues/04-decide-per
 | `display_name` | "First Middle Last" | derived from `legal_name` by a versioned reorder rule (`name_shape@v`). EDGAR conforms names to `Last First Middle`; the rule lives once in the Mastering Policy, never in a reader — the parse is `person-name@v2` (`bezalel/domain/policy/person_name.py`); the reorder must reuse it, not re-parse |
 | `name_variants[]` | every name seen: value, source, last observed | retained **on the projection** so any seen name is searchable without a join |
 | identifiers | `owner_cik`s, `OwnerID`s — each with source, validity | cross-references; a Person holds any number |
-| kind evidence | rule id, version, step (C-J) | separate from source category and asserted legal form |
+| entity type evidence | rule id, version, step (C-J) | separate from source category and asserted legal form |
 | `roles[]` | one row per (Company/firm identity, capacity, title period): `start_date`, `end_date`, `date_basis`, `last_observed`, `sources[]`; `BENEFICIAL_OWNER_OF` rows carry the percent as filed (`CONTROLS` until profiling ticket 04b) | **derived from the same assertions as the relationship edges, under the same rule version, in the same batch** |
 | `profiles[]` | `{kind: 'adviser', profile_id, crd, status, valid_from, valid_to}` | same-ID profile membership; the profile owns its content |
 | `last_observed` | max over roles and identifier assertions | freshness |
@@ -407,7 +407,7 @@ Per run: records read, normalized, deferred, total (MDM's
 deferred owners; candidates by tier and disposition, including
 `distinct_identified` vetoes; Persons created, bound, split, merged, retired;
 intervals opened, extended, closed **by closer type**; edges published and
-edges blocked **by endpoint kind** (so "how much is waiting on Security" is a
+edges blocked **by endpoint entity type** (so "how much is waiting on Security" is a
 number); conflicts opened and closed; checkpoint per family before and after.
 
 Alert on: a family checkpoint unchanged past its cadence + 24 h; any automatic

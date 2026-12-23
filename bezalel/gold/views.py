@@ -59,7 +59,7 @@ def load(path: Path = CONFIG) -> dict:
 
 def mark_masked(config: dict) -> None:
     """Name on each fact the carried columns its silver spec marks personal or sensitive personal: no view shows them; and
-    the source key column of a fact that holds a row's kind, shown masked on a row of a kind `masked_source_keys` names."""
+    the source key column of a fact that holds a row's entity type, shown masked on a row of an entity type `masked_source_keys` names."""
     rule = config.get("silver_facts")
     if not rule:
         return
@@ -72,9 +72,9 @@ def mark_masked(config: dict) -> None:
             item["masked"] = [c for c in item.get("measures", []) + item.get("carry", []) if c in sensitive]
             keys, values, names = config.get("masked_source_keys"), config.get("masked_identifier_values"), {c["name"] for c in columns}
             if keys and {keys["kind"], keys["key"]} <= names:
-                item["masked_by_kind"] = {"column": keys["key"], "kind": keys["kind"], "kinds": sorted(keys["kinds"])}
+                item["masked_by_entity_type"] = {"column": keys["key"], "kind": keys["kind"], "kinds": sorted(keys["kinds"])}
             elif values and {values["namespace"], values["value"]} <= names:
-                item["masked_by_kind"] = {"column": values["value"], "kind": values["namespace"],
+                item["masked_by_entity_type"] = {"column": values["value"], "kind": values["namespace"],
                                           "kinds": sorted(config["masked_identifiers"])}
 
 
@@ -144,17 +144,17 @@ class Context:
         return f"{mirror['database']}.{mirror['schemas'][layer]}.{table}" if self.qualify else table
 
     def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False,
-               by_kind: dict | None = None) -> str:
+               by_entity_type: dict | None = None) -> str:
         """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value, and
-        so does `by_kind`'s column on a row whose kind (or namespace) it names, or names none."""
+        so does `by_entity_type`'s column on a row whose entity type (or namespace) it names, or names none."""
         written = f"{row}.{self.dialect['column'](name)}"
         called = renamed[name] if renamed and name in renamed else None
         if masked:
             return f"{self.mask(written)} AS {called or self.dialect['column'](name)}"
-        if by_kind and by_kind["column"] == name:
-            kinds = ", ".join(literal(k) for k in by_kind["kinds"])
-            kind = f"{row}.{self.dialect['column'](by_kind['kind'])}"
-            shown = f"CASE WHEN {kind} IS NULL OR {kind} IN ({kinds}) THEN {self.mask(written)} ELSE {written} END"
+        if by_entity_type and by_entity_type["column"] == name:
+            entity_types = ", ".join(literal(k) for k in by_entity_type["kinds"])
+            entity_type = f"{row}.{self.dialect['column'](by_entity_type['kind'])}"
+            shown = f"CASE WHEN {entity_type} IS NULL OR {entity_type} IN ({entity_types}) THEN {self.mask(written)} ELSE {written} END"
             return f"{shown} AS {called or self.dialect['column'](name)}"
         return f"{written} AS {called}" if called else written
 
@@ -191,20 +191,20 @@ def literal(text: str) -> str:
 
 
 def render_base(item: dict, ctx: Context) -> str:
-    """Every master once: its kind, status and surviving id are columns; the name is read from the body here and nowhere
+    """Every master once: its entity type, status and surviving id are columns; the name is read from the body here and nowhere
     else; an alias row names the master it became."""
     master = ctx.config["master"]
     names = ", ".join(ctx.body(master["name_value_path"].format(field=f)) for f in master["name_fields"])
     name = f"COALESCE({names})"
     hidden = ctx.config.get("masked_in_names")
-    if hidden:  # a masked identifier written into a name of these kinds shows the mask there
+    if hidden:  # a masked identifier written into a name of these entity types shows the mask there
         from bezalel.mdm import identifier_types
 
         kinds = identifier_types.load()
         pattern = "|".join(kinds[n].pattern for n in ctx.config["masked_identifiers"])
         shown = ", ".join(literal(k) for k in hidden["kinds"])
-        name = f"CASE WHEN kind IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
-    return (f"SELECT entity_id, canonical_id, kind, status,\n"
+        name = f"CASE WHEN entity_type IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
+    return (f"SELECT entity_id, canonical_id, entity_type, status,\n"
             f"       {name} AS name\n"
             f"FROM {ctx.mirror(master['source'])}")
 
@@ -225,12 +225,12 @@ def render_dimension(item: dict, ctx: Context) -> str:
     names, join = identifiers(item, ctx)
     blank = "".join(f", CAST(NULL AS VARCHAR) AS {n}" for n in item.get("identifiers", []))
     members = "\nUNION ALL\n".join(
-        f"SELECT {literal(key)} AS entity_id, {literal(item['master_kind'])} AS kind, {literal(label)} AS name, "
+        f"SELECT {literal(key)} AS entity_id, {literal(item['master_kind'])} AS entity_type, {literal(label)} AS name, "
         f"CAST(NULL AS VARCHAR) AS status{blank}"
         for key, label in ((ctx.unknown, "Unknown"), (ctx.not_applicable, "Not applicable")))
-    return (f"SELECT m.entity_id, m.kind, m.name, m.status{names}\n"
+    return (f"SELECT m.entity_id, m.entity_type, m.name, m.status{names}\n"
             f"FROM {ctx.view('master')} m {join}\n"
-            f"WHERE m.kind = {literal(item['master_kind'])} AND m.canonical_id = m.entity_id\n"
+            f"WHERE m.entity_type = {literal(item['master_kind'])} AND m.canonical_id = m.entity_id\n"
             f"UNION ALL\n{members}")
 
 
@@ -256,14 +256,14 @@ def link_type(link: dict) -> str:
 
 def held_by(link: dict, ctx: Context, joins: str = "") -> str:
     """The identifier rows of the link's namespace, each joined to its master `k` when the master is of the link's
-    kinds, then to `joins`."""
-    kinds = ", ".join(literal(k) for k in link["kinds"])
+    entity types, then to `joins`."""
+    entity_types = ", ".join(literal(k) for k in link["kinds"])
     return (f"{ctx.mirror('mdm.golden_record_identifier')} i JOIN {ctx.mirror(ctx.config['master']['source'])} k "
-            f"ON k.entity_id = i.entity_id AND k.kind IN ({kinds}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
+            f"ON k.entity_id = i.entity_id AND k.entity_type IN ({entity_types}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
 
 
 def holders(link: dict, ctx: Context, masters: str) -> str:
-    """The values of the link's identifier, each with its canonical master of the link's kinds; `masters` is the HAVING
+    """The values of the link's identifier, each with its canonical master of the link's entity types; `masters` is the HAVING
     test on how many canonical masters hold it (an alias and the master it became are one)."""
     return (f"SELECT i.value AS value, MIN(k.canonical_id) AS master_id FROM {held_by(link, ctx)} "
             f"GROUP BY i.value HAVING COUNT(DISTINCT k.canonical_id) {masters}")
@@ -280,7 +280,7 @@ def wordings(ctx: Context) -> str:
 
 
 def venue_holders(link: dict, ctx: Context) -> str:
-    """Each value of the link's identifier and operating MIC with the one master of the link's kinds listed there; of
+    """Each value of the link's identifier and operating MIC with the one master of the link's entity types listed there; of
     several there, the one holding a home identifier (the `US` ISIN)."""
     venues = ctx.config["venues"]
     home = venues["home"]
@@ -299,7 +299,7 @@ def venue_holders(link: dict, ctx: Context) -> str:
 
 def master_join(link: dict, ctx: Context, row: str, alias: str) -> tuple[str, str]:
     """How a silver row finds its master: (the joins, the column holding the master id). A source-code link joins
-    `master_binding` on the row's own source key; an identifier link joins the one master of its kinds holding the value;
+    `master_binding` on the row's own source key; an identifier link joins the one master of its entity types holding the value;
     a venue link, when several hold it, the one listed on the row's Trading Venue."""
     key = f"CAST({ctx.column(link['column'], row)} AS VARCHAR)"
     kind = link_type(link)
@@ -337,8 +337,8 @@ def in_scope(link: dict, ctx: Context, row: str, alias: str, master_id: str) -> 
 def render_fact(item: dict, ctx: Context) -> str:
     """One row per silver row. Each link finds its master by a join on the row's source key, then resolves through
     the master view, so a merged-away id finds its survivor."""
-    renamed, by_kind = ctx.source_names(item), item.get("masked_by_kind")
-    select, joins = [ctx.column(c, renamed=renamed, by_kind=by_kind) for c in item["key"]], []
+    renamed, by_entity_type = ctx.source_names(item), item.get("masked_by_entity_type")
+    select, joins = [ctx.column(c, renamed=renamed, by_entity_type=by_entity_type) for c in item["key"]], []
     for n, link in enumerate(item.get("links", [])):
         alias = f"m{n}"
         found, master_id = master_join(link, ctx, "s", f"b{n}")
@@ -361,7 +361,7 @@ def render_fact(item: dict, ctx: Context) -> str:
                    f"WHEN p.managers > 1 THEN {literal(ctx.not_applicable)} ELSE {literal(ctx.unknown)} END AS {ctx.dimension_key(link)}"]
     elif item.get("times"):
         select += [f"{ctx.column(column)} AS {role}_date" for role, column in item["times"].items() if column]
-    select += [ctx.column(c, renamed=renamed, masked=c in item.get("masked", []), by_kind=by_kind)
+    select += [ctx.column(c, renamed=renamed, masked=c in item.get("masked", []), by_entity_type=by_entity_type)
                for c in item.get("measures", []) + item.get("carry", [])]
     return f"SELECT {', '.join(select)}\nFROM {ctx.mirror(item['source'])} s\n" + "\n".join(joins)
 
@@ -372,7 +372,7 @@ def render_detail(item: dict, ctx: Context) -> str:
     columns = ", ".join(f"{d['item']('l', c)} AS {c}" for c in item["columns"])
     return (f"SELECT m.entity_id, {columns}\n"
             f"FROM {ctx.mirror(ctx.config['master']['source'])} m, {d['each']('m.body', 'details.' + item['detail'], body_type, 'l')}\n"
-            f"WHERE m.kind = {literal(item['master_kind'])}")
+            f"WHERE m.entity_type = {literal(item['master_kind'])}")
 
 
 def render_code_set(item: dict, ctx: Context) -> str:
@@ -425,7 +425,7 @@ def quality_tests(config: dict | None = None, dialect: str = "snowflake", qualif
     """{test name: query}, each query returning rows only on a defect (a dbt singular test), so Gold never shows a link
     turned empty in silence. Every fact link resolves at least its declared share of its filled keys in scope (`in_scope`;
     `inclusion`, 1.0 when none is declared); an identifier link also holds each value it reads on one master of its
-    kinds; and `master_binding` gives each source key one master, so no join doubles a fact row."""
+    entity types; and `master_binding` gives each source key one master, so no join doubles a fact row."""
     config = config or load()
     ctx = Context(config, dialect, qualify, dbt)
     tests = {"master_binding_one_master_per_key": (

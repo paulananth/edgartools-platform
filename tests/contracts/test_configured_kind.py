@@ -18,9 +18,9 @@ def test_invented_kind_and_profile_are_loaded_without_engine_edits(tmp_path):
     shutil.copytree(files.ROOT, tmp_path, dirs_exist_ok=True)
     write_catalog(tmp_path, body)
     program = '''
-from bezalel.mdm.evidence import KINDS, PROFILE_KINDS, assertion, validate_assertion
-assert "invented-kind" in KINDS
-assert PROFILE_KINDS["invented-profile"] == {"invented-kind"}
+from bezalel.mdm.evidence import ENTITY_TYPES, PROFILE_ENTITY_TYPES, assertion, validate_assertion
+assert "invented-kind" in ENTITY_TYPES
+assert PROFILE_ENTITY_TYPES["invented-profile"] == {"invented-kind"}
 body = assertion(source_code="invented-source", record_key="invented-key", publication_key="invented-delivery",
                  revision=1, effective_at=None, kind="invented-kind", fields={})
 validate_assertion(body)

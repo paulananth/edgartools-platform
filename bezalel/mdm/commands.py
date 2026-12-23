@@ -46,7 +46,7 @@ def steward_split(args) -> int:
     db = open_store(engine)
     manifest = {"policy_digest": args.policy_digest, "as_of": at}
     try:
-        report = steward.split(db, cache(lambda kind: _settings(rules, manifest, kind)), merge_id=args.merge,
+        report = steward.split(db, cache(lambda entity_type: _settings(rules, manifest, entity_type)), merge_id=args.merge,
                                actor=args.by, reason=args.reason, at=at, confirm=args.confirm)
     finally:
         db.close()

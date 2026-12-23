@@ -13,7 +13,7 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 
 Onboarding is the one-time setup and qualification of a new feed or domain.
 After onboarding, hand the source to Data Operations for operationalization
-and recurring deliveries. A new feed has no rules file; a new domain (kind)
+and recurring deliveries. A new feed has no rules file; a new domain (entity type)
 has no merge rules.
 
 For a live feed, use **refining-rules**. Other handoffs are in
@@ -33,7 +33,7 @@ govern; the rest are this skill's own. The list grants no permission: switching 
 | Edit code while onboarding, even for a code ticket the operator approved | Configuration only: write the ticket for the code, and ask before coding |
 | Invent a command this skill does not name | Follow "When a command is missing" |
 | Ask several questions at once | Ask one, in plain words, with your recommendation |
-| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: in the kind's fields and the Dataset Contract. A silver row holds the transaction's own facts and its link keys |
+| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: in the entity type's fields and the Dataset Contract. A silver row holds the transaction's own facts and its link keys |
 
 ## Tell the discovery story as you work
 
@@ -61,7 +61,7 @@ onboarding log as well.
 
 Returning to a stopped source? [Resume from its log](#the-log) before starting step 1.
 
-1. **Start with a new feed or kind.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `bezalel doctor` to confirm the working Rules tree.
+1. **Start with a new feed or entity type.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `bezalel doctor` to confirm the working Rules tree.
    Continue offline if a store is unavailable, but stop before an affected write or proof. Use [init](#init-create-the-rules-database-schema) or [migrate](#migrate-upgrade-the-rules-database-schema) only for the corresponding schema need.
 2. **Discover and plan.** Start from retained captures and declared publication facts: delivery coverage, timing and restatements. Reuse approved `findings.yaml` for the same inputs and profiler; use [discover](#discover-profile-the-whole-data-set-first) if missing or stale.
    Stop before mapping without approved findings and an accepted model decision for the part. Use [plan-parts](#plan-parts-one-onboarding-per-part-in-dependency-order) and the [target table](TARGETS.md#which-target-a-source-goes-to) to record destinations and dependencies in [the log](#the-log).
@@ -88,7 +88,7 @@ loads that approved configuration; it does not create source artifacts or tables
 | Source readiness, the route into onboarding, and connection setup for onboarding's commands | [Data Platform](../data-platform/SKILL.md#decisions-artifacts-and-handoffs) | Data Platform routes new captured work here. Onboarding's commands take their connection variable names from [Connection setup](../data-platform/CONNECTIONS.md); it never holds credentials. |
 | Profile measurements, `REPORT.md` and approved `findings.yaml` | [Data Profiling](../data-profiling/SKILL.md) | Data Onboarding consumes these retained findings; it does not profile to make modeling or quality decisions. |
 | Part class, identity, relationships, time and destinations | [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs) | Data Onboarding writes configuration from its accepted decision and proof report. |
-| New-source readers, Dataset Contracts, source sequence, kind rules, target declarations, Silver specs and first-time source-table creation | Data Onboarding | `sources/<source>/source.yaml`, `rules/source-sequence.yaml`, new-kind rules, Silver specs and registered tables; `rules check` validates the configuration. |
+| New-source readers, Dataset Contracts, source sequence, entity type rules, target declarations, Silver specs and first-time source-table creation | Data Onboarding | `sources/<source>/source.yaml`, `rules/source-sequence.yaml`, new-kind rules, Silver specs and registered tables; `rules check` validates the configuration. |
 | Check/fix meaning, measured counts, dispositions and MDM `quality.yaml` | [Data Quality](../data-quality/SKILL.md#decisions-artifacts-and-handoffs) | Data Onboarding applies approved MDM checks to contracts and silver checks to table specs. |
 | Mapping Documents and technical catalog metadata | Data Onboarding prepares metadata from the reviewed configuration; [Data Catalog](../data-catalog/SKILL.md) owns business definitions and catalog publication. | `MAPPING.xlsx` and generated catalog metadata stay with the source configuration; catalog publication follows its own owner. |
 | The `bookkeeping` execution section, run-control semantics and worker orchestration | [Bookkeeping](../bookkeeping/SKILL.md) | Hand Bookkeeping the feed, intended target and required worker profiles; it owns execution configuration and run control. |
@@ -223,7 +223,7 @@ onboarding log under "The source":
   request (Hard stops);
 - what MDM already holds: `entity-types`, and a name asked of AutoOntology (the auto-ontology-product-query skill).
 
-Then pass what it gives to the run: the existing kinds (`--kinds`), and each
+Then pass what it gives to the run: the existing entity types (`--entity-types`), and each
 known stand-in and identifier type, named in the log, so a finding that
 matches it is expected and not news. Whatever the source's documentation
 leaves open, the one profiling run measures. This is the same reading the
@@ -239,7 +239,7 @@ version/hash, explicit sheet or region selections, original row coordinates,
 and output hashes. Reconcile rows and cell values, preserving identifier text,
 leading zeros, types, blanks, and every excluded header or metadata region in
 the audit. Record unmeasured regions and unknown meanings in the onboarding
-log. Bring findings to the operator before choosing keys, kinds or bindings;
+log. Bring findings to the operator before choosing keys, entity types or bindings;
 leave production format support open until it has its own qualification.
 
 Use the [data-profiling](../data-profiling/SKILL.md) skill on every file or
@@ -312,7 +312,7 @@ This runs the same schema setup as **init** after a schema change; it does not a
    the repo's decisions.
    - **Its rules file exists, and you are changing what it already maps:**
      stop. This is **refining-rules**.
-   - **Its files already feed one kind, and you are adding another kind from
+   - **Its files already feed one entity type, and you are adding another entity type from
      them:** this is onboarding. It gets its own folder and source code (see
      "Names").
    - **The repo names it** (a source code, a reader, a rank in the merge
@@ -334,14 +334,14 @@ This runs the same schema setup as **init** after a schema change; it does not a
      a copy; a step (`reduce`, `combine`) names files of its own folder, so
      only those are copied;
    - one source code per file or record type, `<source>.<record type>.v1`;
-   - a second kind from the same files gets its own folder named for the
-     kind, the way the first one is, and its code is `<folder>.v1`;
+   - a second entity type from the same files gets its own folder named for the
+     entity type, the way the first one is, and its code is `<folder>.v1`;
    - the capture family the repo already names for these files; if it names
      none, the folder name. Log it either way.
-5. **A new domain.** If the records are a kind with no merge rules yet (no
-   `rules/merge/kinds/<kind>.yaml`), say so. A kind is a code of the RDM code
+5. **A new domain.** If the records are an entity type with no merge rules yet (no
+   `rules/merge/entity_types/<kind>.yaml`), say so. An entity type is a code of the RDM code
    set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an
-   MDM kind"); a new one needs the operator's ruling, then one change publishes
+   MDM entity type"); a new one needs the operator's ruling, then one change publishes
    `entity-types` with it and its rules file. Its spec in `docs/specs/` is its requirements.
 
 **Output:** a line in the log with the name, the source code(s), the family,
@@ -366,7 +366,7 @@ blocks; do not ask whether it does.
 
 ### map: write the Dataset Contract
 
-Follow [MAP.md](MAP.md) in full: research the source, infer each record type, ask the decisions one at a time, stream [Rules Try milestones in chat](MAP.md#visual-rule-trial) when a supported family applies, then write `source.yaml` (and a kind file for a new domain).
+Follow [MAP.md](MAP.md) in full: research the source, infer each record type, ask the decisions one at a time, stream [Rules Try milestones in chat](MAP.md#visual-rule-trial) when a supported family applies, then write `source.yaml` (and an entity type file for a new domain).
 
 ### quality: the first data quality checks and fixes
 
@@ -405,14 +405,14 @@ Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, 
    ```bash
    bezalel rules mapdoc write --only <source>
    ```
-   For a new kind, run it again with `--only <kind>`. It writes
+   For a new entity type, run it again with `--only <kind>`. It writes
    `MAPPING.xlsx`, and its Notes sheet starts with your comments.
 2. Give the workbook to the stewards and the operator. Apply their changes through **refining-rules**
    ("change-mapping"), and repeat until the review is done. Record the reviewers' agreement as given; ask again
-   only for a new kind or a matching-rule switch-on. Only a reviewed mapping goes on to **load**.
+   only for a new entity type or a matching-rule switch-on. Only a reviewed mapping goes on to **load**.
 3. Check that it matches the rules:
    `bezalel rules mapdoc check --only <source>` exits 0 on a match.
-   Check the new kind with `--only <kind>` if you generated its workbook.
+   Check the new entity type with `--only <kind>` if you generated its workbook.
    Commit the workbook with the rules. The installed `bezalel-data` bundle includes
    these workbooks; for changes to catalog identities or merge rules, verify
    the installed bundle sees the committed Mapping Documents as well.
@@ -452,7 +452,7 @@ These name today's sources only as examples; nothing above depends on them.
 - **Provider requests:** none without the operator's permission for that request. For an SEC feed, use its
   existing contract and comments, `docs/specs/`, and the published code sets.
 - **Names:** GLEIF is one folder, `gleif`, for three files, with codes
-  `gleif.level1.v1` and `gleif.relationships.v1`. One provider file that feeds two kinds is two
+  `gleif.level1.v1` and `gleif.relationships.v1`. One provider file that feeds two entity types is two
   sources, each with its own folder and code under `sources/`.
 - **A record key's order:** GLEIF relationships: start, end, type.
 - **Fields:** Company's are its contract reading's `fields` column
@@ -460,7 +460,7 @@ These name today's sources only as examples; nothing above depends on them.
   of its `MAPPING.xlsx`); Person has none in code, so
   its consumer spec (`docs/specs/person/consumer.md`, "The Person
   projection") holds them. A list-shaped field: Person's `name_variants[]`.
-- **Another kind's value:** a ticker belongs to Security, not Company.
+- **Another entity type's value:** a ticker belongs to Security, not Company.
 - **Classification:** SEC types people and firms alike as `other`; the SEC
   Company contract names its rule under `adapter.classification`; a
   `company` verdict in a Person rule is deferred with `probable_kind`

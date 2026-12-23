@@ -20,7 +20,7 @@ def outcome(row, publication):
         return {"assertion": normalize(row, source_code=code, contract=files.mdm_contract("sec.submissions.person", code),
                                        policy=files.policy(), publication=publication)}
     except UnsupportedRecord as error:
-        return {"deferred": error.reason, "detail": error.detail, "probable_kind": error.probable_kind}
+        return {"deferred": error.reason, "detail": error.detail, "probable_kind": error.probable_entity_type}
 
 
 @pytest.mark.parametrize("payload", [

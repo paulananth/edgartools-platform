@@ -78,11 +78,11 @@ Do not ask again for that type, and do not apply it to a source, a feed, a
 pipeline or a storage folder. Ask again only for a subject that is not one of
 those domains.
 
-A declared domain with a kind file is qualified and receives the mastered kind,
-the datasets whose records become that kind or fill its fields, and the
-registered silver tables whose links name that kind. A declared domain with no
-kind file is created from its definition and receives no kind table and no
-dataset. Use the kind code of RDM code set `entity-types` as the native name
+A declared domain with an entity type file is qualified and receives the mastered entity type,
+the datasets whose records become that entity type or fill its fields, and the
+registered silver tables whose links name that entity type. A declared domain with no
+entity type file is created from its definition and receives no entity type table and no
+dataset. Use the entity type code of RDM code set `entity-types` as the native name
 (`branch`, `government`, `international_organization`).
 
 MDM, RDM and silver are processing layers, not subject domains ([data-catalog](../data-catalog/SKILL.md)): do not create a
@@ -143,10 +143,10 @@ Do not copy that list into this skill or invent a type.
   domain relationship. Do not publish a lineage edge from a dataset to a
   relationship type. That edge is not the relationship, and it is counted
   again beside the type. Lineage is the data flow: a feed to the dataset that
-  reads it, a dataset to the kind whose fields it fills, and a code set to the
+  reads it, a dataset to the entity type whose fields it fills, and a code set to the
   prepared table that uses it.
 - Do not draw identity-to-type edges from a type's permitted `from` or `to`
-  kinds. Those are possible relationships. A glossary term for a type uses
+  entity types. Those are possible relationships. A glossary term for a type uses
   the code's definition and is associated only with the type's table.
   Transaction rows remain transaction data; do not turn their master links
   into inferred mastered relationships.
@@ -185,14 +185,14 @@ display name may use the profiled part path when that path differs from the
 table name. Publish lineage from each code set to the prepared table that
 uses it. Do not publish lineage from a dataset to a relationship type.
 
-A dataset is a member of the kind it becomes. A relationship type is not a
+A dataset is a member of the entity type it becomes. A relationship type is not a
 member of its endpoint domains. Putting the type on each end stores one link
 per end and makes the server draw a domain-to-domain edge for every pair of
 ends. Those edges are not types. Do not create them. Handle an unsupported
 `ChildAssets` edge through the scoped, operator-authorized repair above; its
 source label alone is not authority to delete it. Disable "Multiple Domains are
 not allowed" (a rule in `entityRulesSettings`) only for an asset that itself is
-more than one kind. Do not disable it to spread a relationship type.
+more than one entity type. Do not disable it to spread a relationship type.
 
 Domains and glossaries are independent native resources; assigning one does not
 create the other. Term annotation uses a tag label whose `source` is `Glossary`;
@@ -228,10 +228,10 @@ Give each published subject domain its own glossary. Its native name is the
 domain name, and its display name is the domain's display name. A term whose
 heading is that display name, or that display name plus " Identity", goes in
 that glossary. There is no `shared` glossary, no domain named `Shared`, and no `Shared` tag. Place every
-other entity term by its kind:
+other entity term by its entity type:
 
 - A kind of one domain's identity, such as a registration that shares that
-  identity, goes in that domain's glossary. Name it by the kind itself. Never
+  identity, goes in that domain's glossary. Name it by the entity type itself. Never
   add "Profile" to a term's name (an audit firm is an audit firm, not an audit
   firm profile).
 - A relationship type goes in the glossary of the domain its `from` list names
@@ -254,7 +254,7 @@ other entity term by its kind:
   from `CONTEXT.md` instead of publishing it.
 
 Publish a subject term only when real data backs it. A domain is real when a
-rule reads it, an RDM code set holds it, or a mastered kind exists.
+rule reads it, an RDM code set holds it, or a mastered entity type exists.
 Relationship vocabulary has a separate inclusion rule: publish every root
 type in the pinned `mdm-relationship-types` version as a glossary term, whether
 or not a source mapping mentions it or any link is loaded. Use its RDM label

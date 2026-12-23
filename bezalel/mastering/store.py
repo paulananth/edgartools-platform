@@ -13,10 +13,10 @@ from bezalel.control_contract import runs_on
 from . import master_row
 
 BLOCK = 2000
-LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's kind lock is LOCK_CLASS + 1
+LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's entity type lock is LOCK_CLASS + 1
 SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one streamed pass; fewer probe it by key (a probe is a
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
-CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
+CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its entity type; more merge alone
 WRITTEN = ("golden_record", "merged_file", "merged_file_source", "golden_record_identifier", "source_record",
            "record_name_key", "steward_review", "withheld_identifier", "deferred_record", "golden_record_role")
 
@@ -51,7 +51,7 @@ class Store:
     dialect = ""
     ignore = ""
     conflict_nothing = ""
-    can_share = False  # whether merges of one kind may run side by side on this engine
+    can_share = False  # whether merges of one entity type may run side by side on this engine
 
     def __init__(self, connection):
         self.connection = connection
@@ -59,7 +59,7 @@ class Store:
         self.staged: list[tuple] = []  # the file being merged: (assertion_id, subject, source_code, source_key, match_value, body)
         self.changed: set[str] = set()  # the golden records this transaction wrote
         self.number: int | None = None  # this transaction's change number, taken at its first write
-        self.shared: str | None = None  # the kind this transaction merges beside others of it, if it does
+        self.shared: str | None = None  # the entity type this transaction merges beside others of it, if it does
         self.minted: set[str] = set()  # the golden records this transaction created: no other merge can touch them
 
     def commit(self) -> None:
@@ -112,21 +112,21 @@ class Store:
                                 + ",".join([one] * len(block)) + self.conflict_nothing,
                                 [value for row in block for value in row])
 
-    def take_lock(self, kind: str | None = None, *, shared: bool = False) -> None:
-        """A merge takes its kind's lock only, so merges of two kinds run together. Of one kind, merges that only join
-        existing golden records share the kind's lock and run side by side (`shared`); one that creates or merges golden
-        records holds it alone. With no kind, the whole store (`clear`): it refuses while any merge is open and holds the
+    def take_lock(self, entity_type: str | None = None, *, shared: bool = False) -> None:
+        """A merge takes its entity type's lock only, so merges of two entity types run together. Of one entity type, merges that only join
+        existing golden records share the entity type's lock and run side by side (`shared`); one that creates or merges golden
+        records holds it alone. With no entity type, the whole store (`clear`): it refuses while any merge is open and holds the
         store lock against another clear. The database frees a lock when its holder commits or dies. There is no lock table."""
-        if kind is None:
+        if entity_type is None:
             if not self.quiet():
                 raise NotQuiet("A merge is running: clear the store when no load runs")
             self.lock_store()
             return
-        self.lock_kind(kind, shared=shared)
-        self.shared = kind if shared else None
+        self.lock_entity_type(entity_type, shared=shared)
+        self.shared = entity_type if shared else None
 
     def lock_masters(self, entities) -> None:
-        """Beside other merges of its kind: hold these golden records until commit, so two merges that change one
+        """Beside other merges of its entity type: hold these golden records until commit, so two merges that change one
         read each other's members in turn. A golden record not stored yet is one only a merge alone creates."""
         if not self.shared:
             return
@@ -139,8 +139,8 @@ class Store:
             raise Contended("a golden record this merge would create")
 
     def claim_identifiers(self, rows: list) -> None:
-        """Beside other merges of its kind: the identifier values this merge gives a golden record that does not hold
-        them yet are locked until commit, then read again. One that another golden record of the kind holds is a
+        """Beside other merges of its entity type: the identifier values this merge gives a golden record that does not hold
+        them yet are locked until commit, then read again. One that another golden record of the entity type holds is a
         decision for a merge alone."""
         if not self.shared or not rows:
             return
@@ -158,9 +158,9 @@ class Store:
         for namespace, value, _ in new:
             wanted[namespace].add(value)
         others = {(n, v, e) for n, v, e in self.holders(wanted)} - set(new)
-        kinds = self.kinds({e for _, _, e in others})
-        if any(kinds.get(e) == self.shared for _, _, e in others):
-            raise Contended("an identifier another golden record of this kind holds")
+        entity_types = self.entity_types({e for _, _, e in others})
+        if any(entity_types.get(e) == self.shared for _, _, e in others):
+            raise Contended("an identifier another golden record of this entity type holds")
 
     def lock_values(self, values: list[str]) -> None:
         raise NotImplementedError
@@ -168,7 +168,7 @@ class Store:
     def lock_store(self) -> None:
         raise NotImplementedError
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         raise NotImplementedError
 
     def release_locks(self) -> None:
@@ -230,11 +230,11 @@ class Store:
                 found[entity][namespace].add(value)
         return found
 
-    def kinds(self, entities) -> dict:
+    def entity_types(self, entities) -> dict:
         """The entity type of each golden record, read from its column."""
         found = {}
         for block in blocks(sorted(entities)):
-            found.update(self.rows(f"select entity_id,kind from golden_record where entity_id in ({marks(block)})", block))
+            found.update(self.rows(f"select entity_id,entity_type from golden_record where entity_id in ({marks(block)})", block))
         return found
 
     def add_identifiers(self, rows: list) -> None:
@@ -266,9 +266,9 @@ class Store:
         return found
 
     def bindings(self) -> list[tuple]:
-        """(source code, source key, kind, master) of every source record that has its golden record now: what a
+        """(source code, source key, entity type, master) of every source record that has its golden record now: what a
         silver row joins to find its master. A merged-away master's records already point to its survivor."""
-        return self.rows("select distinct r.source_code,r.source_key,m.kind,r.entity_id from source_record r "
+        return self.rows("select distinct r.source_code,r.source_key,m.entity_type,r.entity_id from source_record r "
                          "join golden_record m on m.entity_id=r.entity_id")
 
     held_back_from = "from deferred_record where reason like 'classification%%'"
@@ -552,17 +552,17 @@ class Store:
         entities = list(entities)
         if self.scans and len(entities) >= SCAN_FROM:
             wanted = set(entities)
-            for entity, kind, status in self.stream("select entity_id,kind,status from golden_record"):
+            for entity, entity_type, status in self.stream("select entity_id,entity_type,status from golden_record"):
                 if entity in wanted:
-                    found[entity] = {"kind": kind, "status": status, "profiles": []}
+                    found[entity] = {"kind": entity_type, "status": status, "profiles": []}
             for entity, body in self.stream("select entity_id,body from golden_record_role order by entity_id,position"):
                 if entity in found:
                     found[entity]["profiles"].append(json.loads(body))
             return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
         for block in blocks(entities):
-            for entity, kind, status in self.rows(
-                    f"select entity_id,kind,status from golden_record where entity_id in ({marks(block)})", block):
-                found[entity] = {"kind": kind, "status": status, "profiles": []}
+            for entity, entity_type, status in self.rows(
+                    f"select entity_id,entity_type,status from golden_record where entity_id in ({marks(block)})", block):
+                found[entity] = {"kind": entity_type, "status": status, "profiles": []}
             for entity, body in self.rows(f"select entity_id,body from golden_record_role where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
                 found[entity]["profiles"].append(json.loads(body))
@@ -608,11 +608,11 @@ class Postgres(Store):
     dialect = "postgresql"
     can_share = True
     conflict_nothing = " on conflict do nothing"
-    master_upsert = (" on conflict(entity_id) do update set body=excluded.body,kind=excluded.kind,status=excluded.status,"
-                     "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,kind_version=excluded.kind_version,"
-                     "changed_file=excluded.changed_file where (golden_record.body,golden_record.kind,golden_record.status,"
-                     "golden_record.canonical_id,golden_record.policy_digest,golden_record.kind_version) is distinct from "
-                     "(excluded.body,excluded.kind,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.kind_version)")
+    master_upsert = (" on conflict(entity_id) do update set body=excluded.body,entity_type=excluded.entity_type,status=excluded.status,"
+                     "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,entity_type_version=excluded.entity_type_version,"
+                     "changed_file=excluded.changed_file where (golden_record.body,golden_record.entity_type,golden_record.status,"
+                     "golden_record.canonical_id,golden_record.policy_digest,golden_record.entity_type_version) is distinct from "
+                     "(excluded.body,excluded.entity_type,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.entity_type_version)")
     review_upsert = " on conflict(subject,reason) do update set assertion_id=excluded.assertion_id,open_review=1"
 
     scans = True
@@ -622,7 +622,7 @@ class Postgres(Store):
         self.cursor.execute("set transaction isolation level repeatable read read only")
 
     def held_back(self, paths) -> Iterator:
-        """Each held-back body cut in the database to its Probable Kind and the raw record's `paths`: a body's bulk (the
+        """Each held-back body cut in the database to its Probable Entity Type and the raw record's `paths`: a body's bulk (the
         whole filing as read) never crosses the network."""
         tree: dict = {}
         for path in paths:
@@ -679,9 +679,9 @@ class Postgres(Store):
     def lock_store(self) -> None:
         self.rows("select pg_advisory_xact_lock(%s, 1)", [LOCK_CLASS])
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         name = "pg_advisory_xact_lock_shared" if shared else "pg_advisory_xact_lock"
-        self.rows(f"select {name}(%s, hashtext(%s))", [LOCK_CLASS + 1, kind])
+        self.rows(f"select {name}(%s, hashtext(%s))", [LOCK_CLASS + 1, entity_type])
 
     def lock_values(self, values: list[str]) -> None:
         for block in blocks(values):
@@ -700,11 +700,11 @@ class Postgres(Store):
 class MySQL(Store):
     dialect = "mysql"
     ignore = "ignore"
-    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.kind<=>new.kind"
+    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.entity_type<=>new.entity_type"
                      " and golden_record.status<=>new.status and golden_record.canonical_id<=>new.canonical_id"
-                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.kind_version<=>new.kind_version,"
-                     "golden_record.changed_file,new.changed_file),body=new.body,kind=new.kind,status=new.status,"
-                     "canonical_id=new.canonical_id,policy_digest=new.policy_digest,kind_version=new.kind_version")
+                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.entity_type_version<=>new.entity_type_version,"
+                     "golden_record.changed_file,new.changed_file),body=new.body,entity_type=new.entity_type,status=new.status,"
+                     "canonical_id=new.canonical_id,policy_digest=new.policy_digest,entity_type_version=new.entity_type_version")
     review_upsert = " as new on duplicate key update assertion_id=new.assertion_id,open_review=1"
     def __init__(self, connection):
         super().__init__(connection)
@@ -726,11 +726,11 @@ class MySQL(Store):
         if not self._acquire("mastering-store", 86400):
             raise TimeoutError("Mastering store lock was not acquired")
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         if shared:
-            raise ValueError("MySQL merges one kind at a time")
-        if not self._acquire(f"mastering-kind-{kind}", 86400):
-            raise TimeoutError(f"Mastering lock for {kind} was not acquired")
+            raise ValueError("MySQL merges one entity type at a time")
+        if not self._acquire(f"mastering-kind-{entity_type}", 86400):
+            raise TimeoutError(f"Mastering lock for {entity_type} was not acquired")
 
     def next_number(self) -> int:
         """An auto-increment row: the counter is allocated outside the transaction, so no merge holds it."""
@@ -738,13 +738,13 @@ class MySQL(Store):
         return self.rows("select last_insert_id()")[0][0]
 
     def quiet(self) -> bool:
-        """No other session holds the kind lock of any kind the policy names (`is_used_lock` is the holder's connection;
+        """No other session holds the entity type lock of any entity type the policy names (`is_used_lock` is the holder's connection;
         this session's own locks are left out)."""
         from bezalel.rules import files
 
         mine = self.rows("select connection_id()")[0][0]
-        for kind in files.policy()["kinds"]:
-            holder = self.rows("select is_used_lock(%s)", [f"mastering-kind-{kind}"])[0][0]
+        for entity_type in files.policy()["kinds"]:
+            holder = self.rows("select is_used_lock(%s)", [f"mastering-kind-{entity_type}"])[0][0]
             if holder not in (None, mine):
                 return False
         return True

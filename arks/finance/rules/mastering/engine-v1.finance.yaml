@@ -2,7 +2,7 @@
 # The fields a master's shown name is read from, the first filled one (`bezalel context`).
 name_fields: [name, legal_name, display_name, name_of_issuer]
 # The entity types MDM knows: the RDM code set entity-types (operator, 2026-11-20: "RDM code set (Recommended)").
-# A code marked golden_records has a rules/merge/kinds/<kind>.yaml; the others only label held-back records
+# A code marked golden_records has a rules/merge/entity_types/<kind>.yaml; the others only label held-back records
 # with the kind they probably are (operator, 2026-11-20: "Keep the 3 (Recommended)").
 kinds:
   code_set: entity-types

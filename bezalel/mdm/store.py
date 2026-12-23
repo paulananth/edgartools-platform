@@ -187,7 +187,7 @@ def register_policy(conn: Connection, body: dict) -> str:
             "Rule version already registered with different steps: "
             + ", ".join(f"{k}/{r}@{v}" for k, r, v in reused)
         )
-    # A kind's field rules live in one place. Refuse the ambiguity at
+    # An entity type's field rules live in one place. Refuse the ambiguity at
     # registration rather than mid-merge, so a body that would silently prefer
     # one block never reaches a batch (company mastering ticket 02, decision 1).
     if body.get("kinds") and body.get("fields"):
@@ -255,7 +255,7 @@ def _check_details(adapter: dict) -> None:
             for name, key in keys.items()):
         raise ValueError("detail_keys maps each detail list, lower-case words, to the field that keys its rows")
     if "kind" not in adapter and not (adapter.get("classification") or {}).get("kind"):  # a classification rule states one too
-        raise ValueError("Detail lists require a stated kind")
+        raise ValueError("Detail lists require a stated entity type")
     columns = ((adapter.get("reading") or {}).get("read", {}).get("tables", {}).get("mapped", {}).get("columns", {}))
     if "details" not in columns:
         raise ValueError("A contract with detail_keys states its rows in the reading's details column")
@@ -283,16 +283,16 @@ def register_dataset(
         raise ValueError("adapter.fields, adapter.matching and adapter.field_shape are no contract keys; "
                          "the contract's reading states them")
     if adapter.get("classification") and ("kind" in adapter or "kind_field" in adapter):
-        # One writer of the kind: the contract states it when every record is
-        # that kind, or names the rule that decides it, never both (ADR 0015).
+        # One writer of the entity type: the contract states it when every record is
+        # that entity type, or names the rule that decides it, never both (ADR 0015).
         raise ValueError(
-            "A Dataset Contract states a kind or names a classification rule, not both"
+            "A Dataset Contract states an entity type or names a classification rule, not both"
         )
-    from .evidence import KINDS
+    from .evidence import ENTITY_TYPES
 
     probable = adapter.get("probable_kind_values", {})
-    if not isinstance(probable, dict) or any(v not in KINDS for v in probable.values()):
-        raise ValueError("probable_kind_values must map source values to kinds")
+    if not isinstance(probable, dict) or any(v not in ENTITY_TYPES for v in probable.values()):
+        raise ValueError("probable_kind_values must map source values to entity types")
     from .adapters import FORMATS
 
     _check_cross_references(adapter, _issued_namespaces(conn, code))

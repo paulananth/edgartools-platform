@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Infer which loads depend on which from the rules files, and what may run at the same time.
 
-    python infer_dependencies.py            a table: each target's kind, what it states, what it should follow
+    python infer_dependencies.py            a table: each target's entity type, what it states, what it should follow
     python infer_dependencies.py --json     the same as data
 
 Every line comes from what the rules declare, never from a machine's size.
@@ -13,7 +13,7 @@ Every line comes from what the rules declare, never from a machine's size.
 
 Where it reads: a matching rule's `on_no_match` (`mint` creates a master; `wait` holds the record in the Merge Stage until a
 master holds its value: the source named in `holder_source`, else a source whose minting rules use the same identifier
-namespace, else any source that mints that kind); a contract's relationships and a silver table's links (each names the
+namespace, else any source that mints that entity type); a contract's relationships and a silver table's links (each names the
 source whose masters it points at). The links table sets no order:
 it is built whole once, after the last load (`silver links`), from every stored record.
 """
@@ -59,10 +59,10 @@ def infer() -> dict:
     for key, item in targets.items():
         if item["dataset"]:
             by_dataset[item["dataset"]].append(key)
-    # Merge rules: who mints and who waits, by kind and identifier namespace.
+    # Merge rules: who mints and who waits, by entity type and identifier namespace.
     mints, waits, holders = defaultdict(set), defaultdict(set), defaultdict(set)
     spaces = defaultdict(set)
-    for kind, block in sorted(files.policy(ROOT)["kinds"].items()):
+    for entity_type, block in sorted(files.policy(ROOT)["kinds"].items()):
         for rule in block.get("rules") or []:
             code = rule.get("source")
             if code not in by_dataset:
@@ -71,17 +71,17 @@ def infer() -> dict:
                      if isinstance(a, dict) and "namespace" in a}
             for key in by_dataset[code]:
                 if rule.get("on_no_match") == "mint":
-                    mints[key].add(kind)
-                    spaces[(key, kind, "mint")] |= found
+                    mints[key].add(entity_type)
+                    spaces[(key, entity_type, "mint")] |= found
                 elif rule.get("on_no_match") == "wait":
-                    waits[key].add(kind)
-                    spaces[(key, kind, "wait")] |= found
+                    waits[key].add(entity_type)
+                    spaces[(key, entity_type, "wait")] |= found
                     if rule.get("holder_source") in by_dataset:
-                        holders[(key, kind)].add(targets[by_dataset[rule["holder_source"]][0]]["source"])
+                        holders[(key, entity_type)].add(targets[by_dataset[rule["holder_source"]][0]]["source"])
     minters = defaultdict(set)
-    for key, kinds in mints.items():
-        for kind in kinds:
-            minters[kind].add(key)
+    for key, entity_types in mints.items():
+        for entity_type in entity_types:
+            minters[entity_type].add(key)
     result = {}
     for key, item in targets.items():
         states = set()
@@ -96,15 +96,15 @@ def infer() -> dict:
                 for link in body.get("links") or []:
                     if link.get("source_code") in owner:
                         silver_links.add(owner[link["source_code"]])
-                    elif link.get("identifier"):   # found on any master of its kinds: each source minting one by that identifier
-                        silver_links |= {targets[k]["source"] for kind in link["kinds"] for k in minters[kind]
-                                         if link["identifier"] in spaces[(k, kind, "mint")]}
+                    elif link.get("identifier"):   # found on any master of its entity types: each source minting one by that identifier
+                        silver_links |= {targets[k]["source"] for entity_type in link["kinds"] for k in minters[entity_type]
+                                         if link["identifier"] in spaces[(k, entity_type, "mint")]}
         prefer = set()
-        for kind in waits[key]:
-            named = holders.get((key, kind), set())
-            issuers = {other for other in minters[kind] - {key}
-                       if spaces[(key, kind, "wait")] & spaces[(other, kind, "mint")]}
-            prefer |= named or {targets[k]["source"] for k in issuers} or {targets[k]["source"] for k in minters[kind] - {key}}
+        for entity_type in waits[key]:
+            named = holders.get((key, entity_type), set())
+            issuers = {other for other in minters[entity_type] - {key}
+                       if spaces[(key, entity_type, "wait")] & spaces[(other, entity_type, "mint")]}
+            prefer |= named or {targets[k]["source"] for k in issuers} or {targets[k]["source"] for k in minters[entity_type] - {key}}
         result[key] = {
             "kinds": sorted(mints[key] | waits[key]), "mints": sorted(mints[key]),
             "finds_only": sorted(waits[key] - mints[key]),
@@ -135,8 +135,8 @@ def main() -> int:
               f"{','.join(item['silver_links_to']) or '-'} | {','.join(item['prefer_after']) or '-'} | "
               f"{','.join(item['either_order']) or '-'}")
     print("state links (mastered before the last build):", ", ".join(k for k, i in result.items() if i["states_links_to"]))
-    kinds = {kind: [k for k, i in result.items() if kind in i["kinds"]] for kind in sorted({x for i in result.values() for x in i["kinds"]})}
-    print("merges of one kind take turns:", json.dumps(kinds))
+    entity_types = {entity_type: [k for k, i in result.items() if entity_type in i["kinds"]] for entity_type in sorted({x for i in result.values() for x in i["kinds"]})}
+    print("merges of one entity type take turns:", json.dumps(entity_types))
     return 0
 
 

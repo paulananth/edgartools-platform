@@ -22,11 +22,11 @@ def load(root=None):
 
 
 def _read(body, path):
-    """The catalog (the core's settings and each ark's part), its kinds read from the code set it pins, in the rules
+    """The catalog (the core's settings and each ark's part), its entity types read from the code set it pins, in the rules
     folder it came from."""
     if isinstance(body, dict) and "kinds" in body:
         if not isinstance(body["kinds"], dict):
-            raise ValueError("Mastering engine catalog pins its kinds as an RDM code set")
+            raise ValueError("Mastering engine catalog pins its entity types as an RDM code set")
         body["kinds"] = [code["code"] for code in files.published_reference(body["kinds"], path.parents[1])]
     return _validate(body)
 
@@ -45,16 +45,16 @@ def _validate(body):
     if (not isinstance(named, list) or any(not isinstance(field, str) or not field or field.strip() != field for field in named)
             or len(set(named)) != len(named)):
         raise ValueError("Mastering engine catalog names each name field once")
-    kinds = body.get("kinds", [])
-    if "kinds" in body and (not isinstance(kinds, list) or not kinds
-                            or not all(isinstance(k, str) and k.strip() == k and k for k in kinds)
-                            or len(set(kinds)) != len(kinds)):
-        raise ValueError("Mastering engine catalog names distinct kinds")
+    entity_types = body.get("kinds", [])
+    if "kinds" in body and (not isinstance(entity_types, list) or not entity_types
+                            or not all(isinstance(k, str) and k.strip() == k and k for k in entity_types)
+                            or len(set(entity_types)) != len(entity_types)):
+        raise ValueError("Mastering engine catalog names distinct entity types")
     profiles = body.get("profiles", {})
     if (not isinstance(profiles, dict) or any(not isinstance(role, str) or not role or not isinstance(allowed, list)
-        or not allowed or not all(isinstance(k, str) for k in allowed) or set(allowed) - set(kinds)
+        or not allowed or not all(isinstance(k, str) for k in allowed) or set(allowed) - set(entity_types)
         or len(set(allowed)) != len(allowed) for role, allowed in profiles.items())):
-        raise ValueError("Mastering profile eligibility names configured kinds")
+        raise ValueError("Mastering profile eligibility names configured entity types")
     references = body.get("reference_tables", {})
     if ({"reference_tables", "default_jurisdiction_table"} & set(body)) and (
         not isinstance(references, dict) or not references
@@ -73,7 +73,7 @@ def _validate(body):
         or body["default_pair_comparison"] not in comparisons):
         raise ValueError("Mastering pair comparison names configured selectors and a compatibility profile")
     for pair in comparisons.values():
-        _validate_pair_comparison(pair, kinds, references)
+        _validate_pair_comparison(pair, entity_types, references)
     if "pair_passes" in body:
         _validate_pair_passes(body["pair_passes"])
     return {**copy.deepcopy(DEFAULTS), **body}
@@ -109,7 +109,7 @@ def _validate_pair_passes(vocabulary):
                          "and its flags, each by a comparison or test the engine runs")
 
 
-def _validate_pair_comparison(pair, kinds, references):
+def _validate_pair_comparison(pair, entity_types, references):
     text_fields = {"name_field", "identifier_namespace", "name_count_field", "waterfall_field", "waterfall_identifier_field",
                    "eligibility_kind", "status_field", "registration_status_field", "left_country_field",
                    "right_last_update_field", "eligibility_test", "name_count_reading", "waterfall_version"}
@@ -123,7 +123,7 @@ def _validate_pair_comparison(pair, kinds, references):
         or any(not isinstance(pair[key], str) or not pair[key] or pair[key].strip() != pair[key]
                for key in text_fields | (optional & set(pair)))
         or (optional & set(pair) and optional - set(pair))
-        or pair["eligibility_kind"] not in kinds
+        or pair["eligibility_kind"] not in entity_types
         or any(not isinstance(pair[key], list) or not pair[key]
                or any(not isinstance(value, str) or not value or value.strip() != value for value in pair[key])
                or len(set(pair[key])) != len(pair[key]) for key in list_fields)):

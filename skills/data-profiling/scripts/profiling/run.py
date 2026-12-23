@@ -193,7 +193,7 @@ def profile_inputs(sources: dict[str, str], name: str, limit: int = inputs.DEFAU
     relationships = _relationships(found_links + child, by_name)
     _mask_samples(hierarchies, by_name)
     marked = _mark(hierarchies, by_name)
-    _propose_kinds(findings_parts)
+    _propose_entity_types(findings_parts)
     for f in findings_parts:
         f["store_suggestion"] = classify.store(f["class"])
         f["silver"] = silver.spec(f, relationships, by_name)
@@ -591,7 +591,7 @@ def _mark(hierarchies: list[dict], parts: dict) -> list[dict]:
     return marked
 
 
-def _propose_kinds(parts: list[dict]) -> None:
+def _propose_entity_types(parts: list[dict]) -> None:
     """A master part with no existing kind gets a proposed domain and kind, for approval."""
     for f in parts:
         if f["class"] == "master" and not f["kind"] and not f["parent_part"]:
@@ -605,7 +605,7 @@ def _questions(parts: list[dict]) -> list[dict]:
     for f in parts:
         if f["proposed_kind"]:
             asked.append({"id": f"q{len(asked) + 1}", "about": f["part"],
-                          "question": f"Is {f['part']} a new master kind named '{f['proposed_kind']['kind']}'?",
+                          "question": f"Is {f['part']} a new master entity type named '{f['proposed_kind']['kind']}'?",
                           "recommendation": f"yes: {f['proposed_kind']['why']}", "answer": None})
         if not f["record_key"]["found"] and not f["parent_part"]:
             asked.append({"id": f"q{len(asked) + 1}", "about": f["part"],

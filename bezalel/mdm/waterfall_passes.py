@@ -133,13 +133,13 @@ def record(key: str, fields: dict, matching: dict, quality: dict | None, identif
             "provenance": {"matching": matching, "quality": quality or {}}}
 
 
-def spec(policy: dict, kind: str = "company") -> dict:
-    """The passes, in the order the kind's rules declare them, with the one pair comparison, over-shared threshold,
+def spec(policy: dict, entity_type: str = "company") -> dict:
+    """The passes, in the order the entity type's rules declare them, with the one pair comparison, over-shared threshold,
     pair of name normalizers and eligibility they all state."""
     from .catalog import CATALOG
 
     passes, shared, eligibility, compared = [], set(), set(), set()
-    for rule in (policy.get("kinds") or {}).get(kind, {}).get("rules") or []:
+    for rule in (policy.get("kinds") or {}).get(entity_type, {}).get("rules") or []:
         tests = {t["primitive"]: t.get("args") or {} for t in rule.get("when") or []}
         if TEST not in tests:
             continue

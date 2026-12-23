@@ -47,7 +47,7 @@ def test_an_undecidable_record_is_set_aside_with_its_reason_and_creates_no_golde
     assert refused.value.reason.startswith("classification_")  # the adapter refuses it with a classification reason
     held = deferred_record(source_code=code, publication_key="invented", record_locator="1", schema_version="1",
                            reason=refused.value.reason, raw_record=undecidable, provenance=refused.value.detail,
-                           probable_kind=refused.value.probable_kind)
+                           probable_kind=refused.value.probable_entity_type)
     settings = merge.Settings(POLICY, "invented-digest", kind, AS_OF)
     with opened(database_factory) as db:
         merge.merge_file(db, settings, [], deferred=[held])

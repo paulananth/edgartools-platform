@@ -110,7 +110,7 @@ CUSIPs, the old one with its last-seen date).
 | title of class, share class, issuer | 13F, N-PORT; the issuer by N-PORT's issuer LEI |
 | asset category, issuer type, investment country, currency, restricted, derivative category | N-PORT: the value the most holdings file; a tie keeps none ("Most-filed value"). Only on the Security in MDM; the holding row in silver does not repeat them (one system of record), except its currency code, the unit of its own value ("Keep it on the row"). **To build**: today they are in silver only |
 
-The one Cross-reference serves every kind; Company, Person and Fund move onto
+The one Cross-reference serves every entity type; Company, Person and Fund move onto
 it in their own tickets ("Security now, others next tickets").
 
 ## Hard stops
@@ -141,7 +141,7 @@ CUSIP). Each source keeps its own record on it; MDM merges them.
 The ranking that fills a field: OpenFIGI, then 13F, then N-PORT.
 Each of the three runs as a `mastering` target of Bookkeeping, and records its files in the
 Change Journal: read, reduce, combine, record, prepare, merge, processed.
-Each source's `rank` for the kind, in its `sources/<source>/merge.yaml`.
+Each source's `rank` for the entity type, in its `sources/<source>/merge.yaml`.
 
 ## Keys and identifiers
 
@@ -163,7 +163,7 @@ Keys and identifiers by dataset; the identifier rules are in "The mastering proc
 
 ## How a Security is merged (live)
 
-The kind is `rules/merge/kinds/security.yaml`; each source's matching rules and
+The entity type is `rules/merge/entity_types/security.yaml`; each source's matching rules and
 rank are in its own `sources/<source>/merge.yaml`. Together with
 `rules/merge/policy.yaml` they are the Mastering Policy. A record passes three stages in the Merge Stage.
 
@@ -192,7 +192,7 @@ their Identifier Contract is verified (the source's `merge.yaml`, `automatic`,
   instead, with one of these reasons:
   - `ambiguous_identifier`: one value held by two Securities;
   - `conflicting_identifiers`: its CUSIP and ISIN point at two Securities;
-  - `incompatible_identifier_kind`: the value is held by a master of another kind;
+  - `incompatible_identifier_kind`: the value is held by a master of another entity type;
   - `suspended_identifier`: the Security holding it is in review.
 - **Each identifier's contract** (`identifiers.cusip`, `identifiers.isin`):
   - **Claim:** a value belongs to one Security (`forward: 1`); a Security may
@@ -305,7 +305,7 @@ master keyed by the same CIK.
 
 - **A security's share class is a field, not a record**. The share-class FIGI is
   a field and a cross-reference on each Security; it finds every Security of
-  one class. No Share Class kind. Few found
+  one class. No Share Class entity type. Few found
   identifiers carry one, mostly equities, and a class rarely spans three or
   more identifiers.
 - **Each class of an issuer's stock is its own Security, found by its own CUSIP.** Two classes of one issuer are two instruments under

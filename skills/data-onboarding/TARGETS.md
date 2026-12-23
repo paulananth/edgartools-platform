@@ -9,7 +9,7 @@ source with several kinds of part is several parts.
 
 | The part is | It goes to | Its id and links |
 |---|---|---|
-| A thing that persists and is referred to by other records | MDM, as a master of its kind, through a Dataset Contract and the kind's merge rules | MDM issues the id; the source's own key is kept as a cross-reference |
+| A thing that persists and is referred to by other records | MDM, as a master of its entity type, through a Dataset Contract and the entity type's merge rules | MDM issues the id; the source's own key is kept as a cross-reference |
 | A code list | RDM, as a code set; a master keeps its values as filed until a meaning is needed | The code is the key |
 | A transaction or event that happens to a master | Silver, one table of its own facts | A link key to each master it names; the master's MDM id is found by a join on the master binding, never copied onto the row |
 | A published reference table | RDM when other records take a meaning from its codes, silver when it is only looked up | A link key, or none |
@@ -43,7 +43,7 @@ source with several kinds of part is several parts.
 
 ### Three decisions for every source, written in the onboarding log
 
-1. **MDM:** which kinds the source masters, or "none": a source of events masters nothing and finds each master by
+1. **MDM:** which entity types the source masters, or "none": a source of events masters nothing and finds each master by
    its link key.
 2. **RDM:** each code list the source reads or adds, with where its meanings come from; a code whose meaning another
    record takes belongs in RDM, and a list that needs the provider's page waits for the operator's permission for that
@@ -112,14 +112,14 @@ with its file's row count; a difference is a lost row, never rounding.
 Every step says what differs for each target.
 
 - **MDM target.** The feed's records become MDM records through its
-  Dataset Contract (`dataset_contracts` section) and its kind's merge rules. Everything in
+  Dataset Contract (`dataset_contracts` section) and its entity type's merge rules. Everything in
   this skill builds it.
 - **Silver target.** A transaction or published reference part lands in a
   silver table made from its approved silver table spec (the part's `silver`
   in `findings.yaml`). The spec's links point to master parts only; fill each
-  link's `kinds` (every kind its master may be) and how it finds that master:
+  link's `kinds` (every entity type its master may be) and how it finds that master:
   `identifier` (a namespace the master holds, such as `cik`; found on any
-  master of its kinds, whichever feed mastered it) or `source_code` (the
+  master of its entity types, whichever feed mastered it) or `source_code` (the
   Dataset Contract whose record key the column holds). The spec checker
   refuses a link without them. An identifier several masters may hold (one
   per trading venue) names the row's exchange column as its `venue`.
@@ -214,7 +214,7 @@ Every step says what differs for each target.
     loses links silently: one row per link instead.
   - **A row that states an identifier the master holds links by it**
     (`identifier: <namespace>` in place of `source_code`): Gold finds the master
-    only when exactly one master of the link's kind holds the value, and its
+    only when exactly one master of the link's entity type holds the value, and its
     generated test fails a value two masters hold. A test reads a value one
     master holds, one two hold and one none holds.
   - **The row's link key is the master's record key, as its contract makes

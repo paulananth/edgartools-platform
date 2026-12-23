@@ -10,8 +10,8 @@ from .store import Conflict, digest
 
 from .catalog import CATALOG
 
-KINDS = frozenset(CATALOG["kinds"])
-PROFILE_KINDS = {role: frozenset(kinds) for role, kinds in CATALOG["profiles"].items()}
+ENTITY_TYPES = frozenset(CATALOG["kinds"])
+PROFILE_ENTITY_TYPES = {role: frozenset(kinds) for role, kinds in CATALOG["profiles"].items()}
 
 
 def instant(value: str) -> datetime:
@@ -61,13 +61,13 @@ def assertion(
     provenance: dict | None = None,
 ) -> dict:
     if (
-        kind not in KINDS
+        kind not in ENTITY_TYPES
         or not all((source_code, record_key, publication_key))
         or type(revision) is not int
         or revision < 0
     ):
         raise ValueError(
-            "Assertion requires a supported kind, source keys and nonnegative native revision"
+            "Assertion requires a supported entity type, source keys and nonnegative native revision"
         )
     # The platform's own reading number, not the source's schema_version. It is
     # hashed with the rest of the body so that a second reading of one
@@ -166,9 +166,9 @@ def deferred_record(
 ) -> dict:
     """A record held in the Stage, with the reason it waits.
 
-    `probable_kind` is the kind the rule step or contract that held it back
+    `probable_kind` is the entity type the rule step or contract that held it back
     names for it: it sorts the Stage and never creates an identity (CONTEXT.md,
-    Probable Kind). It is written only when known, so a record given none keeps
+    Probable Entity Type). It is written only when known, so a record given none keeps
     the id it had. A record given one has a new body, so re-reading a
     publication already committed collides: the limit the operator accepted
     for any record that waits differently when re-read (2026-09-23,
@@ -178,8 +178,8 @@ def deferred_record(
         raise ValueError(
             "Deferred evidence requires dataset/publication/record location and reason"
         )
-    if probable_kind is not None and probable_kind not in KINDS:
-        raise ValueError(f"Probable Kind {probable_kind} is not a kind")
+    if probable_kind is not None and probable_kind not in ENTITY_TYPES:
+        raise ValueError(f"Probable Entity Type {probable_kind} is not an entity type")
     body = {
         "source_code": source_code,
         "publication_key": publication_key,

@@ -93,8 +93,8 @@ source evidence and reporting period; keep it transaction data. A configured
 table is not a landed row. Retired, rejected, waiting or unresolved candidates
 are not confirmed mastered links. Label historical facts with their period.
 
-A type's allowed endpoint kinds, a source mapping, a definition mention or an
-implemented worker is not confirmation. Do not expand permitted kinds into
+A type's allowed endpoint entity types, a source mapping, a definition mention or an
+implemented worker is not confirmation. Do not expand permitted entity types into
 every possible pair. Keep definitions separately as vocabulary, without
 drawing them as real links on domain or glossary relationship graphs.
 
@@ -121,10 +121,10 @@ Read [MODEL.md](references/MODEL.md) when organizing domains, layers, glossaries
 products, quality or lineage. These are different dimensions, not interchangeable
 folders. Browse by business domain first; processing layer is a separate filter.
 
-1. Discover the selected configuration, declared entity kinds, dataset grain,
+1. Discover the selected configuration, declared entity types, dataset grain,
    field definitions, transformations, checks, matching rules and dependencies.
-   Each configured entity kind is a business domain, not each individual record.
-   Reuse the same method for every source and kind; no entity/provider lists or
+   Each configured entity type is a business domain, not each individual record.
+   Reuse the same method for every source and entity type; no entity/provider lists or
    rename dictionaries. Preserve the distinction between defined and qualified.
    Read the settled domain type in the
    [openmetadata](../openmetadata/SKILL.md) skill before asking the operator
@@ -144,12 +144,12 @@ folders. Browse by business domain first; processing layer is a separate filter.
    A description is written where the catalog would otherwise say nothing: measure the plan for descriptions of under
    25 characters, take the words from the rules file that owns the thing (an identifier's `description`, a column's
    `definition`), and name each gap no rules file words rather than invent one.
-   **Every field of a master kind has a definition** in `sources/catalog-fields.yaml` (an ark adds its part,
+   **Every field of a master entity type has a definition** in `sources/catalog-fields.yaml` (an ark adds its part,
    `catalog-fields.<ark>.yaml`): `kinds: {<kind>: {<field>: <words>}}`. It is catalog-only, read by no merge rule, so
    writing it changes no rules version and reloads nothing. The words say what the field is in the source's or standard's
    own term (the path it reads, the standard's code list), never how the merge fills it; the catalog adds that. Write
    them from the source's field map and the provider's published terms, and say "such as" for a code list you have not
-   read. A definition for a field the kind does not have is refused. A new field is not finished until it has its words
+   read. A definition for a field the entity type does not have is refused. A new field is not finished until it has its words
    and a quality decision ([data-quality](../data-quality/SKILL.md)): a check measured on the delivery, or a plain
    statement that none was found.
 3. Select the destinations and versions. Read only the applicable adapter
@@ -190,8 +190,8 @@ domains, and one domain can receive data from several sources.
 
 1. Resolve the source to its exact `sources/<folder>/source.yaml` and
    `source:` identifier. Read its `dataset_contracts` to find the datasets and
-   declared kinds it supplies. Follow those kinds to
-   `rules/merge/kinds/<kind>.yaml`, the source's own `merge.yaml` and the
+   declared entity types it supplies. Follow those entity types to
+   `rules/merge/entity_types/<kind>.yaml`, the source's own `merge.yaml` and the
    applicable merge policy. Do not
    infer the source from a domain label or split a dotted identifier.
 2. Trace execution from that source document's `bookkeeping.targets` and
@@ -251,9 +251,9 @@ Return a scoped inventory of logical identities, meanings, associations
 and required evidence. Resolve meaning in its owning configuration:
 
 - The words are `CONTEXT.md`. Changing a word is domain modeling.
-- Class, kind, code set and relationship type are
+- Class, entity type, code set and relationship type are
   [data-modeling](../data-modeling/SKILL.md).
-- A new feed or a new kind is [data-onboarding](../data-onboarding/SKILL.md).
+- A new feed or a new entity type is [data-onboarding](../data-onboarding/SKILL.md).
 - A change to a live mapping or a match is
   [refining-rules](../refining-rules/SKILL.md).
 - A check or a fix is [data-quality](../data-quality/SKILL.md).

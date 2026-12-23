@@ -156,8 +156,8 @@ read and report for each unit); a target at `grain: run` pays none of them ([boo
 `--workers` is the processes on each step, at either grain. A step's units run that many at once; a step with fewer
 units than workers hands each unit its share, and a merge deals its batches out to that share (a one-file
 publication merges on all of them). `--bundles` runs several bundles at once. A merge that joins stored golden
-records or creates one by an identifier runs beside the others of its kind; one that merges two, or creates by an exact name,
-holds the kind lock alone, so before scaling a merge, sample its sessions: processes waiting on the lock gain nothing from
+records or creates one by an identifier runs beside the others of its entity type; one that merges two, or creates by an exact name,
+holds the entity type lock alone, so before scaling a merge, sample its sessions: processes waiting on the lock gain nothing from
 more of them. Time one batch alone before blaming a lock: its statements inside a transaction rolled back (nothing is
 written), then the same batches beside each other; a load far slower than the batches alone is contention, not work.
 

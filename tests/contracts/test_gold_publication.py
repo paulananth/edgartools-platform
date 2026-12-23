@@ -25,15 +25,15 @@ def db():
     conn = sqlite3.connect(":memory:")
     conn.create_function("redact", 3, redact)
     conn.executescript("""
-        create table golden_record (entity_id text, canonical_id text, kind text, status text, body text);
+        create table golden_record (entity_id text, canonical_id text, entity_type text, status text, body text);
         create table golden_record_identifier (namespace text, value text, entity_id text);
         create table thirteenf_filing (accession_number text, cik text, form text, filing_date text, report_date text,
                                        primary_document text);
         create table thirteenf_holding (accession_number text, holding_index integer, cusip text, shares_held real,
                                         share_type text, market_value real, put_call text, discretion_type text,
                                         voting_auth_sole real, voting_auth_shared real, voting_auth_none real);
-        create table master_binding (source_code text, source_key text, kind text, master_id text);
-        create table held_back_identifier (namespace text, value text, source_code text, reason text, probable_kind text);
+        create table master_binding (source_code text, source_key text, entity_type text, master_id text);
+        create table held_back_identifier (namespace text, value text, source_code text, reason text, probable_entity_type text);
     """)
     published(conn)
     masters = [("c1", body("c1", "company", "Alpha Capital")), ("c2", body("c2", "company", "Beta Partners")),
@@ -133,5 +133,5 @@ def test_gold_masks_security_identifiers_in_facts_and_dimensions(db):
     db.execute("insert into master_binding values ('sec.company.v1', '0000000001', 'company', 'c1', null)")
     assert rows(db, "select distinct cusip from fact_thirteenf_holding") == [("*********",)]
     assert rows(db, "select cusip from dim_security where entity_id = 's1'") == [("*********",)]
-    assert rows(db, "select distinct source_key from fact_master_binding where kind = 'security'") == [("*********",)]
-    assert rows(db, "select source_key from fact_master_binding where kind = 'company'") == [("0000000001",)]
+    assert rows(db, "select distinct source_key from fact_master_binding where entity_type = 'security'") == [("*********",)]
+    assert rows(db, "select source_key from fact_master_binding where entity_type = 'company'") == [("0000000001",)]

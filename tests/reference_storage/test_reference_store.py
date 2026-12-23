@@ -73,7 +73,7 @@ def test_normal_lifecycle_and_pinned_artifacts(reference, tmp_path):
 def test_namespace_is_injected_without_importing_a_master_catalog(reference):
     store, *_ = reference
     other = RDM(store.engine, reserved_subjects={"arbitrary-kind"})
-    with pytest.raises(Blocked, match="names a master kind"):
+    with pytest.raises(Blocked, match="names a master entity type"):
         draft(other, name="arbitrary-kind")
     assert draft(store, name="arbitrary-kind") == "arbitrary-kind"
 

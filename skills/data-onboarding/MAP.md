@@ -12,23 +12,23 @@ missing, go on and log it.
   (read only, at most 8 KB; [REFERENCE.md](REFERENCE.md), "Reading MDM's context").
   Check a kind's existing records, a relationship type's links, or a code set's
   codes before you map onto them.
-- `docs/specs/mdm/source-evidence.md`: what a source's evidence must carry; the kind you map onto is its kind file
+- `docs/specs/mdm/source-evidence.md`: what a source's evidence must carry; the entity type you map onto is its entity type file
   and each source's `merge.yaml`.
-- MDM kinds: the RDM code set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
+- MDM entity types: the RDM code set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM entity type").
 - **Declare the entity type first** (step 0 of mastering). Every Dataset Contract states where its records' entity
   type comes from, in `adapter`: `kind` when the source states one type, `classification` when a measured rule
   decides it, or `kind_field` with `kind_values` when the source's own category field does. A record whose type cannot
   be decided is set aside, never mastered. `rules check` refuses a contract that states none; the Mapping Document's
   `kind` row on the Source sheet shows each contract's entity type, and `bezalel rules entity-types`
   lists it per saved source version, the same on every database.
-- The fields MDM keeps for a kind: `bezalel context <kind> <namespace>:<value>`
-  shows a live record's fields; the kind's field list in code, or, for a kind
+- The fields MDM keeps for an entity type: `bezalel context <kind> <namespace>:<value>`
+  shows a live record's fields; the entity type's field list in code, or, for an entity type
   with none, its consumer spec's projection. Use these names; a new field is
   a question for the operator.
-- `sources/<source>/merge.yaml`, for each source of the kind. Its `rank`
-  places the source among the kind's others (the lower wins each field), and
+- `sources/<source>/merge.yaml`, for each source of the entity type. Its `rank`
+  places the source among the entity type's others (the lower wins each field), and
   its comments record which value fills a shared field. Read them before you
-  ask about a shared field. A new source of a kind that has others: rank
+  ask about a shared field. A new source of an entity type that has others: rank
   them all with data-profiling's `rank_sources.py` ("Rank several sources")
   and propose the place it measures, not the end of the list by default.
 - **Configured source extract.** Inspect the source's `read:` block and
@@ -46,7 +46,7 @@ missing, go on and log it.
   `rules/reference/published/` and the parsers.
 
 **Infer, for each record type:**
-- **Kind:** from `KINDS`, or the field or rule that decides it.
+- **Entity type:** from `ENTITY_TYPES`, or the field or rule that decides it.
 - **Record key:** its parts, in the order the source defines its unique key.
   The order is part of each record's identity.
   - **No publication time in a record key.** A delivery's date belongs in its
@@ -76,10 +76,10 @@ missing, go on and log it.
     wrong or partial for the very records that matter.
 - **Every master field reaches MDM.** Before **load**, list each master field
   the findings name (and each fact every row repeats about the master) and
-  check it is in the kind's fields and the Dataset Contract, and that no
+  check it is in the entity type's fields and the Dataset Contract, and that no
   silver table spec carries it (a link's source key excepted); one found in
   silver is a defect.
-- **Fields:** use the kind's names. A list-shaped field has no contract
+- **Fields:** use the entity type's names. A list-shaped field has no contract
   syntax yet: leave it out, say so, and log a ticket.
   - **A date that usually changes stays out of MDM** unless it adds meaning
     to the entity or switches it on or off. A source's record-keeping dates
@@ -119,8 +119,8 @@ missing, go on and log it.
 - **Evidence not captured:** when a rule needs evidence the capture does not
   hold yet, the record waits (set aside, with the reason) and the capture is
   a task. Never decide from the row alone.
-- **A value of another kind** (an identifier of a different kind of entity)
-  stays out of this kind; log it for that kind.
+- **A value of another entity type** (an identifier of a different type of entity)
+  stays out of this entity type; log it for that entity type.
 - **Provenance:** trace stays beside the record.
   Capture hashes, run ids and sync times never go into `provenance`. Only
   the source's own record may, when the reader keeps it (`native_record`).
@@ -134,14 +134,14 @@ missing, go on and log it.
 **Ask** the real decisions, one at a time, each with your recommendation:
 - whether a record type, or a relationship type, is in scope;
 - which of two fields is authoritative;
-- a new MDM field or kind;
+- a new MDM field or entity type;
 - each identifier;
 - the source code's name, when the repo does not fix it.
 
 Do not ask:
 - what the repo's names already fix;
 - whether a defect blocks (it does);
-- which value fills a shared field, when the kind file already says.
+- which value fills a shared field, when the entity type file already says.
 
 ### Visual rule trial
 
@@ -185,42 +185,42 @@ starting from its "Defaults".
   [SPEC](../bookkeeping/SPEC.md), shaped like an existing source's target
   (Examples); keep both sections as they are in an existing file.
 
-**A new domain** also needs `rules/merge/kinds/<kind>.yaml`. Copy the shape
-of an existing kind's file, and declare:
-- in your source's `sources/<source>/merge.yaml`, under the kind: `rank`
+**A new domain** also needs `rules/merge/entity_types/<kind>.yaml`. Copy the shape
+of an existing entity type's file, and declare:
+- in your source's `sources/<source>/merge.yaml`, under the entity type: `rank`
   (your dataset code and a number; the lower wins a field), and the rules below;
-- **a classification rule**, if the files hold more than one kind under one
+- **a classification rule**, if the files hold more than one entity type under one
   source type. The contract names it under `adapter.classification` (`kind`,
   `rule_id`, `version`). A rule written for another source cannot be
   reused as it is: the engine refuses a rule whose `source` differs, so
   port it under a new id, and its proof must be measured again on this
-  source. A step whose verdict is another kind becomes `verdict: deferred`
+  source. A step whose verdict is another entity type becomes `verdict: deferred`
   with `probable_kind: <that kind>`; otherwise it blocks the batch;
 - **a matching rule on an issued identifier**, shaped like an existing
-  kind's, with its Identifier Contract. Leave out
+  entity type's, with its Identifier Contract. Leave out
   `verification`: it is filled in when the operator approves the contract
   on its proving corpus;
-- `bars`, from the kind's written requirements;
+- `bars`, from the entity type's written requirements;
 - `defaults.allow_unknown_effective: true` if records carry no effective
   date. If they carry one, map it as `effective_at` in the contract
   ([REFERENCE.md](REFERENCE.md)); a contract that names its effective time
   in plain words but maps no `effective_at` gives its records only the
   publication's time, often none.
 
-Never add the new rules to the kind's `automatic` in your source's `merge.yaml`;
+Never add the new rules to the entity type's `automatic` in your source's `merge.yaml`;
 that is LOAD.md's "A new matching rule". A matching rule on names is never written
 here: it needs a measured proof, which is **refining-rules** work. When a
 source's records can join another source's master only by name (they share
 no issued identifier), list that name matching as its own part in
 **plan-parts**, after the identifier rules, and take it through
 refining-rules' **change-matching** ("Name matching across two sources"):
-the kind is not mastered end to end until it is done. Say so in the log
+the entity type is not mastered end to end until it is done. Say so in the log
 rather than stopping silently.
 
 **Execution target:** use the data-platform Parse and Master flow to declare
 `source.read` → `mdm.prepare` → `mastering.merge`. Hand Bookkeeping the feed, target and verified worker profiles.
 
-**Output:** `source.yaml` (and a new kind file, for a new domain) that loads
+**Output:** `source.yaml` (and a new entity type file, for a new domain) that loads
 cleanly.
 
 ## A source's rows in the shared lists
@@ -230,5 +230,5 @@ A list every source adds to (`sources/providers.yaml`, `sources/managed-mirror.y
 `destination/authorised_data_sharing.yaml`, `destination/gold/gold.yaml`) is the core's file and one part per ark beside
 it, `<name>.<ark>.yaml`. Put a source's rows in its ark's part, never in the core's file. Every reader takes them all
 together (`files.combined`); an entry two parts name, or a setting they give differently, is refused. The core's
-file names no kind, identifier, code set or source; Gold's core file holds only its settings, so an install with no
+file names no entity type, identifier, code set or source; Gold's core file holds only its settings, so an install with no
 ark renders the platform's silver facts and one view per code set.

@@ -547,7 +547,7 @@ rejection, is in
 | Key | Required | Meaning |
 |---|---|---|
 | `version` | yes | adapter version. It enters every `assertion_id` (§23) |
-| `kind` \| `kind_field` + `kind_values` | one of them | a fixed kind, or an exact, case-sensitive lookup with no fallback |
+| `kind` \| `kind_field` + `kind_values` | one of them | a fixed entity type, or an exact, case-sensitive lookup with no fallback |
 | `record_key` (+ `record_key_format`) | yes | list of silver columns. One part gives the plain value; several give a JSON array string |
 | `identifiers` (+ `identifier_formats`) | no | namespace → column; `identifier_formats` is namespace → format. **A namespace is not a format.** MDM's SEC Company source uses `identifiers: { cik: cik }` with `identifier_formats: { cik: sec_cik }` (`sources/sec.company/source.yaml`, `adapter.identifiers`). Writing `sec_cik` as the namespace silently skips formatting (ticket 09). Name a namespace after the issuing register, lowercase (`cik`, `lei`, `crd`); where the Mastering Policy has an Identifier Contract for it, use that contract's namespace. A format is a declared identifier type (`rules/identifiers/`, rebuild priorities ticket 81) or one of the few written in code (`sec_cik`, `lei`, `name_id@1`); an identifier with no format is kept as written |
 | `fields` | no | MDM field → column. A name not in the Mastering Policy is evidence only |
@@ -590,7 +590,7 @@ validator checks it. Literal keys (`role`, `authority`, `type`,
 ### 13.2a Which fields a source can win
 
 A mapped field wins in MDM only if the **active Mastering Policy** ranks
-this source for that field of that kind (Field Survivorship). A field the
+this source for that field of that entity type (Field Survivorship). A field the
 policy does not rank for the source is kept as evidence only, and the
 Mapping Document says so. So a new source that should *win* a field needs
 **two** things: its own Source Contract versions, and a new Mastering Policy
@@ -627,17 +627,17 @@ but free text. Until Codex fixes closed value sets (research 01 §3,
 
 Never author `registry_evidence`: `register_dataset` adds it.
 
-### 13.4 The identity kind (blocking for sources whose kind is decided by a rule)
+### 13.4 The identity kind (blocking for sources whose entity type is decided by a rule)
 
-The adapter needs a kind for each row **at mapping time**. For Form 3/4/5
-reporting owners, the kind is decided by **rule C-J**, a Mastering Policy
+The adapter needs an entity type for each row **at mapping time**. For Form 3/4/5
+reporting owners, the entity type is decided by **rule C-J**, a Mastering Policy
 classification. Three answers exist:
 
 | Answer | Status |
 |---|---|
 | `kind_values` over `owner_entity_type` (research 01, F3) | **rejected**: `entityType` is not a person-or-company classification. That gap is why C-J exists |
-| a Custom Step computing the kind (the prototype's `owner_kind@1`, using edgartools' classifier) | **stand-in only**, for parse and mapping tests. It is not C-J and must not reach production |
-| the Dataset Contract defers the kind to the Mastering Policy's classification rules | **the spec's position**, proposed to Codex (handover item 6). The adapter names a classification rule set instead of a kind, and the Merge Stage classifies before binding |
+| a Custom Step computing the entity type (the prototype's `owner_kind@1`, using edgartools' classifier) | **stand-in only**, for parse and mapping tests. It is not C-J and must not reach production |
+| the Dataset Contract defers the entity type to the Mastering Policy's classification rules | **the spec's position**, proposed to Codex (handover item 6). The adapter names a classification rule set instead of an entity type, and the Merge Stage classifies before binding |
 
 **Record key for Form 3/4/5 (gap F2, not decided).** The prototype keyed
 owners by `(accession_number, owner_index)`, so every filing makes a new
@@ -649,12 +649,12 @@ must be settled before Form 3/4/5 goes live (§25 item 7).
 profiles, `kind_values: { operating: company }` over `entityType` looks
 right, but `other` covers people **and** listed foreign companies (Wisekey,
 two filers in the 400-document batch). A row
-whose kind value is not in `kind_values` becomes a **deferred record**, and
+whose entity type value is not in `kind_values` becomes a **deferred record**, and
 the Batch Gate counts it in `deferred`, whose limit is 0 unless declared
 with a `why:`. So a contract that maps most of its batch away cannot become
 proven by accident: it has to say how many rows it leaves out, and why.
 
-Until Codex accepts one of these, a source whose kind needs a rule must not
+Until Codex accepts one of these, a source whose entity type needs a rule must not
 go live. Form 3/4/5 is also blocked by the open Person projection and privacy
 item (gap F6; policy language §15 item 4). Its parse and mapping cases run
 today.
@@ -713,7 +713,7 @@ tests:
   list is expected, a row the `where` filter drops, a value next to a
   footnote.
 - **A deferred record in `expect.mdm`** is written `{ deferred: <reason> }`,
-  e.g. `{ deferred: unsupported_identity_kind }` for a row whose kind value is
+  e.g. `{ deferred: unsupported_identity_kind }` for a row whose entity type value is
   not in `kind_values`. A case about the identity kind must list its `mdm`
   expectations: a case that leaves `mdm` out checks nothing about MDM (ticket
   09, round 2).
@@ -868,7 +868,7 @@ with no network, plus an explicit loopback allowance for the test Postgres.
 ## 20. Mapping Document
 
 The Mapping Document is a spreadsheet (`MAPPING.xlsx` per source, `<kind>.xlsx`
-per kind), generated from the rules (`bezalel rules mapdoc write`) and
+per entity type), generated from the rules (`bezalel rules mapdoc write`) and
 then changed by stewards. A steward's change becomes rules only when Claude
 applies it to the rules files and a rules version with it is approved; the
 steward approves their own change. The Notes sheet is the stewards' own.

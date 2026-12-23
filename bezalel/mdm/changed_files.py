@@ -48,10 +48,10 @@ NOT_MERGED = frozenset({"version", "name_fields"})
 PAIRING = frozenset({"pair_passes", "pair_comparisons", "default_pair_comparison"})
 
 
-def _settings(catalog: dict, kinds: dict) -> dict:
+def _settings(catalog: dict, entity_types: dict) -> dict:
     """The engine's settings a merge into `kinds` reads; those that pair records by name, only where a comparison
-    applies to one of the kinds."""
-    paired = any(comparison.get("eligibility_kind") in kinds for comparison in (catalog.get("pair_comparisons") or {}).values())
+    applies to one of the entity types."""
+    paired = any(comparison.get("eligibility_kind") in entity_types for comparison in (catalog.get("pair_comparisons") or {}).values())
     return {name: value for name, value in catalog.items()
             if name not in NOT_MERGED and (paired or name not in PAIRING)}
 
@@ -60,9 +60,9 @@ def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "", *, types:
     """The shared inputs a target's files are processed under beyond its rules and its slice of the policy: the engine
     settings its merge reads (none for a target that merges nothing), and each reference pin (by its name or its code
     set) and declared identifier type (by its name) that its rules, its slice of the policy or those settings name. One no one names moves no identity."""
-    kinds = source_policy_slice(policy, dataset)["kinds"] if dataset else {}
-    settings = _settings(catalog, kinds) if dataset else {}
-    named = _strings(rules) | _strings(kinds) | _strings(settings)
+    entity_types = source_policy_slice(policy, dataset)["kinds"] if dataset else {}
+    settings = _settings(catalog, entity_types) if dataset else {}
+    named = _strings(rules) | _strings(entity_types) | _strings(settings)
     # A rule also names a type through its normalizer or its format: `normalize_identifier@<type>-v2`, `<type>@1`.
     named |= {part for text in named if "@" in text for part in (text.split("@")[0], text.split("@")[-1].rsplit("-v", 1)[0])}
     pins = policy.get("reference_pins") or {}

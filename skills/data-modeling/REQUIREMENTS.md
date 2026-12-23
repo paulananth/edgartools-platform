@@ -1,8 +1,8 @@
 # Data modeling requirements
 
-The boundary of the data-modeling skill. Decided from `CONTEXT.md`, the kinds
-(RDM code set `entity-types`), `PROFILE_KINDS` (`bezalel/mdm/evidence.py`), the kinds'
-Identifier Contracts (`rules/merge/kinds/`), the relationship types
+The boundary of the data-modeling skill. Decided from `CONTEXT.md`, the entity types
+(RDM code set `entity-types`), `PROFILE_ENTITY_TYPES` (`bezalel/mdm/evidence.py`), the entity types'
+Identifier Contracts (`rules/merge/entity_types/`), the relationship types
 (RDM code set `mdm-relationship-types`), and the approved specs
 (`docs/specs/rdm/spec.md`, `docs/specs/agent-context/spec.md`,
 `docs/specs/profiling/`).
@@ -15,16 +15,16 @@ a contract or starts a load, and reviews the model itself. In scope:
 - **Class:** master data, reference data, relationship, transaction data or
   metadata, from data-profiling's approved findings; the skill does not
   measure the files again.
-- **Master parts:** which kind, a code of the RDM code set `entity-types`; a profile hangs on a kind and is
-  never a kind.
-- **Identity and cross-reference:** identity only from the namespaces a kind's
+- **Master parts:** which entity type, a code of the RDM code set `entity-types`; a profile hangs on an entity type and is
+  never an entity type.
+- **Identity and cross-reference:** identity only from the namespaces an entity type's
   Identifier Contract declares; every other identifier is a cross-reference,
   lookup only; an id made from a name only where no id exists.
 - **Reference parts:** the code set, and where each field of a code goes
   (label, definition, synonym, parent, crosswalk with its match type, an
   outside standard), plus the usage and hints agents read.
 - **Relationships:** the type, existing or inverse types first, the ends'
-  kinds and profiles, capacities, hierarchy rules, dates, and whether it is
+  entity types and profiles, capacities, hierarchy rules, dates, and whether it is
   onboarded with its masters.
 - **Transaction parts:** the silver spec data-profiling wrote (grain, key,
   links to masters, time columns, load mode), as advice.
@@ -61,7 +61,7 @@ from which artifact, is [SKILL.md](SKILL.md), "Decisions, artifacts and handoffs
 
 ## Use when
 
-The operator asks what a part is in the model, which kind or code set a
+The operator asks what a part is in the model, which entity type or code set a
 column belongs to, whether an identifier may join records, how a code list or
 a relationship should be modeled, how approved final tables become a Gold
 fact and its conformed dimensions, or for a review of the model. Use it after
@@ -73,7 +73,7 @@ approved findings exist, or to say that they do not.
   did not say.
 - Do not guess a class, a key, a link or a meaning; an unknown stays unknown,
   with the failing tests named.
-- Do not add a kind, an identity namespace, or a second type for one fact:
+- Do not add an entity type, an identity namespace, or a second type for one fact:
   each is an operator ruling.
 - Do not treat a cross-reference as identity, or similar names as one entity.
 - Do not write rules, contracts, quality files or code set versions.

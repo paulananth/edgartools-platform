@@ -292,8 +292,8 @@ one source's load is that source's part of the entity, never the entity.
 
 - **Report a load as a contribution.** Say which source loaded, how many of its records were mastered and how many
   its classification set aside (counted apart, never as mastered), and which sources of that entity type are still
-  missing. "The entity is loaded" is true only when every source of the kind has loaded.
-- **The entity is done when** each source of its kind has loaded, the links between them have run (identifier
+  missing. "The entity is loaded" is true only when every source of the entity type has loaded.
+- **The entity is done when** each source of its entity type has loaded, the links between them have run (identifier
   joins as records arrive; name pairing through its pass where the rules declare one), and the explained count
   finds no record unexplained, counted for every source at once.
 - **Do not size the entity by its first source.** The count after one source is what that source's classification

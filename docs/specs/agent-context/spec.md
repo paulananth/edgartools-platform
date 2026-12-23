@@ -11,8 +11,8 @@ silver. They need small, self-explaining answers they can trust, through what
 already exists: Postgres views and the `bezalel` command bundle. There
 is no MCP server, no new service, no graph database and no embeddings.
 
-Everything here is generic: any kind, any code set, any relationship type.
-Specific kinds, codes and tables appear only in the Examples section.
+Everything here is generic: any entity type, any code set, any relationship type.
+Specific entity types, codes and tables appear only in the Examples section.
 
 ## 2. Views (read only)
 
@@ -21,10 +21,10 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
 
 | View | Database | One row per | Columns |
 |---|---|---|---|
-| `mdm.entity_context` | MDM | live master entity (any kind) | `entity_id`, `kind`, `name` (the surviving name), `status`, `canonical_id`, `identifiers` (jsonb: namespace → values that decide identity), `cross_references` (jsonb: namespace → values its records carry, lookup only, kept apart so an agent never reads one as identity), `fields` (jsonb: surviving values, each with its winning source), `sources` (jsonb: source code → record keys), `valid_from`, `valid_to`, `batch_id`, `published_at` |
+| `mdm.entity_context` | MDM | live master entity (any entity type) | `entity_id`, `kind`, `name` (the surviving name), `status`, `canonical_id`, `identifiers` (jsonb: namespace → values that decide identity), `cross_references` (jsonb: namespace → values its records carry, lookup only, kept apart so an agent never reads one as identity), `fields` (jsonb: surviving values, each with its winning source), `sources` (jsonb: source code → record keys), `valid_from`, `valid_to`, `batch_id`, `published_at` |
 | `mdm.relationship_context` | MDM | period of a live relationship (any type) | `relationship_id`, `type`, `from_entity_id`, `from_kind`, `from_name`, `to_entity_id`, `to_kind`, `to_name`, `role`, `scope`, `derived`, `period`, `valid_from`, `valid_to`, `valid_from_basis`, `valid_to_basis`, `last_seen`, `sources` (jsonb: each source code and record key that states it), `batch_id` |
 | `rdm.code_context` | RDM | code of every version ever published (current, superseded or retired) | `code_set`, `code_set_name`, `code`, `label`, `definition`, `synonyms`, `path`, `label_path`, `level`, `depth`, `parent_code`, `crosswalk`, `version`, `sha256`, `valid_from`, `valid_to` (the version's), `version_status`, `code_status`, `code_valid_from`, `code_valid_to` (the code's business dates), `invalid_reason`, `approved_by`, `approved_at`, `published_at` |
-| `config.table_context` | silver | silver table | `table_name`, `grain`, `key`, `links` (column → master kind), `time_columns`, `load_mode`, `definition`, `spec_ref` |
+| `config.table_context` | silver | silver table | `table_name`, `grain`, `key`, `links` (column → master entity type), `time_columns`, `load_mode`, `definition`, `spec_ref` |
 
 **How `mdm.relationship_context` reads a relationship (ticket 04, built 2026-10-06).**
 - One row per period: a relationship held, left and held again has two rows,
@@ -41,7 +41,7 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
   `SUCCESSOR_ENTITY`) whose date ended a period.
 - Retired links are left out. A link can be stated by several records, so the
   stating records are a list (`sources`), not one source code and record key.
-- What a type means (the kinds at its ends, whether it is a hierarchy) is in
+- What a type means (the entity types at its ends, whether it is a hierarchy) is in
   the relationship types the Mastering Policy pins (RDM code set
   `mdm-relationship-types`, each type a code whose properties are its rules);
   the view names no type.
@@ -62,9 +62,9 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
   Names are as MDM holds them now (`trust.current_parts`).
 
 **Where MDM context comes from (checked against the schema, 2026-10-05).**
-- MDM keeps history for every kind already: each committed batch stores its
+- MDM keeps history for every entity type already: each committed batch stores its
   projections in `mdm.batch.effects` with its `generation` and `created_at`.
-  A kind with its own versioned table (with `valid_from`, `valid_to`,
+  An entity type with its own versioned table (with `valid_from`, `valid_to`,
   `from_generation`, `to_generation`) is read from that table instead.
 - The existing reader `ContractReader` (`bezalel/mdm/consumer.py`)
   already rebuilds an entity at any generation, follows `canonical_id`, and
@@ -74,11 +74,11 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
   its `fields` (value and winning source), `name` and `identifiers` come from
   the same entity body, and a test holds the view equal to the reader at the
   latest generation. Search reads the view's tables, never the reader.
-- What each kind and relationship type means is data, in
+- What each entity type and relationship type means is data, in
   `rules/context/definitions.yaml`, outside the Mastering Policy (an edit is a
-  reviewed PR, not a new policy version). A test fails until a new kind or
+  reviewed PR, not a new policy version). A test fails until a new entity type or
   type has its line.
-- `valid_from` / `valid_to` for a kind without its own versioned table are the
+- `valid_from` / `valid_to` for an entity type without its own versioned table are the
   `created_at` of the batch that introduced the projection and of the batch that
   replaced it.
 
@@ -98,7 +98,7 @@ bezalel context <code_set> --search "<words>" [--limit 5]
     [--as-of <ISO time>] [--as-at <ISO time>] [--hops N] [--detail brief|full] [--page <token>]
 ```
 
-- `<kind>` is any MDM kind: `<key>` is an entity id, or `<namespace>:<value>`
+- `<kind>` is any MDM entity type: `<key>` is an entity id, or `<namespace>:<value>`
   for an identifier. `<code_set>` takes a code. `relationship <entity_id>`
   lists that entity's relationships, following up to `--hops` (default 1,
   maximum 3), one query per hop. `silver <table>` returns a table's spec.
@@ -110,7 +110,7 @@ bezalel context <code_set> --search "<words>" [--limit 5]
   reconsidered later.
 - It reads through the existing environment variable (`DATA_URL`, the data database that holds mdm),
   as the application role, which may only read tables, and in read-only
-  transactions. A subject that is no master kind and not `relationship` is a
+  transactions. A subject that is no master entity type and not `relationship` is a
   code set, read from RDM through `DATA_URL` (the data database that holds rdm, the restricted runtime
   login), also in read-only transactions. It never prints a database address or a secret: a driver
   error is reported by its type only.
@@ -161,7 +161,7 @@ bezalel context <code_set> --search "<words>" [--limit 5]
   matching themselves); it searches that one version. A search answer lists `matches` (`name`, `code`, `path`,
   `matched_by`) and carries the same `trust`. `--detail full` adds the code
   set's `used_in` (where its values live); `--hops` and `--type` are refused
-  for a code set. A code set's id never takes a kind's name or
+  for a code set. A code set's id never takes an entity type's name or
   `relationship`, which the command reads from MDM.
 - One list per answer pages: `fields`, `related`, `matches` or `crosswalk`. A string over
   1,000 characters is clipped, and the answer says `clipped`.
@@ -178,15 +178,15 @@ operator's recorded approval publishes.
 
 ## 5. How the skills use it
 
-- data-profiling: looks up existing kinds, code sets and identifiers before
+- data-profiling: looks up existing entity types, code sets and identifiers before
   proposing a new one.
-- data-onboarding and refining-rules: read the context of a kind or code set
+- data-onboarding and refining-rules: read the context of an entity type or code set
   before mapping, and cite it in their questions.
 - data-quality: reads code sets to propose fixes for invalid rows.
 
 ## 6. Done test (plan row 5)
 
-For any kind, code set, relationship and silver table in the trial stores:
+For any entity type, code set, relationship and silver table in the trial stores:
 lookup, `--search`, `--as-of`, `--as-at` and `--hops` each return valid JSON of at most
 8 KB with definition, path (codes), version and provenance; a missing key
 returns an actionable error; no output contains a database address.
@@ -195,7 +195,7 @@ returns an actionable error; no output contains a database address.
 
 Examples only; nothing above depends on them.
 
-- `bezalel context company cik:0000320193` (a kind and an identifier).
+- `bezalel context company cik:0000320193` (an entity type and an identifier).
 - `bezalel context us_state DE`, `--search "state banks"` (a code set).
 - Today's company-specific table `mdm.company` feeds `mdm.current_entity`, which
-  is why `entity_context` reads through the reader, not kind tables.
+  is why `entity_context` reads through the reader, not entity type tables.

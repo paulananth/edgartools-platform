@@ -5,7 +5,7 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 A test type is the way one DQ check judges its rows (`CONTEXT.md`, **Test Type**; the word is DataKitchen TestGen's own).
 A silver spec names it in the check's `check:` key. The engine's list is `TEST_TYPES` in
 `bezalel/silver_writer/checks.py`: one entry for each type, holding the keys it takes, what refuses it on a spec, and the
-rows it fails. Say "test type": a Kind is a category of golden record, and "type" alone is also a column, an identifier
+rows it fails. Say "test type": an entity type is a category of golden record, and "type" alone is also a column, an identifier
 and a relationship.
 
 ## Decide whether the defect needs one
@@ -20,7 +20,7 @@ and a relationship.
    refuses these at registration (`not_null` on a column that cannot be empty, `unique` on the table's whole key), and
    landing already refuses a record that holds a field the table does not name, so no test type is made for a changed
    column list.
-4. **A list the reference store owns stays there.** A relationship type, a code list or a kind is not copied into a
+4. **A list the reference store owns stays there.** A relationship type, a code list or an entity type is not copied into a
    spec as an `in_set` list; a closed list that no store owns may be one.
 
 ## Build it

@@ -4,7 +4,7 @@ No file holds it and none is edited: `build` reads the rules, so a new source en
 the rules digest, which says that something changed, not which dataset. A destination adapter (the catalog plan is the
 first) reads this and never another destination.
 
-The `masters` are the mastered kinds: for each, its identifiers with their limits, the datasets that fill it and its
+The `masters` are the mastered entity types: for each, its identifiers with their limits, the datasets that fill it and its
 exposure. A dataset holds: its `owner` team and `certified` entry (or none); its `exposure` (the layer the ceiling lets leave the
 stores); its feeds and, for each silver table, the description, its domains (the configured data products naming it), the `parent`
 table whose key it carries (or none), columns with their sensitivity labels, the targets that
@@ -108,7 +108,7 @@ def _table(spec: dict, landed_by: list[str], domains: list[str]) -> dict:
 LIMITS = ("forward", "reverse")  # how many values a master holds of an identifier; how many masters one value names
 
 
-def kinds_of(adapter: dict, known: set[str]) -> list[str]:
+def entity_types_of(adapter: dict, known: set[str]) -> list[str]:
     """The kinds a dataset's records become, among those with merge rules."""
     named = {adapter.get("kind"), (adapter.get("classification") or {}).get("kind"),
              *(adapter.get("kind_values") or {}).values()}
@@ -117,20 +117,20 @@ def kinds_of(adapter: dict, known: set[str]) -> list[str]:
 
 def _masters(root: Path, bodies: dict, layers: set[str]) -> list[dict]:
     """Each mastered kind (the merge rules' `kinds`): its identifiers with their limits (the merge enforces them; they are not DQ Checks and carry no result), the datasets whose records become it, and its exposure."""
-    kinds = files.policy(root).get("kinds") or {}
-    fed: dict[str, list[dict]] = {kind: [] for kind in kinds}
+    entity_types = files.policy(root).get("kinds") or {}
+    fed: dict[str, list[dict]] = {entity_type: [] for entity_type in entity_types}
     for path, body in sorted(bodies.items()):
         for code, entry in sorted((body.get("dataset_contracts") or {}).items()):
-            for kind in kinds_of((entry.get("contract") or {}).get("adapter") or {}, set(kinds)):
-                fed[kind].append({"dataset": path.parent.name, "code": code})
+            for entity_type in entity_types_of((entry.get("contract") or {}).get("adapter") or {}, set(entity_types)):
+                fed[entity_type].append({"dataset": path.parent.name, "code": code})
     found = []
-    for kind, rules in sorted(kinds.items()):
+    for entity_type, rules in sorted(entity_types.items()):
         identifiers = []
         for name, spec in sorted((rules.get("identifiers") or {}).items()):
             claim = spec.get("claim") or {}
             identifiers.append({"name": name, "authority": spec.get("authority"),
                                 "claim": {side: claim[side] for side in LIMITS if claim.get(side) is not None}})
-        found.append({"kind": kind, "version": rules.get("version"), "identifiers": identifiers, "fed_by": fed[kind],
+        found.append({"kind": entity_type, "version": rules.get("version"), "identifiers": identifiers, "fed_by": fed[entity_type],
                       "exposure": {"layer": "mdm", "within_ceiling": "mdm" in layers}})
     return found
 

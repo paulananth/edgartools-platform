@@ -8,7 +8,7 @@ One web page where an operator sees how Company, Person and Security records are
 
 ## Rules of the design
 
-1. **The files are the policy.** Rules live in `rules/merge/kinds/{company,person,security}.yaml` and `rules/merge/policy.yaml`. A change is a pull request, and its review is the review. The console keeps no copy of a rule: no drafts, no revisions, no console tables.
+1. **The files are the policy.** Rules live in `rules/merge/entity_types/{company,person,security}.yaml` and `rules/merge/policy.yaml`. A change is a pull request, and its review is the review. The console keeps no copy of a rule: no drafts, no revisions, no console tables.
 2. **The console calls the code that exists.** Reading and writing a rules file is `files.loads/dumps`; checking it is `files.check`; the digest is `frozen.of`; the merge is `merge_file`; a steward action is `steward.split/resolve`. The console adds no matching of its own and no second rule language.
 3. **One page, three kinds.** The same screens serve all three entities, driven by the rules files. No page is written for one kind and copied for another.
 4. **Every claim is something the engine says.** A badge shows a check or a run result, never a guess. A result that is missing says "not recorded".
