@@ -69,8 +69,12 @@ workers in use, and the database's own CPU from [Database Monitoring](../databas
 Data Operations decides whether the store limit should change.
 
 The project's settings (`.claude/settings.json`, tracked, so every session and agent of the repo has it) carry a Bash hook,
-`scripts/monitor_on_load_start.sh`: when a command starts the load state machine, it runs the monitor keeper every 30 s until the load task runs (at most 15 minutes), so
-the dashboard comes up as the task starts. The keeper itself is `scripts/monitor_when_loading.sh`; `scripts/install_keeper.sh` copies it
+`scripts/monitor_on_load_start.sh`, which brings the dashboard up for a load started either way, trying every 30 s for at most 15 minutes:
+- `load.sh` on this machine: once the load's own exporter answers, it runs `up`, names that exporter to Prometheus and reads `status` back.
+- The AWS state machine: it runs the monitor keeper until the load task runs.
+
+The hook acts on the agent's own Bash command. A load started in a terminal, or by a runtime with no such hook, needs `up --run <label>` by hand;
+the load's start is reported with the dashboard's `status`, never assumed. The keeper itself is `scripts/monitor_when_loading.sh`; `scripts/install_keeper.sh` copies it
 outside any checkout and loads its launch agent (every 300 s), and the hook runs the installer when the installed keeper is missing or differs from the skill's.
 The keeper refreshes its dashboard from the checkout `REPO` names, which the installer and the hook give as the main folder of
 the checkout they run from; a keeper given none stops.

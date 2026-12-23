@@ -196,6 +196,7 @@ class Loader:
         self.only = only
         self.reading = target_of(source, target)
         self.runtimes: dict[str, str] = {}
+        self.capture_run: str | None = None  # the delivery `load` is given; a prerequisite check names none
         env = self.env = duties(stores)
         lands = [step["name"] for step in self.reading["bookkeeping"]["targets"][target]["steps"]
                  if step.get("operation") in ("silver.land", "silver.derive")]
@@ -241,8 +242,16 @@ class Loader:
             self.runtimes[profile] = json.loads(self.commands("worker", "workers", "describe", profile))["runtime"]
         return self.runtimes[profile]
 
+    def another_delivery(self, submission: dict) -> str | None:
+        """The delivery a run belongs to when it is not this load's: that delivery's own load finishes it, and may be doing so beside
+        this one. A forced load's run belongs to the delivery it publishes again."""
+        if self.capture_run is None or missing_here(submission["inputs"]):
+            return None
+        named = (Artifacts().json(submission["inputs"]).get("capture") or self.capture_run).split("+force-")[0]
+        return None if named == self.capture_run else named
+
     def open_runs(self) -> tuple[list[str], dict[str, str]]:
-        """Runs of this source and target to finish first, oldest first, and the runs left as they
+        """Runs of this source, target and delivery to finish first, oldest first, and the runs left as they
         are, each with why. A blocked run under the rules as they are stops the load: its
         documents would otherwise be submitted again. A blocked run under other rules, or
         an open run this checkout cannot finish (pinned to other worker code, or its prepared files
@@ -252,7 +261,11 @@ class Loader:
         left = {}
         found = self.mine("blocked", *OPEN)
         for run in (r for r in found if r["state"] == "blocked"):
-            version = self.commands.status(str(run["run_id"]))["run"]["submission"].get("rule_version")
+            submission = self.commands.status(str(run["run_id"]))["run"]["submission"]
+            version = submission.get("rule_version")
+            if other := self.another_delivery(submission):
+                left[str(run["run_id"])] = f"of another delivery ({other})"
+                continue
             if version == active:
                 raise RunStopped(f"Run {run['run_id']} of {self.source} {self.target} is blocked: read "
                                  f"bookkeeping status {run['run_id']}, and recover it (bookkeeping RECOVERY.md) "
@@ -261,6 +274,9 @@ class Loader:
         unfinished = []
         for run in sorted((r for r in found if r["state"] in OPEN), key=lambda r: str(r["created_at"])):
             held = self.commands.status(str(run["run_id"]))["run"]
+            if delivery := self.another_delivery(held["submission"]):
+                left[str(run["run_id"])] = f"of another delivery ({delivery})"
+                continue
             pinned = held.get("runtimes") or {}
             other = sorted(p for p, digest in pinned.items() if digest != self.runtime(p))
             if other:
