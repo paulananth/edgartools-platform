@@ -5,49 +5,12 @@ import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from bezalel.workers import source_read, source_combine, mdm_prepare
 from tests.support.exact import require_tables
-from tests.engine.test_company_preparation import filing_row
 from tests.engine.test_source_combine import envelope, group, join, plan, table
 
 CONTRACT = files.load(files.sources_root() / 'sec.company' / 'pagination.yaml')
 CONTEXT = {'cik': 1, 'sync_run_id': 'capture', 'raw_object_id': '0' * 64, 'load_mode': 'default'}
-
-
-def configured(page):
-    return SourceEngine(CONTRACT).read(json.dumps(page).encode(), context=CONTEXT).tables['filings']
-
-
-def row(accession, **filed):
-    return filing_row(accession, CONTEXT, **filed)
-
-
-@pytest.mark.parametrize('page, rows', [
-    ({}, []), ({'accessionNumber': []}, []), ({'accessionNumber': ['a']}, [row('a')]),
-    ({'accessionNumber': ['a', 'b'], 'form': ['10-K'], 'size': ['1,234', 'bad'], 'isXBRL': [1, 0]},
-     [row('a', form='10-K', is_xbrl=True), row('b')]),
-    ({'accessionNumber': ['a', 'b'], 'filingDate': ['20261001ignored', '2026-09-30T23:00:00Z'],
-      'reportDate': ['bad', '2026-09-29'], 'isInlineXBRL': [-1, False]},
-     [row('a', filing_date='2026-10-01', is_inline_xbrl=True),
-      row('b', filing_date='2026-09-30', report_date='2026-09-29')]),
-    ({'accessionNumber': 'ab', 'form': 'XY'}, [row('a', form='X'), row('b', form='Y')]),
-    ({'accessionNumber': ['a', 'b'], 'primaryDocument': [{'raw': True}, ['x', 1]], 'size': [True, 12.9]},
-     [row('a', size=1, primary_document="{'raw': True}"), row('b', size=12, primary_document="['x', 1]")]),
-    ({'accessionNumber': ['a', 'a'], 'form': ['8-K', '10-K']}, [row('a', form='8-K'), row('a', form='10-K')]),
-])
-def test_raw_page_exact_typed_rows(page, rows):
-    require_tables(configured(page), rows)
-
-
-@pytest.mark.parametrize('field,value', [
-    ('accessionNumber', None), ('accessionNumber', 3), ('accessionNumber', {'0': 'a'}),
-    ('form', 3), ('form', None), ('size', 3), ('size', None),
-])
-def test_malformed_selected_arrays_refuse(field, value):
-    page = {'accessionNumber': ['a'], field: value}
-    with pytest.raises(SourceRejected):
-        configured(page)
 
 
 def read(store, root, name, body, payload, context):

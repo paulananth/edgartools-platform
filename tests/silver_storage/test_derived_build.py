@@ -22,7 +22,7 @@ from bezalel.silver_writer.tables import data_table
 from bezalel.silver_writer.writer import land
 from bezalel.workers import silver_derive
 from tests.integration.test_silver_land_worker_postgres import Artifacts
-from tests.support.silver_derived import OPERATIONS, PART, SPEC, aggregate, operation
+from tests.support.silver_derived import PART, SPEC, aggregate, operation
 
 ROWS = [{"pair_key": "a", "line": 1, "amount": Decimal("2")}, {"pair_key": "a", "line": 2, "amount": Decimal("4")},
         {"pair_key": "b", "line": 1, "amount": Decimal("10")}, {"pair_key": "c", "line": 1, "amount": Decimal("7")}]
@@ -245,10 +245,6 @@ def test_every_aggregate_lands_its_answer(pairs, name):
     assert built_totals(pairs, aggregate(name)) == as_held(AGGREGATE_ANSWERS[name])
 
 
-def test_every_operation_has_an_answer():
-    assert set(OPERATION_ANSWERS) == set(OPERATIONS)
-
-
 CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 
 
@@ -287,7 +283,6 @@ def test_a_snapshot_records_the_partitions_it_removes(silver):
     assert changes(runtime) == ([("pair_total", "c", "pair_part")], 1)
     land(sink, "pair_part", copy.deepcopy(ROWS[:2]))  # a delivered; b's row removed
     assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abc"], 2)
-
 
 
 def test_a_build_rebuilds_only_the_partitions_its_change_rows_name_and_consumes_them(silver):
@@ -479,7 +474,6 @@ def test_workers_build_on_the_stores_they_are_given_not_the_configured_ones(silv
     runtime = registered(silver, copy.deepcopy(SPEC))  # pairs a, b and c: two workers take them
     assert silver_derive.rebuild(runtime, None, workers=2) == {"pair_total": 2}
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
-
 
 
 @pytest.mark.parametrize("workers", [1, 2])

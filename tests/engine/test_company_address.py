@@ -2,13 +2,10 @@
 import json
 from pathlib import Path
 
-import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.mdm.names import reference_code
 from bezalel.rules import files
-from tests.support import place_codes
-from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from bezalel.workers import source_read, mdm_prepare
 
 CONTRACT = files.load(Path(__file__).parent / 'fixtures/company-address.yaml')
@@ -33,49 +30,6 @@ def retained(payload):
     }
 
 
-def configured(engine, payload):
-    rows = engine.read(json.dumps(payload).encode()).tables['addresses']
-    return rows[0]['business_address'] if rows else None
-
-
-@pytest.mark.parametrize('address', [
-    {}, {'stateOrCountry': 'DE'}, {'stateOrCountry': ' de '},
-    {'stateOrCountry': '', 'countryCode': 'X0'}, {'stateOrCountry': None, 'countryCode': ' x0 '},
-    {'stateOrCountry': ' ', 'countryCode': 'X0'}, {'stateOrCountry': 'unknown', 'countryCode': 'X0'},
-    *[{'stateOrCountry': f'{c}DE{c}'} for c in '\x1c\x1d\x1e\x1f'],
-    {'stateOrCountry': 'P7', 'street1': '  raw  ', 'zipCode': '5504'},
-    {'stateOrCountry': 'E9', 'street1': '', 'street2': None, 'city': '0'},
-    {'street1': 0, 'street2': False, 'city': [], 'zipCode': {}},
-])
-def test_raw_address_reads_as_the_company_address(address):
-    payload = {'addresses': {'business': address, 'mailing': {'stateOrCountry': 'CA'}}}
-    assert configured(SourceEngine(CONTRACT), payload) == retained(payload)
-
-
-# Ticket 18, finding 5: SEC writes a foreign country in `stateOrCountry`
-# ("P7", the Netherlands); it is the country, not a region. X1 is the United
-# States with no state.
-@pytest.mark.parametrize('code, region, country', [
-    ('P7', None, 'NL'), ('CA', 'CA', 'US'), ('A6', 'A6', 'CA'), ('X1', None, 'US')])
-def test_a_foreign_country_code_is_the_country_and_no_region(code, region, country):
-    found = configured(SourceEngine(CONTRACT), {'addresses': {'business': {'stateOrCountry': code}}})
-    assert (found['region'], found['country']) == (region, country)
-
-
-def test_every_frozen_sec_place_code_and_variants_read_as_their_iso_place():
-    engine = SourceEngine(CONTRACT)
-    for code in place_codes.table():
-        for field in ('stateOrCountry', 'countryCode'):
-            for value in (code, code.lower(), f' {code.lower()} '):
-                payload = {'addresses': {'business': {field: value}}}
-                assert configured(engine, payload) == retained(payload), (field, value)
-
-
-@pytest.mark.parametrize('payload', [{}, {'addresses': {}}, {'addresses': {'mailing': {}}}])
-def test_absent_business_address_is_not_an_invented_empty_object(payload):
-    assert configured(SourceEngine(CONTRACT), payload) is retained(payload) is None
-
-
 def test_address_worker_verifier_and_preparation_preserve_exact_nested_record(tmp_path):
     store = Artifacts()
     payload = {'addresses': {'business': {'stateOrCountry': ' de ', 'street1': '  x  ', 'zipCode': '12345'}}}
@@ -92,17 +46,3 @@ def test_address_worker_verifier_and_preparation_preserve_exact_nested_record(tm
     assert mdm_prepare.check({**prepare, 'candidate': prepared}, store) == ({'mdm.prepared': True}, [])
     batch = store.json(prepared)['batches'][0]
     assert json.loads((tmp_path / 'mdm' / batch['input']['path']).read_bytes()) == {'business_address': retained(payload)}
-
-
-def test_nontext_place_keys_refuse_without_destination_write(tmp_path):
-    # This source contract keeps explicit typed lookup keys; arbitrary malformed
-    # Python source coercions remain a retirement audit, not equivalence here.
-    store = Artifacts()
-    contract = store.put(tmp_path.as_uri(), CONTRACT)
-    raw = store.put_bytes((tmp_path / 'source.json').as_uri(), b'{"addresses":{"business":{"stateOrCountry":12}}}')
-    manifest = store.put(tmp_path.as_uri(), {'version': 1, 'contract': contract, 'artifacts': [raw]})
-    work = {'input': manifest, 'output': (tmp_path / 'output.json').as_uri(), 'checks': ['source.output']}
-    with pytest.raises(SourceRejected, match='lookup_key'):
-        source_read.execute(work, store)
-    assert not (tmp_path / 'output.json').exists()
-

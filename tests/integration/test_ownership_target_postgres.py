@@ -22,8 +22,8 @@ from bezalel.rules import files
 from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 from bezalel.workers import silver_land, source_read
-from tests.engine.test_ownership_readings import filing
-from tests.engine.test_ownership_readings import document, submission
+from tests.support.ownership_documents import filing
+from tests.support.ownership_documents import document, submission
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.mdm_database import mdm  # noqa: F401
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database

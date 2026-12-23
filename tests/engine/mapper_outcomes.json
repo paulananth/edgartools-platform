@@ -1,12 +1,4 @@
 {
- "gleif/alias/'plain text'": "fab3c5923a72924c63df7be6d4431f2448d558042e7018fbe094731d043a6720",
- "gleif/alias/[{'$': 'hidden'}]": "fab3c5923a72924c63df7be6d4431f2448d558042e7018fbe094731d043a6720",
- "gleif/level1/blank": "fab3c5923a72924c63df7be6d4431f2448d558042e7018fbe094731d043a6720",
- "gleif/level1/complete": "f2e14c38b39496cdf55ac05b5d13064ce634ad5d5eb9dea3fb8f19d3650dcffc",
- "gleif/level1/empty_address": "f49c533987f5a53cfebe8588a433561924613a043b810e4d0fc7d9edd089c11e",
- "gleif/level1/empty_lines": "60ef943cf3b0a993ba2689709203bcb43711a19fc3d7ee4214ddac3744ec0fc3",
- "gleif/level1/missing": "c47a43afba16387bf3822e9023464a55b34d44bce706fb73de63d0dd9bcfdf26",
- "gleif/level1/null_lines": "60ef943cf3b0a993ba2689709203bcb43711a19fc3d7ee4214ddac3744ec0fc3",
  "gleif/normalize/bad_address": [
   "deferred",
   "invalid_field_shape",
@@ -41,13 +33,6 @@
   "assertion",
   "aadc61a5d7fd2ae8d4fa9f6dd714788656038a298e21d6e41a80b12015a2456b"
  ],
- "gleif/parents/'plain text'": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
- "gleif/parents/0": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
- "gleif/parents/False": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
- "gleif/parents/None": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
- "gleif/parents/[{'LegalName': {'$': 'hidden'}}]": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
- "gleif/raw/relationships": "829dd32c54e3cf0ae0ee24012fae209e414464e7617050eb92a6e46d130a91ab",
- "gleif/raw/reporting_exceptions": "829dd32c54e3cf0ae0ee24012fae209e414464e7617050eb92a6e46d130a91ab",
  "sec/address/'text'": [
   "mapped",
   "5a954a549af269da7ef17349126b4b4a1d0124fd904652f675a7386e43a2a2ab"

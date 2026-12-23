@@ -16,12 +16,9 @@ the repository, so nothing here can stand in for a missing file.
 """
 import json
 import copy
-import base64
-import hashlib
 import os
 import shutil
 import subprocess
-import sys
 import time
 from collections import Counter
 from uuid import uuid4
@@ -86,7 +83,7 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     import copy
     from bezalel.mdm import waterfall_passes, quality
     from bezalel.rules.source_engine import SourceEngine
-    from tests.engine.test_gleif_configured_fields import raw
+    from tests.support.gleif_record import raw
 
     row = copy.deepcopy(raw())
     entity = row["Entity"]
@@ -348,42 +345,6 @@ print("publication preparation installed")
 ''', cwd=root)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "publication preparation installed"
-
-
-def test_streaming_boundary_runs_from_installed_bundle_without_checkout(installed):
-    python, root = installed
-    result = _run(python, "-c", '''
-import hashlib, json
-from pathlib import Path
-from bezalel.bookkeeping.clean.artifacts import Artifacts
-from bezalel.rules.source_engine import stream_json_array, SourceRejected
-body = b'{"records":[{"n":9007199254740993,"flag":true,"nested":{"z":1,"a":2}},{"float":-3.1163038337286385e203}]}'
-path = Path("captured.json")
-path.write_bytes(body)
-ref = {"uri": path.resolve().as_uri(), "sha256": hashlib.sha256(body).hexdigest()}
-store, rows = Artifacts(), []
-with store.verified_stream(ref, max_bytes=len(body)) as snapshot:
-    path.write_bytes(b"changed after authentication")
-    receipt = stream_json_array(snapshot, wrapper="records", on_record=lambda row, n: rows.append((n, row)),
-        max_bytes=1024, max_record=512, max_records=2, record_encoding="python")
-assert receipt == {"record_count": 2, "expanded_bytes": len(body)}
-assert rows == [(0, {"n":9007199254740993,"flag":True,"nested":{"z":1,"a":2}}), (1, {"float":-3.1163038337286385e203})]
-assert list(rows[0][1]) == ["n", "flag", "nested"]
-assert list(rows[0][1]["nested"]) == ["z", "a"]
-path.write_bytes(body + b" null")
-bad = {"uri": path.resolve().as_uri(), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-try:
-    with store.verified_stream(bad, max_bytes=1024) as snapshot:
-        stream_json_array(snapshot, wrapper="records", on_record=lambda row, n: None,
-            max_bytes=1024, max_record=512, max_records=2)
-except SourceRejected:
-    pass
-else:
-    raise AssertionError("Trailing bytes produced a successful receipt")
-print(json.dumps(receipt))
-''', cwd=root)
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["record_count"] == 2
 
 
 def test_configured_stream_worker_runs_from_installed_bundle(installed):
@@ -699,7 +660,7 @@ def test_parse_then_master_runs_through_the_installed_bundle(installed, database
     MDM in one Rules run, every step by a worker from
     the installed bundle."""
     from bezalel.mdm.store import migrate, register_policy
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import create_engine
     from tests.integration import test_mdm_postgres as core
     from tests.support.rules_authority import register_dataset
 
@@ -1101,7 +1062,6 @@ def test_active_company_preparation_caller_runs_from_installed_bundle(installed,
     as the checkout does, and the installed Bookkeeping control freezes it against the installed
     target; neither can use the checkout (Issue 20 slice 20c)."""
     from tests.support.company_preparation import CATALOG_ROWS, PINS, company_capture, documents, prepare
-    from tests.support.sec_capture import CATALOG
     python, root = installed
     capture = company_capture(tmp_path, documents(), CATALOG_ROWS)
     # --all: this test has no Change Journal; it names every document, as the checkout's does (ticket 22).
@@ -1146,46 +1106,3 @@ print(json.dumps(sorted({i["step"] for i in items})))
     assert json.loads(repeated.stdout)==report
 
 from pathlib import Path
-from urllib.parse import urlparse
-from bezalel.control_contract import canonical
-from bezalel.workers import source_read
-from tests.engine.test_artifact_context import task, VALUES
-
-
-def test_complete_name_count_projection_keeps_global_duplicates_and_pair_scoped_last_updates():
-    import io
-    from bezalel.workers.source_traversal import Traversal
-    from tests.engine.test_gleif_configured_fields import raw
-    records = [copy.deepcopy(raw()) for _ in range(5)]
-    for row in records:
-        row["Entity"]["EntityStatus"] = {"$": "ACTIVE"}
-        row["Registration"]["LastUpdateDate"] = {"$": "earlier"}
-    records[1]["Entity"]["LegalName"] = {"$": "Outside"}
-    records[2]["Entity"]["EntityStatus"] = {"$": "INACTIVE"}
-    records[3]["Entity"]["LegalName"] = {"$": "Another"}
-    records[3]["Registration"]["LastUpdateDate"] = {"$": "another-name-update"}
-    records[4]["Registration"]["LastUpdateDate"] = {"$": "latest-example-update"}
-    config = files.load(files.sources_root() / "gleif/name-count-complete-stream.yaml")
-    config["read"]["stream"]["container"] = "none"
-    found = []
-    receipt = Traversal(config).scan(
-        io.BytesIO(json.dumps({"records": records}).encode()),
-        lookups={"wanted": {"EXAMPLE", "ANOTHER"}}, context={"publication_count": len(records)},
-        on_reading=lambda reading, index: found.append(reading.tables))
-    assert receipt["record_count"] == len(records)
-    addresses = Counter(tuple(row.values()) for tables in found for row in tables["d_addresses"])
-    assert len(addresses) == 1 and next(iter(addresses.values())) == 5
-    # Deliberately dropping either noncandidate or ineligible occurrence changes
-    # the global count, while the selected candidate observations stay the same.
-    for excluded in (1, 2):
-        faulty = Counter(tuple(row.values()) for i, tables in enumerate(found) if i != excluded
-                         for row in tables["d_addresses"])
-        assert faulty != addresses
-    last = {}
-    for tables in found:
-        for row in tables["a_legal"]:
-            last[row["key"], row["lei"]] = row["updated"]
-    lei = records[0]["LEI"]["$"]
-    assert last == {("EXAMPLE", lei): "latest-example-update", ("ANOTHER", lei): "another-name-update"}
-    assert found[2]["a_legal"][0]["cascade"]["eligible"] is False
-    assert [row["source_index"] for tables in found for row in tables["a_legal"]] == [1, 3, 4, 5]

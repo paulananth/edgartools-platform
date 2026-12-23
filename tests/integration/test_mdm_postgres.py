@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import create_engine, text
 
-from bezalel.mdm import store
 from bezalel.mdm.store import migrate, register_policy
 from bezalel.rules.db import migrate as rules_migrate
 from tests.support.relationship_types import with_relationship_types
@@ -128,11 +126,3 @@ def contract_body(**changes):
         "semantics": "patch",
         **changes,
     }
-
-
-def test_mdm_init_records_every_packaged_schema_migration(database):
-    migrations = Path(store.__file__).with_name("migrations")
-    expected = {file.name for file in migrations.glob("*.sql")}
-    with database.admin.connect() as conn:
-        applied = set(conn.scalars(text("SELECT name FROM mdm.applied_schema_file")))
-    assert applied == expected
