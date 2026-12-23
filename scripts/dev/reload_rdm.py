@@ -166,10 +166,10 @@ WORDS = {
         name="Entity types",
         definition="The types of entity MDM knows. An entity type that holds golden records has its merge rules; the "
                    "others label held-back records with the entity type they probably are.",
-        authority="internal", ticket="hosted-mirroring 09",
+        authority="internal", ticket="data-gaps 23",
         usage=[("mdm", "master", "kind", "exact")],
         hints=[("meaning", "An entity type's property golden_records says whether MDM holds golden records of it.")],
-        versions={"1": ("claude (hosted-mirroring ticket 09)", "RDM code set (Recommended)")}),
+        versions={"1": ("claude (data-gaps ticket 23)", "ref_entity_types (Recommended)")}),
 }
 # Crosswalk targets must be held before the set that points at them.
 ORDER = ["sec-place-types", "sec-place-codes", "sec-ownership-transaction-codes", "openfigi-country-composite",
