@@ -45,6 +45,7 @@ fi
 
 uv run --no-project python "$here/future_stamps.py" --stamp
 git add -A
+python3 "$here/../../skills/data-platform/scripts/ask_of_a_new_thing.py" --staged
 bash "$here/overlap_guard.sh"
 git commit -q -F "$message"
 # --force-with-lease: a branch rebased onto main after an earlier push is not a fast-forward; the lease still refuses to

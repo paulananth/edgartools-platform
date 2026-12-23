@@ -37,6 +37,9 @@ A new file, table, list, setting, script or store is asked one question before i
   reads it.
 - Never make a new system of record for a fact that has one (operator, 2026-12-23: "Do not invent systems of records").
 
+The repo asks it too: a hook when a file is about to be written, and `scripts/dev/commit_push.sh` for the files a commit adds
+([ask_of_a_new_thing.py](scripts/ask_of_a_new_thing.py)).
+
 ## Start here: route the work
 
 Inputs: the requested source and work, its configuration and retained run evidence, [Source readiness](#source-readiness), the
