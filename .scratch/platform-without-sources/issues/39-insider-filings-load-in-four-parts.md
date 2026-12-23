@@ -94,6 +94,11 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   The running load was given 2 workers for each insider part by its limits; the state file shows parts 1 and 2 moved at 22:19 ET
 - [x] A part is raised once (2026-12-23 00:51 ET): in run `local-20261222-2` the four ownership-symbols parts were restarted 74 times in all, one after each small
   batch, part 1 counted up to the store's 32 workers. A stated count of 2 stopped it on the running load. The test failed first with a second move
+- [x] The finish fits in memory (2026-12-23 02:17 ET): `local-20261222-2` loaded all 144 subpipelines and its derived build was
+  killed for memory (`oom_kill 1`); a derive worker was sized at 0.5 GB and measured 1.5 GB.
+  the finish sizing test fails with 0.5 GB a worker
+- [ ] The finish of the load succeeds and the mirror is refreshed
+- [x] Learning → skill, tenth batch (2026-12-23 02:17 ET): `HOSTED-LOADS.md`, a derive worker takes 1.5 GB
 - [x] Learning → skill, ninth batch (2026-12-23 00:51 ET): `HOSTED-LOADS.md`, a running subpipeline is raised once
 - [x] Learning → skill, eighth batch (2026-12-22 22:20 ET): `HOSTED-LOADS.md` says the idle lane is judged by the load's own subpipelines
 - [x] Learning → skill, seventh batch (2026-12-22 22:02 ET): none: the writer resends its own refused delivery, held by its test

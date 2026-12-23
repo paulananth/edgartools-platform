@@ -393,6 +393,7 @@ def swap_fraction(text: str) -> float | None:
 
 BOUNDARY_MINUTES = 1.0  # a subpipeline is moved this soon after one of its bundles completes, so next to nothing is abandoned
 WORKER_GB = 0.5  # the memory a worker is sized for
+DERIVE_WORKER_GB = 1.5  # a derive worker evaluates whole companies in its own process: measured, the largest used 1.5 GB
 PEAK_SAMPLE_SECONDS = 10  # how often a running subpipeline's memory is read for the peak its done or stopped line names
 WORKERS_PER_VCPU = 4  # a worker waits on the database much of the time, so a vCPU carries several
 
@@ -2676,10 +2677,10 @@ def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
 
 
 def derive_workers(beside: int = 0) -> int:
-    """The derive's workers: one for each worker share of the memory free now, less a share for each of the `beside` builds running
+    """The derive's workers: one for each derive worker's share of the memory free now, less a share for each of the `beside` builds running
     with it, one a core at most (a worker evaluates in its own process), one when the memory cannot be read."""
     free = free_gb()
-    return 1 if free is None else max(1, min(int(free / WORKER_GB) - beside, os.cpu_count() or 1))
+    return 1 if free is None else max(1, min(int(free / DERIVE_WORKER_GB) - beside, os.cpu_count() or 1))
 
 
 def finish(env: dict, state: Path) -> bool:
