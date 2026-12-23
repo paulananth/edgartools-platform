@@ -15,8 +15,8 @@ def derive_command(monkeypatch, tmp_path, free, cores):
     return next(c for c in commands if c[:2] == ["silver", "derive"])
 
 
-def test_the_derive_takes_a_worker_for_each_half_gigabyte_free_but_the_one_beside_it(monkeypatch, tmp_path):
-    assert derive_command(monkeypatch, tmp_path, free=3.0, cores=8) == ["silver", "derive", "--workers", "5"]
+def test_the_derive_takes_a_worker_for_each_gigabyte_and_a_half_free_but_the_one_beside_it(monkeypatch, tmp_path):
+    assert derive_command(monkeypatch, tmp_path, free=9.0, cores=8) == ["silver", "derive", "--workers", "5"]
 
 
 def test_the_derive_takes_no_more_workers_than_cores(monkeypatch, tmp_path):

@@ -96,7 +96,7 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   batch, part 1 counted up to the store's 32 workers. A stated count of 2 stopped it on the running load. The test failed first with a second move
 - [x] The finish fits in memory (2026-12-23 02:17 ET): `local-20261222-2` loaded all 144 subpipelines and its derived build was
   killed for memory (`oom_kill 1`); a derive worker was sized at 0.5 GB and measured 1.5 GB.
-  `test_the_derived_build_fits_in_memory.py` failed first
+  the finish sizing test fails with 0.5 GB a worker
 - [ ] The finish of the load succeeds and the mirror is refreshed
 - [x] Learning → skill, tenth batch (2026-12-23 02:17 ET): `HOSTED-LOADS.md`, a derive worker takes 1.5 GB
 - [x] Learning → skill, ninth batch (2026-12-23 00:51 ET): `HOSTED-LOADS.md`, a running subpipeline is raised once
