@@ -32,7 +32,21 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] The load's image reaches the registry (2026-12-22 19:16 ET): GHCR refused a layer ("unknown blob") in at least 7 of the last 100 image builds, on this
   ticket's merge three times in a row, and the build gave up at the first refusal, so no load could start. The upload is tried up to five
   times in one job; the step run with a stand-in `docker`: two refusals end in success at the third try, endless ones fail after five
+- [x] A part leaves its siblings' runs alone (2026-12-22 19:36 ET): the first batch (19:28 to 19:33 ET, eight parts, 34 runs finished) was stopped, since each
+  part began a delivery by finishing every open run of the source and target, its siblings' running ones among them; one driver removed the
+  files the other read ("Artifact missing or unreadable"), and parts used up their three attempts. The eight company-facts parts load the
+  same way. A load finishes the open runs of its own delivery only. `test_a_load_leaves_a_run_of_another_delivery_to_that_deliverys_load`
+  failed first with `sibling-1` finished, and with "Run sibling-1 ... is blocked"
+- [x] The dashboard comes up with a load on this machine (2026-12-22 19:36 ET; operator, 2026-12-22: "why grafana is not up fix the skill", "add rep level hook for
+  starting grafana"): the repository's hook knew an AWS start only; it takes a `load.sh` start too.
+  `test_a_load_started_on_this_machine_brings_the_monitor_up` failed first with no call made
+- [x] The hosted store holds this commit's merge policy and table specs (2026-12-22 19:36 ET): `rules deploy --check` said `deployed: false` while readiness passed; deployed
+  and read back, 1 spec recorded and 98 unchanged. The check before a commit's first load is in data-operations, HOSTED-LOADS
 - [ ] The operator decides whether main's history is rewritten to drop those four files
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
+- [x] Reviews of the two fixes (`reviewer`, three axes) answered (2026-12-22 19:37 ET): GoF leave it; Spec: a real run's frozen inputs name its delivery (read in 27 kept
+  bundles of the stopped load), an open run of a delivery is named by every load that leaves it, and the hook logs when it gives up
+- [x] Learning → skill, second batch (2026-12-22 19:37 ET): load-monitoring, "Where the exporter runs": the hook takes both ways a load starts; data-operations, "What it
+  does, in order", 1, and HOSTED-LOADS: open work is the delivery's own, and the merge policy and specs are checked before a commit's first load
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed

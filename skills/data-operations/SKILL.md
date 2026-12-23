@@ -240,7 +240,8 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
 What it does, in order:
 
 1. **Finishes eligible open work.** Matching `running` or `waiting` runs of
-   this source and target continue first; report any that cannot continue.
+   this source, target and delivery (capture run) continue first; report any that cannot continue. A run of another delivery is
+   left to that delivery's load, which may be working on it: parts of one source load side by side.
 2. **Picks the documents.** It takes the capture's receipts that match the
    target's first step's `files` pattern, or every receipt when no pattern
    is given.

@@ -4,7 +4,10 @@ import os
 import plistlib
 import shutil
 import subprocess
+import time
 from pathlib import Path
+
+import pytest
 
 KEEPER = Path(__file__).resolve().parents[2] / "skills/load-monitoring/scripts/monitor_when_loading.sh"
 
@@ -76,3 +79,22 @@ def test_a_keeper_installed_for_another_checkout_is_installed_again(tmp_path):
         agent(env).write_bytes(plistlib.dumps({"EnvironmentVariables": {"REPO": str(tmp_path.resolve() / repo)}}))
         subprocess.run(["bash", str(scripts / "monitor_on_load_start.sh")], env=env, input=started, text=True, check=True)
     assert (tmp_path / "installs").read_text() == "installed\n"  # only for the other checkout
+
+
+@pytest.mark.parametrize("command, starts", [
+    ("nohup caffeinate -i bash infra/load-pipeline/load.sh ward-a ward-b > /tmp/log 2>&1 &", True),
+    ("cd ward && infra/load-pipeline/load.sh", True),
+    ("grep -n finish infra/load-pipeline/load.sh", False),
+])
+def test_a_load_started_on_this_machine_brings_the_monitor_up(tmp_path, command, starts):
+    env, scripts = environment(tmp_path), checkout(tmp_path / "ward")
+    calls = tmp_path / "calls"
+    for name, body in {"curl": "exit 0", "uv": f'shift 5; shift; echo "$@" >> "{calls}"'}.items():
+        (tmp_path / "stubs" / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tmp_path / "stubs" / name).chmod(0o755)
+    subprocess.run(["bash", str(scripts / "monitor_on_load_start.sh")], env=env, text=True, check=True,
+                   input=json.dumps({"tool_input": {"command": command}}))
+    end = time.monotonic() + (10 if starts else 1)
+    while time.monotonic() < end and not (calls.exists() and len(calls.read_text().split()) == 3):
+        time.sleep(0.05)
+    assert (calls.read_text().split() if calls.exists() else []) == (["up", "target", "status"] if starts else [])
