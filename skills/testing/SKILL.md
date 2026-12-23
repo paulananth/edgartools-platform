@@ -61,6 +61,9 @@ merging or closing. Stop test containers when a run ends, however it ends.
   migration, or published data. Reuse the engine and database acceptance suites where they already prove the
   failure. Add uncovered database behavior to integration or the relevant storage matrix. Check each individual
   source during onboarding with `rules check`, `rules mapdoc check` and `rules sequence check`.
+- **A Python module added, renamed or removed** is checked against the list in `packages/data-skill/pyproject.toml`, which names
+  modules one by one: a name with no file stops every install. Run `tests/engine/test_data_skill_bundle_postgres.py` once
+  the change is committed, since it installs the package from the commit.
 - **A change to skills, tickets or docs only** needs no project environment.
 - **A change to the Rust engine** (`crates/source-contract/`) reaches Python only after `uv sync --all-extras --group dev
   --reinstall-package source-contract`; until then Python tests run the old engine. testmon then reruns nearly every

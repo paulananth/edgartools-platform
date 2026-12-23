@@ -24,6 +24,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   table is not in a run's report, and no source may land one (`changed_files._tables` refuses it); one stale sentence corrected
 - [x] One insider filing held in two folders counts once (2026-12-22 18:54 ET): the reader is given the filing's content and no file name, and the tables'
   primary keys are the accession number with the owner or the line (`silver-owner.yaml`, `silver-line.yaml`)
+- [x] The installed package names the renamed module (2026-12-22 19:00 ET): CI failed 36 installed-package tests with "Forced include not found", since
+  `packages/data-skill/pyproject.toml` still named the earlier file; `uv build` of the package now holds `quality_report.py`
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
-- [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's
+- [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed
