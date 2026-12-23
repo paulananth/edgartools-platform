@@ -63,4 +63,4 @@ store_step silver bash infra/scripts/deploy-silver.sh "$stores/owner.env"
 echo "Next, hand the stores to the deployment group: provision_hosted_store.py --service <pg service> --confirm"
 
 set -a; . "$stores/worker.env"; set +a
-uv run --no-sync python skills/data-operations/scripts/rdm_restore_published.py --progress-run-id "$run_id"
+uv run --no-sync python scripts/dev/reload_rdm.py --progress-run-id "$run_id"
