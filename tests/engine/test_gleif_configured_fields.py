@@ -107,7 +107,7 @@ def test_configured_normalization_preserves_assertion_ids_and_deferrals(case):
         assertion=adapters.normalize(row,source_code='gleif.level1.v1',contract=contract('level1'),publication=publication,policy=files.policy())
         outcome=('assertion',digest(assertion))
     except adapters.UnsupportedRecord as error:
-        outcome=('deferred',error.reason,digest(error.detail),error.probable_kind)
+        outcome=('deferred',error.reason,digest(error.detail),error.probable_entity_type)
     expected(f'gleif/normalize/{case}',outcome)
 
 

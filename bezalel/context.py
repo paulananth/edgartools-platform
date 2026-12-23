@@ -131,9 +131,9 @@ def _engine(store: Store = STORES["MDM"], subject: str | None = None):
         if store.name == "RDM" and subject:  # a misspelled kind lands here too
             from bezalel.rules.files import context_subjects
 
-            kinds = context_subjects() - {"relationship"}
+            entity_types = context_subjects() - {"relationship"}
 
-            raise ContextError(f"{subject!r} is not a master kind ({', '.join(sorted(kinds))}) or 'relationship'; "
+            raise ContextError(f"{subject!r} is not a master kind ({', '.join(sorted(entity_types))}) or 'relationship'; "
                                f"as a code set it is read from RDM, and {url_variable(store.variable)} is not set.",
                                f"Source the loader file (a login that may read RDM), or name a kind.")
         raise ContextError(f"{url_variable(store.variable)} is not set.",
@@ -155,7 +155,7 @@ def definitions() -> dict:
     """Each kind's plain words: its code's definition in RDM code set entity-types."""
     from bezalel.rules import files
 
-    return {"kinds": {code["code"]: code["definition"] for code in files.kinds()}}
+    return {"kinds": {code["code"]: code["definition"] for code in files.entity_types()}}
 
 
 def relationship_definitions() -> dict:
@@ -266,17 +266,17 @@ class Context:
             engine.dispose()
 
     def answer(self, args: argparse.Namespace) -> dict:
-        from bezalel.mdm.evidence import KINDS
+        from bezalel.mdm.evidence import ENTITY_TYPES
 
         if args.as_at:
             raise ContextError("MDM keeps current masters, so --as-at reads code sets only.",
                                f"{PROG} {args.subject} {args.key or ''}".rstrip())
         if args.subject == "relationship":
             return self.relationships(args)
-        if args.subject not in KINDS:
+        if args.subject not in ENTITY_TYPES:
             raise ContextError(
-                f"{args.subject!r} is not a master kind. Kinds: {', '.join(sorted(KINDS))}, or 'relationship'.",
-                f"{PROG} {sorted(KINDS)[0]} <namespace>:<value>",
+                f"{args.subject!r} is not a master kind. Kinds: {', '.join(sorted(ENTITY_TYPES))}, or 'relationship'.",
+                f"{PROG} {sorted(ENTITY_TYPES)[0]} <namespace>:<value>",
             )
         if args.as_of:
             raise ContextError("MDM keeps current masters, so --as-of reads relationships only.",
@@ -290,7 +290,7 @@ class Context:
 
     # -- Entities ------------------------------------------------------------
 
-    def _resolve(self, store, kind: str | None, key: str) -> str:
+    def _resolve(self, store, entity_type: str | None, key: str) -> str:
         """The entity a key names: an id, or the one entity carrying an identifier."""
         from bezalel.mastering import reads
         from bezalel.rules import files
@@ -298,16 +298,16 @@ class Context:
         if ":" not in key:
             return key
         namespace, value = key.split(":", 1)
-        found = reads.carriers(store, files.policy(), kind, namespace, value)
+        found = reads.carriers(store, files.policy(), entity_type, namespace, value)
         if not found:
-            raise ContextError(f"No {kind or 'entity'} carries {namespace}:{value}.",
-                               f"{PROG} {kind or 'company'} <entity_id>")
+            raise ContextError(f"No {entity_type or 'entity'} carries {namespace}:{value}.",
+                               f"{PROG} {entity_type or 'company'} <entity_id>")
         if len(found) > 1:
             names = self._names(store, list(found))
             listed = "; ".join(f"{names.get(i, {}).get('name') or '(no name)'} ({i})" for i in sorted(found))
             raise ContextError(
                 f"{namespace}:{value} is carried by {len(found)} entities: {listed}. Pick one by its id.",
-                f"{PROG} {kind or 'relationship'} {sorted(found)[0]}",
+                f"{PROG} {entity_type or 'relationship'} {sorted(found)[0]}",
             )
         return next(iter(found))
 

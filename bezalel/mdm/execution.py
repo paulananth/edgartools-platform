@@ -190,7 +190,7 @@ def batch_input(
                     schema_version=contract["schema_version"],
                     reason=exc.reason,
                     raw_record=row,
-                    probable_kind=exc.probable_kind,
+                    probable_kind=exc.probable_entity_type,
                     provenance={
                         "artifact_sha256": spec["sha256"],
                         "member": spec["path"],

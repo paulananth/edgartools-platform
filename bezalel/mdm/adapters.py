@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from .activation import activated
-from .classification import fired, probable_kind, resolve_rule
-from .evidence import KINDS, assertion, subject_key
+from .classification import fired, probable_entity_type, resolve_rule
+from .evidence import ENTITY_TYPES, assertion, subject_key
 from .identifier_types import TYPES, IdentifierType
 from .store import Conflict, canonical
 
@@ -23,13 +23,13 @@ class UnsupportedRecord(ValueError):
         self,
         reason: str,
         detail: dict | None = None,
-        probable_kind: str | None = None,
+        probable_entity_type: str | None = None,
     ):
         self.reason = reason
         self.detail = detail or {}
         # The kind the record probably is, when a rule step or the contract
         # says (CONTEXT.md, Probable Kind); the deferred record keeps it.
-        self.probable_kind = probable_kind
+        self.probable_entity_type = probable_entity_type
         super().__init__(reason)
 
 
@@ -49,7 +49,7 @@ def _declared(kind: IdentifierType):
 
 
 # The named formats, read by identifiers, record keys and registration alike: every one a declared identifier type.
-FORMATS = {kind.format: _declared(kind) for kind in TYPES.values()}
+FORMATS = {entity_type.format: _declared(entity_type) for entity_type in TYPES.values()}
 
 
 def format_value(item, format_name=None):
@@ -75,18 +75,18 @@ def value(row: dict, path: str):
     return result
 
 
-def category_kind(row: dict, mapping: dict) -> str | None:
+def category_entity_type(row: dict, mapping: dict) -> str | None:
     """The kind a `kind_field` contract names for a record's category.
 
     The kind it accepts, else the category's Probable Kind (CONTEXT.md), else
     None: a category the contract does not name says nothing.
     """
-    source_kind = value(row, mapping["kind_field"])
-    if not isinstance(source_kind, str):
+    source_entity_type = value(row, mapping["kind_field"])
+    if not isinstance(source_entity_type, str):
         return None
-    return mapping["kind_values"].get(source_kind) or mapping.get(
+    return mapping["kind_values"].get(source_entity_type) or mapping.get(
         "probable_kind_values", {}
-    ).get(source_kind)
+    ).get(source_entity_type)
 
 
 def record_key(row: dict, paths: list[str]) -> str:
@@ -126,8 +126,8 @@ def classify_record(
         "version": rule["version"],
         "step": step,
     }
-    probable = probable_kind(rule, step, verdict)
-    if verdict not in KINDS:
+    probable = probable_entity_type(rule, step, verdict)
+    if verdict not in ENTITY_TYPES:
         raise UnsupportedRecord(
             f"classification_{verdict}",
             {"classification": {**labelled, "verdict": verdict}},
@@ -302,23 +302,23 @@ def normalize(
         raise UnsupportedRecord("invalid_record_shape")
     _refuse(row, mapping)
     labelled = None
-    kind = mapping.get("kind")
+    entity_type = mapping.get("kind")
     if mapping.get("classification"):
-        kind, labelled = classify_record(
+        entity_type, labelled = classify_record(
             row, mapping["classification"], policy, source_code
         )
     elif "kind_field" in mapping:
-        source_kind = value(row, mapping["kind_field"])
-        if source_kind is not None and not isinstance(source_kind, str):
+        source_entity_type = value(row, mapping["kind_field"])
+        if source_entity_type is not None and not isinstance(source_entity_type, str):
             raise UnsupportedRecord("invalid_identity_kind")
-        kind = mapping["kind_values"].get(source_kind)
-        if not kind:
+        entity_type = mapping["kind_values"].get(source_entity_type)
+        if not entity_type:
             # A category the contract does not accept may still say what the
             # record probably is (a fund, a branch), so the Stage can sort it.
             raise UnsupportedRecord(
-                "unsupported_identity_kind", probable_kind=category_kind(row, mapping)
+                "unsupported_identity_kind", probable_entity_type=category_entity_type(row, mapping)
             )
-    if not kind:
+    if not entity_type:
         raise UnsupportedRecord("unsupported_identity_kind")
     key = record_key(row, mapping["record_key"])
     key = format_value(key, mapping.get("record_key_format"))
@@ -413,7 +413,7 @@ def normalize(
         # A contract may name where each record states its own time (its last
         # update date); otherwise the publication states one for all.
         effective_at=value(row, mapping["effective_at"]) if mapping.get("effective_at") else publication.get("effective_at"),
-        kind=kind,
+        kind=entity_type,
         fields=fields,
         identifiers=identifiers,
         cross_references=cross_references,

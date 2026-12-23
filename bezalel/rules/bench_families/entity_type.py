@@ -9,7 +9,7 @@ returns: an entity type, or "held back" beside the stored verdict.
 import json
 
 from bezalel.mdm.classification import classify
-from bezalel.mdm.evidence import KINDS
+from bezalel.mdm.evidence import ENTITY_TYPES
 
 title = "Decide the entity type"
 inputs = [
@@ -37,7 +37,7 @@ def run(inputs, rule):
         verdict = classify(policy, record["value"], doc["value"])
     except (TypeError, ValueError) as error:
         return {"refused": str(error)}
-    if verdict in KINDS:
+    if verdict in ENTITY_TYPES:
         return {"entity type": verdict}
     return {"held back": verdict}
 

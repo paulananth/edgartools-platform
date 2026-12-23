@@ -73,7 +73,7 @@ TEXT = "STRING"  # the catalog shows what a value means, not a database type
 GOLD, SILVER_MARK = "Certification.Gold", "Certification.Silver"
 # The kinds of an identity: the domain whose glossary holds the term, for a heading
 # that does not start with a domain's display name (ticket 158, ticket 159).
-KIND_HOME = {"Adviser": "company", "Audit Firm": "company", "Fund Company": "company",
+ENTITY_TYPE_HOME = {"Adviser": "company", "Audit Firm": "company", "Fund Company": "company",
              "Fund": "fund_structure", "Fund Series": "fund_structure"}
 RELATIONSHIP_FACTS = (" Each link has a capacity, and holds over one or more dated intervals, "
                       "stated by a filing or observed from one.")
@@ -106,13 +106,13 @@ def _file(root: Path, location: str) -> Path:
     return (root.parent if location.startswith("sources/") else root) / location
 
 
-_kinds = inventory.kinds_of
+_entity_types = inventory.entity_types_of
 
 
-def _classified(kinds: dict, code: str) -> set[str]:
+def _classified(entity_types: dict, code: str) -> set[str]:
     """The fields a kind's classification rule reads from this dataset."""
     read = set()
-    for rules in kinds.values():
+    for rules in entity_types.values():
         for rule in rules.get("rules") or []:
             if rule.get("family") == "classification" and rule.get("source") == code:
                 for step in rule.get("steps") or []:
@@ -142,15 +142,15 @@ def _field_words(root: Path) -> dict[str, dict[str, str]]:
         body = files.combined(path)
     except files.RulesFileError as error:
         raise CatalogError(f"{path}: holds `kinds`: {error}") from error
-    kinds = body.get("kinds") or {}
-    if set(body) - {"kinds"} or not isinstance(kinds, dict) or not all(
+    entity_types = body.get("kinds") or {}
+    if set(body) - {"kinds"} or not isinstance(entity_types, dict) or not all(
             isinstance(fields, dict) and all(isinstance(k, str) and isinstance(w, str) and w.strip() for k, w in fields.items())
-            for fields in kinds.values()):
+            for fields in entity_types.values()):
         raise CatalogError(f"{path}: holds `kinds`, each a mapping of a field to its words")
-    return {str(kind): {str(field): " ".join(words.split()) for field, words in fields.items()} for kind, fields in kinds.items()}
+    return {str(entity_type): {str(field): " ".join(words.split()) for field, words in fields.items()} for entity_type, fields in entity_types.items()}
 
 
-def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: dict[str, set],
+def _dataset(source: str, code: str, contract: dict, entity_types: list[str], fills: dict[str, set],
              classified: set[str], identifier_words: dict[str, str] | None = None,
              field_words: dict[str, dict[str, str]] | None = None) -> tuple[dict, list[dict]]:
     """A dataset's table, and its lineage to each kind it fills. `fills`:
@@ -166,7 +166,7 @@ def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: di
     for section, used in (("fields", "MDM field"), ("matching", "Matching only")):
         for field, spec in mapped(adapter, section).items():
             for part, path in paths(spec):
-                words = next((field_words[kind][field] for kind in kinds if field in (field_words or {}).get(kind, {})), "")
+                words = next((field_words[entity_type][field] for entity_type in entity_types if field in (field_words or {}).get(entity_type, {})), "")
                 uses[path].append(f"{used} `{field}`" + (f" ({part})" if part else "") + (f": {words.rstrip('.')}" if words and section == "fields" else ""))
                 if section == "fields":
                     to_field[field].append(path)
@@ -176,11 +176,11 @@ def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: di
         uses[path].append("Read by the classification rule")
     critical = [f"`{field}`: {test}" for _, field, test in critical_elements(contract.get("quality") or {})]
     record = contract.get("record_key") or "one source record"
-    subjects = " and ".join(_display(kind) for kind in kinds) or "no mastered subject"
+    subjects = " and ".join(_display(entity_type) for entity_type in entity_types) or "no mastered subject"
     about = [f"One record is {record}.", f"These records become {subjects}."]
-    for kind in kinds:
-        filled = sorted(fills.get(kind, set()) & set(to_field))
-        label = _display(kind)
+    for entity_type in entity_types:
+        filled = sorted(fills.get(entity_type, set()) & set(to_field))
+        label = _display(entity_type)
         about.append(f"It supplies {len(filled)} {label} fields." if filled else f"It supplies no {label} fields.")
     if critical:
         about.append("A record missing a required item is held back and is not merged.")
@@ -190,13 +190,13 @@ def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: di
                          for path, used in sorted(uses.items())]}
     at = fqn(SERVICE, SOURCES, source, code)
     lineage = []
-    for kind in kinds:
+    for entity_type in entity_types:
         columns = [{"fromColumns": [f"{at}.{quote(p)}" for p in sorted(set(read))],
-                    "toColumn": fqn(SERVICE, MDM, MASTER_RECORDS, kind, field)}
-                   for field, read in sorted(to_field.items()) if field in fills.get(kind, set())]
+                    "toColumn": fqn(SERVICE, MDM, MASTER_RECORDS, entity_type, field)}
+                   for field, read in sorted(to_field.items()) if field in fills.get(entity_type, set())]
         if columns:
-            lineage.append({"from": at, "to": fqn(SERVICE, MDM, MASTER_RECORDS, kind), "columns": columns,
-                            "description": f"`{code}` fills these {kind} fields."})
+            lineage.append({"from": at, "to": fqn(SERVICE, MDM, MASTER_RECORDS, entity_type), "columns": columns,
+                            "description": f"`{code}` fills these {entity_type} fields."})
     return table, lineage
 
 
@@ -333,9 +333,9 @@ def _profile_text(profile: dict | None) -> str:
             f"{str(profile.get('profiled_at') or 'undated')[:10]}, approved {str(profile.get('approved_at') or 'undated')[:10]}.")
 
 
-def _kind_profile_text(kind: str, profiles: dict[str, dict]) -> str:
+def _entity_type_profile_text(entity_type: str, profiles: dict[str, dict]) -> str:
     """What a kind table says of the profiles that feed it."""
-    fed = [(source, sum(1 for part in profile.get("parts") or [] if part.get("kind") == kind))
+    fed = [(source, sum(1 for part in profile.get("parts") or [] if part.get("kind") == entity_type))
            for source, profile in sorted(profiles.items())]
     fed = [(source, count) for source, count in fed if count]
     if not fed:
@@ -831,7 +831,7 @@ def _context_terms(root: Path) -> list[tuple[str, str]]:
     return found
 
 
-def _data_classes(root: Path, tables: list[dict], kinds) -> dict:
+def _data_classes(root: Path, tables: list[dict], entity_types) -> dict:
     """The `data_class` tags and the tables that carry one. A source dataset and
     a proposed silver table carry none (data-modeling names no such class)."""
     words = dict(_context_terms(root))
@@ -839,12 +839,12 @@ def _data_classes(root: Path, tables: list[dict], kinds) -> dict:
              "description": _sentence(words.get(heading) or fallback, 300)}
             for name, heading, fallback in DATA_CLASSES]
     registered = _registered_names(root)
-    kind_names = {fqn(SERVICE, MDM, MASTER_RECORDS, kind) for kind in kinds}
+    entity_type_names = {fqn(SERVICE, MDM, MASTER_RECORDS, entity_type) for entity_type in entity_types}
     marks = []
     for table in tables:
         name = _table_name(table)
         schema = table["databaseSchema"]
-        if name in kind_names:
+        if name in entity_type_names:
             tag = "master_data"
         elif schema == fqn(SERVICE, RDM, CODE_SETS):
             tag = "reference_data"
@@ -861,7 +861,7 @@ def _data_classes(root: Path, tables: list[dict], kinds) -> dict:
 def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) -> dict:
     """Subject vocabulary and store certifications, without relationship facts."""
     rows = relationship_rows(root, policy)
-    kinds = set((policy.get("kinds") or {}))
+    entity_types = set((policy.get("kinds") or {}))
     ends = set()
     roots = []
     for row in rows:
@@ -871,15 +871,15 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
         props = row.get("properties") or {}
         for code in (props.get("from") or []) + (props.get("to") or []):
             ends.add(code)
-    names = sorted(kinds | ends)
-    kind_tables = {fqn(SERVICE, MDM, MASTER_RECORDS, kind): kind for kind in kinds}
+    names = sorted(entity_types | ends)
+    entity_type_tables = {fqn(SERVICE, MDM, MASTER_RECORDS, entity_type): entity_type for entity_type in entity_types}
     words = {heading: _sentence(description.split("Avoid:")[0], 240)
              for heading, description in _context_terms(root)}
     domains = []
     for name in names:
         display = _display(name)
         description = words.get(f"{display} Identity") or words.get(display)
-        if not description and name in kinds:
+        if not description and name in entity_types:
             description = f"One {display} in the master data."
         if not description:
             description = f"A {display} that a relationship can point to."
@@ -890,8 +890,8 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
     def glossary_of(heading: str) -> str | None:
         """The glossary of the domain a CONTEXT.md term names; none for a word
         that is no entity (a platform word, a data class, silver data)."""
-        if KIND_HOME.get(heading) in names:
-            return KIND_HOME[heading]
+        if ENTITY_TYPE_HOME.get(heading) in names:
+            return ENTITY_TYPE_HOME[heading]
         for domain in by_display:
             display = domain["displayName"]
             if heading == display or heading == f"{display} Identity" or heading.startswith(display + " "):
@@ -910,11 +910,11 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
             "name": row["code"], "displayName": row.get("label") or row["code"],
             "description": _type_text(row, rows), "glossary": home}
     membership: dict[str, set[str]] = defaultdict(set)
-    for name, kind in kind_tables.items():
-        membership[name].add(kind)
+    for name, entity_type in entity_type_tables.items():
+        membership[name].add(entity_type)
     for edge in lineage:
-        if edge["to"] in kind_tables:
-            membership[edge["from"]].add(kind_tables[edge["to"]])
+        if edge["to"] in entity_type_tables:
+            membership[edge["from"]].add(entity_type_tables[edge["to"]])
     present = {_table_name(table) for table in tables}
     configured = _catalog_products(root)["products"]
     for table in tables:
@@ -969,7 +969,7 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
         identity = identity_of.get(product["domains"][0])
         product["tags"] = [identity] if identity else []
     return {"domains": domains, "glossaries": glossaries,
-            **_data_classes(root, tables, kinds),
+            **_data_classes(root, tables, entity_types),
             "glossary_terms": [by_term[name] for name in sorted(by_term)],
             "memberships": memberships, "certifications": certifications,
             "domain_lineage": [], "glossary_relations": [],
@@ -1058,17 +1058,17 @@ def plan(root: Path | None = None) -> dict:
     rules always give the same plan."""
     root = root or files.ROOT
     policy = files.policy(root)
-    kinds = policy.get("kinds") or {}
+    entity_types = policy.get("kinds") or {}
     bodies = {path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}
-    by_kind = winners(policy, root, bodies)
+    by_entity_type = winners(policy, root, bodies)
     schemas, tables, lineage = [], [], []
     profiles = _profiles_of(root)
     identifiers = _identifier_words(root)
     field_words = _field_words(root)
-    for kind, fields in field_words.items():
-        stale = sorted(set(fields) - set(by_kind.get(kind, {}))) if kind in kinds else sorted(fields)
+    for entity_type, fields in field_words.items():
+        stale = sorted(set(fields) - set(by_entity_type.get(entity_type, {}))) if entity_type in entity_types else sorted(fields)
         if stale:
-            raise CatalogError(f"{files.sources_root(root) / FIELDS}: {kind} has no field {stale[0]}")
+            raise CatalogError(f"{files.sources_root(root) / FIELDS}: {entity_type} has no field {stale[0]}")
     silver_schemas, profiled, profiled_lineage = _profiles(root)
     tables += profiled
     lineage += profiled_lineage
@@ -1109,27 +1109,27 @@ def plan(root: Path | None = None) -> dict:
                                                f"of `{owner}` captures."})
         for code, entry in sorted(mdm.items()):
             contract = entry.get("contract") or {}
-            fills = {kind: {f for f, (sources, _) in by_field.items() if code in sources}
-                     for kind, by_field in by_kind.items()}
-            table, edges = _dataset(source, code, contract, _kinds(contract.get("adapter") or {}, set(kinds)),
-                                    fills, _classified(kinds, code), identifiers, field_words)
+            fills = {entity_type: {f for f, (sources, _) in by_field.items() if code in sources}
+                     for entity_type, by_field in by_entity_type.items()}
+            table, edges = _dataset(source, code, contract, _entity_types(contract.get("adapter") or {}, set(entity_types)),
+                                    fills, _classified(entity_types, code), identifiers, field_words)
             tables.append(table)
             lineage += edges
-    for kind, rules in sorted(kinds.items()):
+    for entity_type, rules in sorted(entity_types.items()):
         order = (rules.get("defaults") or {}).get("sources") or []
         columns = []
-        for field, (sources, row) in sorted(by_kind.get(kind, {}).items()):
+        for field, (sources, row) in sorted(by_entity_type.get(entity_type, {}).items()):
             _, _, which, at = row
             filled = ", then ".join(s for s in sources) or "no dataset yet"
-            words = field_words.get(kind, {}).get(field)
+            words = field_words.get(entity_type, {}).get(field)
             columns.append({"name": field, "dataType": TEXT, "description":
                             (f"{words} " if words else "") + f"Filled by {filled}: the first with a value wins. "
                             f"Rule: {which} (rules/{at})."})
-        tables.append({"name": kind, "displayName": _display(kind),
+        tables.append({"name": entity_type, "displayName": _display(entity_type),
                        "databaseSchema": fqn(SERVICE, MDM, MASTER_RECORDS), "columns": columns,
-                       "description": f"One {_display(kind)} in the master data. "
+                       "description": f"One {_display(entity_type)} in the master data. "
                                       "The first dataset with a value fills each field."
-                                      + _kind_profile_text(kind, profiles)})
+                                      + _entity_type_profile_text(entity_type, profiles)})
     held = inventory.build(root, bodies)  # what the rules say about each dataset; the catalog only shows it
     owners = {dataset["key"]: dataset["owner"] for dataset in held["datasets"] if dataset["owner"]}
     providers = _providers(root, bodies)

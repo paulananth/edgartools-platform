@@ -9,7 +9,7 @@ from bezalel.rules.source_engine import (
     prepare_current_records,
 )
 
-from .evidence import PROFILE_KINDS, instant
+from .evidence import PROFILE_ENTITY_TYPES, instant
 from .store import Conflict
 
 # Compatibility metadata is data; Rust owns the rule interpretation.
@@ -32,7 +32,7 @@ def current_claims(
 
 
 def select_fields(
-    kind: str,
+    entity_type: str,
     subjects: list[str],
     claims: dict,
     policy: dict,
@@ -45,7 +45,7 @@ def select_fields(
     """Carry inputs to one field/profile calculation used by every database."""
     try:
         return choose_field_values({
-            "kind": kind,
+            "kind": entity_type,
             "subjects": subjects,
             "claims": claims,
             "policy": policy,
@@ -53,7 +53,7 @@ def select_fields(
             "as_of": instant(as_of).isoformat(),
             "policy_digest": policy_digest,
             "entity_id": entity_id,
-            "profile_kinds": {role: sorted(kinds) for role, kinds in PROFILE_KINDS.items()},
+            "profile_kinds": {role: sorted(entity_types) for role, entity_types in PROFILE_ENTITY_TYPES.items()},
         })
     except ValueError as error:
         raise Conflict(str(error)) from None

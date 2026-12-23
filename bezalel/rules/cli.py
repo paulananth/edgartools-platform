@@ -34,7 +34,7 @@ def _handle(args):
         result = [{"source": name, "dataset_code": code, "origin": found["origin"],
                    "entity_types": ",".join(found["types"]), "rule_id": found.get("rule_id")}
                   for kind, name, path in files.documents() if kind == "source"
-                  for code, found in sorted(files.entity_types(files.load_source(path)).items())]
+                  for code, found in sorted(files.source_entity_types(files.load_source(path)).items())]
     elif args.rules_command == "deploy":
         deployer = get_engine()  # the duty file sourced: the deployer's login can add a policy and write nothing else
         try:

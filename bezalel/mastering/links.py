@@ -78,10 +78,10 @@ def _together(types: dict) -> set[str]:
     return whole | {types[name]["ultimate_type"] for name in whole if types[name].get("ultimate_type")}
 
 
-def portion_of(kind: str | None, source: str, together: set[str]) -> int:
+def portion_of(entity_type: str | None, source: str, together: set[str]) -> int:
     """The part a link is calculated in: the same for every record that states it. `source` is the
     source's master, or its subject while it has none (the link then only waits)."""
-    return TOGETHER if kind in together else 1 + _part(f"{kind} {source}")
+    return TOGETHER if entity_type in together else 1 + _part(f"{entity_type} {source}")
 
 
 def portions(store, policy: dict, as_of: str, spool: Spool, *,

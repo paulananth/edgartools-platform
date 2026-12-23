@@ -297,5 +297,5 @@ def proposal_is_stale(
         if at is None or instant(i["published_at"]) < instant(at):
             earliest[i["kind"]] = i["published_at"]
     newest=conn.newest(earliest)
-    return any(newest[kind] is not None and instant(newest[kind])>=instant(at)
-               for kind,at in earliest.items())
+    return any(newest[entity_type] is not None and instant(newest[entity_type])>=instant(at)
+               for entity_type,at in earliest.items())

@@ -26,10 +26,10 @@ EXACT_NAME_FAMILY = "exact_name_binding"  # keyed by the name id both sides carr
 
 def active_rules(policy: dict) -> list[tuple[str, dict]]:
     return [
-        (kind, rule)
-        for kind, block in sorted((policy.get("kinds") or {}).items())
+        (entity_type, rule)
+        for entity_type, block in sorted((policy.get("kinds") or {}).items())
         for rule in block.get("rules") or []
-        if rule.get("family") == FAMILY and activated(policy, kind, rule, "bind")
+        if rule.get("family") == FAMILY and activated(policy, entity_type, rule, "bind")
     ]
 
 
@@ -205,7 +205,7 @@ def propose(
     if not rules or not assertions:
         return result
     batch = _latest(assertions)
-    for _kind, rule in rules:
+    for _entity_type, rule in rules:
         source, holder = rule["source"], rule["holder_source"]
         candidates_here = [
             a

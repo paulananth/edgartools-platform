@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .evidence import KINDS, instant
+from .evidence import ENTITY_TYPES, instant
 from bezalel.rules.source_engine import prepare_relationship_periods, prepare_relationships
 
 
@@ -13,7 +13,7 @@ def types_of(policy: dict) -> dict:
     pinning none masters no link: each reported one goes to review."""
     from bezalel.rules import files
     from bezalel.rules.source_engine import prepare_relationship_types
-    from .evidence import KINDS
+    from .evidence import ENTITY_TYPES
     from .store import Conflict
 
     section = policy.get("relationships")
@@ -25,7 +25,7 @@ def types_of(policy: dict) -> dict:
     if not isinstance(pin, dict):
         raise Conflict(f"The policy pins no reference data named {section['pin']}")
     try:
-        return prepare_relationship_types(files.published_reference(pin), sorted(KINDS))
+        return prepare_relationship_types(files.published_reference(pin), sorted(ENTITY_TYPES))
     except (ValueError, files.RulesFileError) as error:
         raise Conflict(str(error)) from None
 
@@ -51,5 +51,5 @@ def project(
         "types": types,
         "as_of": as_of,
         "clock": instant(as_of).isoformat(),
-        "kinds": sorted(KINDS),
+        "kinds": sorted(ENTITY_TYPES),
     })

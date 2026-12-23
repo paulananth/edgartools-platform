@@ -12,7 +12,7 @@ from bezalel.mastering import quoted, store as stored
 from bezalel.mastering.store import Contended, read_values
 from bezalel.mdm.activation import activated
 from bezalel.mdm import matching
-from bezalel.mdm.evidence import PROFILE_KINDS
+from bezalel.mdm.evidence import PROFILE_ENTITY_TYPES
 from bezalel.mdm.identifier_types import COMPARISONS
 from bezalel.mdm.primitives import prepare_matching_value
 from bezalel.mdm.store import identifier_values
@@ -24,7 +24,7 @@ from bezalel.rules.source_engine import (
     prepare_master_records,
 )
 
-KINDS = {role: sorted(kinds) for role, kinds in PROFILE_KINDS.items()}
+ENTITY_TYPES = {role: sorted(entity_types) for role, entity_types in PROFILE_ENTITY_TYPES.items()}
 WAITING = "binding_required"
 CONFLICT = "conflicting_identifiers"
 EXACT = "exact"
@@ -35,7 +35,7 @@ NAME_ID = "name_id"  # the cross reference an exact-name rule keys on unless it 
 class Settings:
     policy: dict
     policy_digest: str
-    kind: str
+    entity_type: str
     as_of: str
 
 
@@ -57,14 +57,14 @@ def role_of(namespace: str) -> str:
     return EXACT if namespace == NAME_ID else namespace
 
 
-def _kind_rules(settings: "Settings") -> list[dict]:
+def _entity_type_rules(settings: "Settings") -> list[dict]:
     """Use the same empty-map default as policy validation."""
-    return (settings.policy.get("kinds") or {}).get(settings.kind, {}).get("rules") or []
+    return (settings.policy.get("kinds") or {}).get(settings.entity_type, {}).get("rules") or []
 
 
 def exact_namespaces(settings: "Settings") -> list[str]:
     """Every cross reference a rule of this kind finds a record by: an exact-name rule's, or a quoted identifier."""
-    rules = _kind_rules(settings)
+    rules = _entity_type_rules(settings)
     return sorted({NAME_ID, *(r.get("cross_reference", NAME_ID) for r in rules
                    if r.get("family") in (matching.EXACT_NAME_FAMILY, matching.QUOTED_FAMILY))})
 
@@ -98,7 +98,7 @@ def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, di
         selected = {r["assertion_id"] for r in current_record_views(source_records, settings.as_of).values()}
         source_records = [r for r in source_records if r["assertion_id"] in selected]
     for record in source_records:
-        if record["source_code"] != source_code or record["kind"] != settings.kind:
+        if record["source_code"] != source_code or record["kind"] != settings.entity_type:
             raise ValueError("A pair application uses only the selected source and identity kind")
         pair = pairs.get(record["record_key"])
         if pair:
@@ -191,7 +191,7 @@ def _merge_file(store, settings, records, again, deferred, quiet, record_updates
                 shared: bool) -> dict:
     key = file_key([*records, *({"assertion_id": r["deferred_id"]} for r in deferred)], settings)
     try:
-        store.take_lock(settings.kind, shared=shared)
+        store.take_lock(settings.entity_type, shared=shared)
         if store.file_done(key) and not again:
             store.commit()
             return {"file": key, "skipped": True}
@@ -240,7 +240,7 @@ def _wake(store, settings: Settings, records: list[dict], arrived: set, tried: s
         if not ready:
             store.commit()
             return 0
-        store.take_lock(settings.kind)
+        store.take_lock(settings.entity_type)
         released = _release_waiting(store, settings, look)
         store.commit()
         return released
@@ -260,7 +260,7 @@ def _release_waiting(store, settings: Settings, arrived: set, tried: set | None 
     released = 0
     while arrived:
         ready = [r for r in store.waiting_for(arrived) if r["subject"] not in tried and r["source_code"] in waits
-                 and r["kind"] == settings.kind]
+                 and r["kind"] == settings.entity_type]
         if not ready:
             break
         tried.update(r["subject"] for r in ready)
@@ -295,10 +295,10 @@ def check_source_priorities(policy: dict, records: list[dict]) -> None:
     present = defaultdict(set)
     for record in records:
         present[record["kind"]].add(record["source_code"])
-    for kind, block in sorted((policy.get("kinds") or {}).items()):
+    for entity_type, block in sorted((policy.get("kinds") or {}).items()):
         defaults = block.get("defaults")
-        if defaults and (missing := present[kind] - set(defaults.get("sources", []))):
-            raise ValueError(f"{kind} policy has no source priority for: " + ", ".join(sorted(missing)))
+        if defaults and (missing := present[entity_type] - set(defaults.get("sources", []))):
+            raise ValueError(f"{entity_type} policy has no source priority for: " + ", ".join(sorted(missing)))
 
 
 def refuse_if_split(store, merge_id: str, keep: str, gone: str) -> None:
@@ -310,7 +310,7 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
     """Undo one merge in one transaction: the records return to the master they were first bound to, the
     reversal is stored, and both masters' records are merged again so each holds its own identifiers."""
     try:
-        store.take_lock(settings.kind)
+        store.take_lock(settings.entity_type)
         refuse_if_split(store, verdict["target"], keep, gone)
         rows = [(subject, entity, json.loads(body)) for subject, entity, body in store.split(keep, gone)]
         made_by = {d["decision_id"]: d.get("rule_id") for d in store.decisions_about([keep, gone])}[verdict["target"]]
@@ -331,7 +331,7 @@ def _return_later_records(store, settings: Settings, rule: dict, rows: list[tupl
     """After a quoted-identifier merge is split, a record that joined later goes back with the master it names: by the rule's own
     identifier, or by another identifier of that master's when no record staying behind states one of its own. It gives way on
     a value a staying record states, and a staying record on a value the returning master states, so no value is on two masters."""
-    contracts = settings.policy["kinds"][settings.kind]["identifiers"]
+    contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
     withheld = store.withheld(sorted({subject for subject, _, _ in rows}))
     stated = defaultdict(dict)  # {record: {(namespace, compared value): the value as filed}}
     for subject, _, record in rows:
@@ -393,7 +393,7 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
 
 
 def _rules(settings: Settings) -> list[dict]:
-    return [rule for kind, rule in matching.active_rules(settings.policy) if kind == settings.kind]
+    return [rule for entity_type, rule in matching.active_rules(settings.policy) if entity_type == settings.entity_type]
 
 
 def _name_matched_namespaces(settings: Settings) -> dict[str, str]:
@@ -412,7 +412,7 @@ def merge_masters(store, settings: Settings, decision: dict, keep: str, gone: st
     alias, and the decision is written. A rule and a data steward merge the same way."""
     store.repoint(keep, gone)
     if stored:
-        alias = {"entity_id": gone, "kind": settings.kind, "canonical_id": keep, "status": "alias"}
+        alias = {"entity_id": gone, "kind": settings.entity_type, "canonical_id": keep, "status": "alias"}
         store.write_masters([(gone, alias)])
     store.add_decision(decision, keep, gone)
 
@@ -442,10 +442,10 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
             wanted[item["namespace"]].add(item["value"])
     found = defaultdict(dict)
     held = store.holders(wanted)
-    kinds = store.kinds({entity for _, _, entity in held})
+    entity_types = store.entity_types({entity for _, _, entity in held})
     for namespace, value, entity in held:
-        if kinds.get(entity) == settings.kind:  # a record joins only golden records of its own entity type
-            found[(namespace, value)][entity] = settings.kind
+        if entity_types.get(entity) == settings.entity_type:  # a record joins only golden records of its own entity type
+            found[(namespace, value)][entity] = settings.entity_type
     counts.update(_hold_conflicts(store, settings, plan, records, found))
     reached = set()
     for items in plan["applicable"].values():
@@ -454,7 +454,7 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
             reached |= hit
     made = link_matching_records({
         "plan": plan, "found": [{"namespace": n, "value": v, "records": r} for (n, v), r in found.items()],
-        "suspended": [], "newest": {kind: None for kind in plan["kinds"]},
+        "suspended": [], "newest": {entity_type: None for entity_type in plan["kinds"]},
         "new_ids": [str(uuid4()) for _ in plan["applicable"]], "refused": [], "as_of": settings.as_of,
         "consolidations": store.decisions_about(sorted(reached)) if reached else [],
         "name_paired": _name_paired(store, settings, records)})
@@ -527,7 +527,7 @@ def _hold_conflicts(store, settings: Settings, plan: dict, records, found: dict)
     `yields_to` (a value several records share, held by a golden record with another value of the identifier it
     yields to) it joins by its other identifiers alone, and is created by them when none finds a golden record; the value it gave way on is
     withheld, so its golden record never holds it beside the one that does."""
-    contracts = ((settings.policy.get("kinds") or {}).get(settings.kind) or {}).get("identifiers") or {}
+    contracts = ((settings.policy.get("kinds") or {}).get(settings.entity_type) or {}).get("identifiers") or {}
     agree = {namespace: contract.get("conflicts_with") or contract.get("yields_to")
              for namespace, contract in contracts.items() if contract.get("conflicts_with") or contract.get("yields_to")}
     yields = {namespace for namespace, contract in contracts.items() if contract.get("yields_to")}
@@ -605,13 +605,13 @@ def _match_names(store, settings: Settings, records, bound: dict, counts: Counte
 
 def _waiting_sources(settings: Settings) -> set[str]:
     """The sources of every switched-on rule of this kind, of any family, that leaves a record waiting when nothing is found."""
-    return {rule["source"] for rule in _kind_rules(settings)
-            if rule.get("on_no_match") == "wait" and activated(settings.policy, settings.kind, rule, "bind")}
+    return {rule["source"] for rule in _entity_type_rules(settings)
+            if rule.get("on_no_match") == "wait" and activated(settings.policy, settings.entity_type, rule, "bind")}
 
 
 def _exact_rules(settings: Settings) -> list[dict]:
-    return [rule for rule in _kind_rules(settings)
-            if rule.get("family") == matching.EXACT_NAME_FAMILY and activated(settings.policy, settings.kind, rule, "bind")]
+    return [rule for rule in _entity_type_rules(settings)
+            if rule.get("family") == matching.EXACT_NAME_FAMILY and activated(settings.policy, settings.entity_type, rule, "bind")]
 
 
 def _match_exact_names(store, settings: Settings, records, bound: dict, counts: Counter, binds: list) -> dict:
@@ -674,12 +674,12 @@ def _write_masters(store, settings: Settings, entities: list, counts: Counter) -
     bindings = store.members_bound(entities)
     subjects = sorted({r["subject"] for r in records})
     claims = prepare_current_records(records, settings.as_of, set())
-    identities = {e: {"entity_id": e, "kind": settings.kind, "published_at": settings.as_of} for e in entities}
+    identities = {e: {"entity_id": e, "kind": settings.entity_type, "published_at": settings.as_of} for e in entities}
     masters, reviews, _ = prepare_master_records({
         "identities": identities, "canonical": {e: e for e in entities}, "bindings": bindings, "quarantined": {},
         "claims": claims, "policy": settings.policy, "overrides": store.overrides(subjects), "decisions": [],
         "as_of": settings.as_of, "policy_digest": settings.policy_digest, "withheld": store.withheld(subjects),
-        "profile_kinds": KINDS, "normalizers": COMPARISONS})
+        "profile_kinds": ENTITY_TYPES, "normalizers": COMPARISONS})
     for review in reviews:
         counts[str(review.get("reason"))] += 1
     store.write_masters(list(masters.items()))

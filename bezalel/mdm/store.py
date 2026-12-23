@@ -288,10 +288,10 @@ def register_dataset(
         raise ValueError(
             "A Dataset Contract states a kind or names a classification rule, not both"
         )
-    from .evidence import KINDS
+    from .evidence import ENTITY_TYPES
 
     probable = adapter.get("probable_kind_values", {})
-    if not isinstance(probable, dict) or any(v not in KINDS for v in probable.values()):
+    if not isinstance(probable, dict) or any(v not in ENTITY_TYPES for v in probable.values()):
         raise ValueError("probable_kind_values must map source values to kinds")
     from .adapters import FORMATS
 

@@ -20,7 +20,7 @@ would make a pinned digest fail to reproduce its result
 
 from __future__ import annotations
 
-from .evidence import KINDS
+from .evidence import ENTITY_TYPES
 from .primitives import call, primitive_family
 from .store import Conflict
 
@@ -29,7 +29,7 @@ from .store import Conflict
 # third copy of the kind set. Evidence and destination vocabulary now come
 # from the same mastering configuration; the destination enforces its installed
 # selection through its owner-managed catalog.
-CLASSIFICATION_VERDICTS = KINDS | {"entity_undetermined", "deferred", "not_listed"}
+CLASSIFICATION_VERDICTS = ENTITY_TYPES | {"entity_undetermined", "deferred", "not_listed"}
 
 
 def resolve_rule(policy: dict, named: dict | None) -> dict | None:
@@ -93,12 +93,12 @@ def check_rule(rule: dict) -> None:
             # A Probable Kind names what a held-back record probably is. A step
             # that decides a kind already says so, and a second, weaker answer
             # beside it could only disagree.
-            if verdict in KINDS:
+            if verdict in ENTITY_TYPES:
                 raise Conflict(
                     f"Step {step.get('step')} decides {verdict}; a Probable Kind "
                     "belongs only to a step that holds a record back"
                 )
-            if probable not in KINDS:
+            if probable not in ENTITY_TYPES:
                 raise Conflict(
                     f"Step {step.get('step')} names Probable Kind {probable}, "
                     "which is not a kind"
@@ -140,10 +140,10 @@ def fired(rule: dict, record: dict, doc: dict) -> tuple[str, str]:
     return verdict, step
 
 
-def probable_kind(rule: dict, step: str, verdict: str) -> str | None:
+def probable_entity_type(rule: dict, step: str, verdict: str) -> str | None:
     """The kind a held-back record probably is: the verdict when it names a
     kind the policy has not switched on, else what the step declares."""
-    if verdict in KINDS:
+    if verdict in ENTITY_TYPES:
         return verdict
     for candidate in rule["steps"]:
         if str(candidate["step"]) == step:

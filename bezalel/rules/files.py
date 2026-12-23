@@ -49,7 +49,7 @@ def sources_root(root: Path | None = None) -> Path:
     return folder
 
 
-def kinds(root: Path | None = None) -> list[dict]:
+def entity_types(root: Path | None = None) -> list[dict]:
     """The codes of RDM code set entity-types, at the version the engine catalog pins; none when no ark gives kinds."""
     pin = combined((root or ROOT) / "mastering" / "engine-v1.yaml").get("kinds")
     if pin is None:
@@ -61,7 +61,7 @@ def kinds(root: Path | None = None) -> list[dict]:
 
 def context_subjects(root: Path | None = None) -> frozenset[str]:
     """Configured context namespace, independent of any store implementation."""
-    return frozenset({*(code["code"] for code in kinds(root)), "relationship"})
+    return frozenset({*(code["code"] for code in entity_types(root)), "relationship"})
 
 
 def assembled_or_refuse() -> None:
@@ -390,12 +390,12 @@ def _share_lists(body: dict) -> None:
     """Each kind takes the shared lists its rules name, into its own `lists` (the engine reads a kind's lists only).
     A kind that declares a list of a shared name is refused: two lists of one name drift apart."""
     shared = body.get("lists") or {}
-    for name, kind in body["kinds"].items():
-        own = kind.get("lists") or {}
+    for name, entity_type in body["kinds"].items():
+        own = entity_type.get("lists") or {}
         if clash := sorted(set(own) & set(shared)):
             raise RulesFileError(f"Kind {name} declares the shared lists {clash}; take them from merge/lists.yaml")
-        if taken := sorted(set(shared) & _named(kind.get("rules"))):
-            kind["lists"] = own | {list_name: shared[list_name] for list_name in taken}
+        if taken := sorted(set(shared) & _named(entity_type.get("rules"))):
+            entity_type["lists"] = own | {list_name: shared[list_name] for list_name in taken}
 
 
 # A source's part of the Mastering Policy, kept in its own folder (`sources/<source>/merge.yaml`), by kind: its rank
@@ -430,49 +430,49 @@ def _assemble_sources(body: dict, root: Path) -> None:
         raise RulesFileError(f"sources/{strays[0]}/{SOURCE_POLICY} has no source.yaml beside it")
     overrides = load(root / RANKING) if (root / RANKING).exists() else {}
     automatic = list(body.get("automatic_rules") or [])
-    for kind_name, kind in body["kinds"].items():
+    for entity_type_name, entity_type in body["kinds"].items():
         ranks, held = {}, {}
         for folder, part in parts.items():
-            section = part.get(kind_name)
+            section = part.get(entity_type_name)
             if section is None:
                 continue
             if not isinstance(section, dict) or set(section) - SOURCE_PARTS or not isinstance(section.get("rank"), dict):
-                raise RulesFileError(f"sources/{folder}/{SOURCE_POLICY} {kind_name} holds rank, identifiers, rules, automatic")
+                raise RulesFileError(f"sources/{folder}/{SOURCE_POLICY} {entity_type_name} holds rank, identifiers, rules, automatic")
             for dataset, rank in section["rank"].items():
                 if (not exported and owners.get(dataset) != folder) or type(rank) is not int:
                     raise RulesFileError(f"sources/{folder} ranks {dataset}, a dataset it does not declare, or not by a number")
-                ranks[dataset] = (overrides.get(kind_name) or {}).get(dataset, rank)
+                ranks[dataset] = (overrides.get(entity_type_name) or {}).get(dataset, rank)
             held[folder] = section
         if len(set(ranks.values())) != len(ranks):
-            raise RulesFileError(f"Two datasets share a rank for kind {kind_name}: {sorted(ranks.items(), key=lambda r: r[1])}")
+            raise RulesFileError(f"Two datasets share a rank for kind {entity_type_name}: {sorted(ranks.items(), key=lambda r: r[1])}")
         order = sorted(ranks, key=ranks.get)
         first = {folder: min(ranks[d] for d in section["rank"]) for folder, section in held.items()}
-        kind.setdefault("defaults", {})["sources"] = order
-        for contract in (kind.get("identifiers") or {}).values():
+        entity_type.setdefault("defaults", {})["sources"] = order
+        for contract in (entity_type.get("identifiers") or {}).values():
             contract["sources"] = []
-        rules = list(kind.get("rules") or [])
+        rules = list(entity_type.get("rules") or [])
         for folder in sorted(held, key=first.get):
             section = held[folder]
             for namespace, datasets in (section.get("identifiers") or {}).items():
-                if namespace not in (kind.get("identifiers") or {}) or set(datasets) - set(section["rank"]):
-                    raise RulesFileError(f"sources/{folder} states {namespace} for {kind_name}, a contract it cannot fill")
-                kind["identifiers"][namespace]["sources"] += datasets
+                if namespace not in (entity_type.get("identifiers") or {}) or set(datasets) - set(section["rank"]):
+                    raise RulesFileError(f"sources/{folder} states {namespace} for {entity_type_name}, a contract it cannot fill")
+                entity_type["identifiers"][namespace]["sources"] += datasets
             for rule in section.get("rules") or []:
                 if rule.get("source") not in section["rank"]:
                     raise RulesFileError(f"sources/{folder} holds rule {rule.get('rule_id')} of a dataset it does not rank")
                 rules.append(rule)
-            automatic += [{"kind": kind_name, **entry} for entry in section.get("automatic") or []]
-        for contract in (kind.get("identifiers") or {}).values():
+            automatic += [{"kind": entity_type_name, **entry} for entry in section.get("automatic") or []]
+        for contract in (entity_type.get("identifiers") or {}).values():
             contract["sources"].sort(key=ranks.get)
-        kind["rules"] = rules
+        entity_type["rules"] = rules
     body["automatic_rules"] = automatic
 
 
 def _split_sources(body: dict, root: Path) -> dict:
     """The policy with each source's parts taken out (the reverse of `_assemble_sources`), written to
     `sources/<source>/merge.yaml` beside `root`; the folder of a dataset is the checkout's own."""
-    kinds = body.get("kinds") or {}
-    if not any((kind.get("defaults") or {}).get("sources") for kind in kinds.values() if isinstance(kind, dict)):
+    entity_types = body.get("kinds") or {}
+    if not any((entity_type.get("defaults") or {}).get("sources") for entity_type in entity_types.values() if isinstance(entity_type, dict)):
         return body
     owners = dataset_folders()
 
@@ -482,24 +482,24 @@ def _split_sources(body: dict, root: Path) -> dict:
 
     parts: dict[str, dict] = {}
     left = {}
-    for kind_name, kind in kinds.items():
-        kind = copy.deepcopy(kind)
-        order = kind["defaults"].pop("sources")
+    for entity_type_name, entity_type in entity_types.items():
+        entity_type = copy.deepcopy(entity_type)
+        order = entity_type["defaults"].pop("sources")
         for position, dataset in enumerate(order):
-            section = parts.setdefault(folder(dataset), {}).setdefault(kind_name, {"rank": {}})
+            section = parts.setdefault(folder(dataset), {}).setdefault(entity_type_name, {"rank": {}})
             section["rank"][dataset] = 10 * (position + 1)
-        for namespace, contract in (kind.get("identifiers") or {}).items():
+        for namespace, contract in (entity_type.get("identifiers") or {}).items():
             for dataset in contract.pop("sources", []):
                 if dataset not in order:
-                    raise RulesFileError(f"Kind {kind_name}: {namespace} names {dataset}, which the kind does not rank")
-                parts[folder(dataset)][kind_name].setdefault("identifiers", {}).setdefault(namespace, []).append(dataset)
-        for rule in kind.pop("rules", []):
+                    raise RulesFileError(f"Kind {entity_type_name}: {namespace} names {dataset}, which the kind does not rank")
+                parts[folder(dataset)][entity_type_name].setdefault("identifiers", {}).setdefault(namespace, []).append(dataset)
+        for rule in entity_type.pop("rules", []):
             if rule.get("source") not in order:
-                raise RulesFileError(f"Kind {kind_name}: rule {rule.get('rule_id')} is of a dataset the kind does not rank")
-            parts[folder(rule["source"])][kind_name].setdefault("rules", []).append(rule)
-        left[kind_name] = kind
+                raise RulesFileError(f"Kind {entity_type_name}: rule {rule.get('rule_id')} is of a dataset the kind does not rank")
+            parts[folder(rule["source"])][entity_type_name].setdefault("rules", []).append(rule)
+        left[entity_type_name] = entity_type
     for entry in body.get("automatic_rules") or []:
-        rule = next((r for r in (kinds.get(entry.get("kind")) or {}).get("rules", []) if r["rule_id"] == entry.get("rule_id")), None)
+        rule = next((r for r in (entity_types.get(entry.get("kind")) or {}).get("rules", []) if r["rule_id"] == entry.get("rule_id")), None)
         if rule is None:
             raise RulesFileError(f"automatic_rules names {entry.get('rule_id')}, which no rule of kind {entry.get('kind')} is")
         section = parts[folder(rule["source"])][entry["kind"]]
@@ -515,9 +515,9 @@ def _split_sources(body: dict, root: Path) -> dict:
 def _unshare_lists(body: dict) -> dict:
     """The policy with each kind's shared lists left in `lists` alone, as the files keep them."""
     shared = body.get("lists") or {}
-    kinds = {name: kind | {"lists": {k: v for k, v in kind["lists"].items() if k not in shared}}
-             if isinstance(kind, dict) and kind.get("lists") else kind for name, kind in (body.get("kinds") or {}).items()}
-    return body | {"kinds": kinds} if "kinds" in body else body
+    entity_types = {name: entity_type | {"lists": {k: v for k, v in entity_type["lists"].items() if k not in shared}}
+             if isinstance(entity_type, dict) and entity_type.get("lists") else entity_type for name, entity_type in (body.get("kinds") or {}).items()}
+    return body | {"kinds": entity_types} if "kinds" in body else body
 
 
 def policy(root: Path | None = None) -> dict:
@@ -641,7 +641,7 @@ LAYOUT = {
 }
 
 
-def entity_types(body: dict) -> dict[str, dict]:
+def source_entity_types(body: dict) -> dict[str, dict]:
     """Where each Dataset Contract of a source gets its records' entity type (mastering step 1, settled as a record
     arrives): `fixed` (the contract names one kind), `rule` (a classification rule decides) or `source_field` (the
     source's own category field, mapped by `kind_values`). A contract that states none is refused: no record of it
@@ -673,7 +673,7 @@ def check_document(kind: str, body: dict) -> None:
     if kind == "source":
         from bezalel.bookkeeping.clean.config import validate
 
-        entity_types(body)
+        source_entity_types(body)
 
         for target in ((body.get("bookkeeping") or {}).get("targets") or {}):
             validate(body, target)

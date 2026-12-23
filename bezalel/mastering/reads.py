@@ -16,14 +16,14 @@ def master_ids(store, source_code: str, keys) -> dict:
     return {subjects[subject]: entity for subject, entity in store.bound(subjects).items()}
 
 
-def sole_holders(store, namespace: str, kind: str, values) -> dict:
+def sole_holders(store, namespace: str, entity_type: str, values) -> dict:
     """Each value's master of `kind` holding it as its `namespace` identifier, when exactly one does;
     a value no master holds, or several do (a reused ticker), is left out."""
     pairs = store.holders_by_value(namespace, sorted(set(values))) if values else []
     bodies = store.master_bodies(sorted({entity for _, entity in pairs}))
     holders = defaultdict(set)
     for value, entity in pairs:
-        if bodies[entity]["kind"] == kind:
+        if bodies[entity]["kind"] == entity_type:
             holders[value].add(entity)
     return {value: next(iter(found)) for value, found in holders.items() if len(found) == 1}
 
@@ -42,7 +42,7 @@ def master(store, requested: str) -> dict:
     raise ValueError(f"Merged masters point at each other: {requested}")
 
 
-def carriers(store, policy: dict, kind: str | None, namespace: str, value: str) -> set[str]:
+def carriers(store, policy: dict, entity_type: str | None, namespace: str, value: str) -> set[str]:
     """The masters holding `namespace:value` as an identifier."""
     values = {value} if value else set()
     for block in (policy.get("kinds") or {}).values():
@@ -52,7 +52,7 @@ def carriers(store, policy: dict, kind: str | None, namespace: str, value: str) 
             values.add(normalized)
     found = store.identifier_holders(namespace, sorted(values)) if values else []
     bodies = store.master_bodies(found)
-    return {entity for entity in found if kind is None or bodies[entity]["kind"] == kind}
+    return {entity for entity in found if entity_type is None or bodies[entity]["kind"] == entity_type}
 
 
 def splits_of(store, entity: str) -> list[dict]:

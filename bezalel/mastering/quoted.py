@@ -22,9 +22,9 @@ REVIEW = "possible_same_master"
 
 
 def rules_of(settings) -> list[dict]:
-    block = (settings.policy.get("kinds") or {}).get(settings.kind) or {}
+    block = (settings.policy.get("kinds") or {}).get(settings.entity_type) or {}
     return [rule for rule in block.get("rules") or []
-            if rule.get("family") == QUOTED_FAMILY and activated(settings.policy, settings.kind, rule, "merge")]
+            if rule.get("family") == QUOTED_FAMILY and activated(settings.policy, settings.entity_type, rule, "merge")]
 
 
 def _quoted(record: dict, rule: dict) -> str | None:
@@ -39,7 +39,7 @@ class _Masters:
     """What the masters of the pairs hold, as the merges of this file leave them."""
 
     def __init__(self, store, settings, entities):
-        contracts = settings.policy["kinds"][settings.kind]["identifiers"]
+        contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
         self.normalizers = {n: c["normalizer"] for n, c in contracts.items() if (c.get("claim") or {}).get("reverse") == 1}
         self.held = {entity: {n: {prepare_matching_value(self.normalizers[n], v) for v in values} for n, values in found.items()}
                      for entity, found in store.identifiers_of(entities, sorted(self.normalizers)).items()}
@@ -100,10 +100,10 @@ def _withheld(store, settings, alone: dict) -> set[tuple[str, str]]:
         for row in rows:
             wanted[row["namespace"]].add(row["raw"])
     held = store.holders(wanted) if wanted else []
-    kinds = store.kinds({entity for *_, entity in held})
+    entity_types = store.entity_types({entity for *_, entity in held})
     found = defaultdict(set)
     for namespace, value, entity in held:
-        if kinds.get(entity) == settings.kind:
+        if entity_types.get(entity) == settings.entity_type:
             found[(namespace, value)].add(entity)
     return {(subject, other) for subject, rows in stated.items() for row in rows
             for other in found[(row["namespace"], row["raw"])] if other != alone[subject]}
@@ -140,7 +140,7 @@ def _settle(store, settings, rule: dict, records, merge_pair) -> tuple[int, set,
     if not entities:
         return 0, looked, {}, set()
     masters = _Masters(store, settings, entities)
-    contracts = settings.policy["kinds"][settings.kind]["identifiers"]
+    contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
     own = {n for n in masters.normalizers if rule["holder_source"] in (contracts[n].get("sources") or ())}  # what the issuer issues
     key = lru_cache(None)(lambda name: prepare_matching_value(rule["key"], name) if name else None)
     names = defaultdict(dict)  # {master: {record: its name}}

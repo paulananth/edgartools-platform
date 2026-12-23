@@ -112,18 +112,18 @@ class Store:
                                 + ",".join([one] * len(block)) + self.conflict_nothing,
                                 [value for row in block for value in row])
 
-    def take_lock(self, kind: str | None = None, *, shared: bool = False) -> None:
+    def take_lock(self, entity_type: str | None = None, *, shared: bool = False) -> None:
         """A merge takes its kind's lock only, so merges of two kinds run together. Of one kind, merges that only join
         existing golden records share the kind's lock and run side by side (`shared`); one that creates or merges golden
         records holds it alone. With no kind, the whole store (`clear`): it refuses while any merge is open and holds the
         store lock against another clear. The database frees a lock when its holder commits or dies. There is no lock table."""
-        if kind is None:
+        if entity_type is None:
             if not self.quiet():
                 raise NotQuiet("A merge is running: clear the store when no load runs")
             self.lock_store()
             return
-        self.lock_kind(kind, shared=shared)
-        self.shared = kind if shared else None
+        self.lock_entity_type(entity_type, shared=shared)
+        self.shared = entity_type if shared else None
 
     def lock_masters(self, entities) -> None:
         """Beside other merges of its kind: hold these golden records until commit, so two merges that change one
@@ -158,8 +158,8 @@ class Store:
         for namespace, value, _ in new:
             wanted[namespace].add(value)
         others = {(n, v, e) for n, v, e in self.holders(wanted)} - set(new)
-        kinds = self.kinds({e for _, _, e in others})
-        if any(kinds.get(e) == self.shared for _, _, e in others):
+        entity_types = self.entity_types({e for _, _, e in others})
+        if any(entity_types.get(e) == self.shared for _, _, e in others):
             raise Contended("an identifier another golden record of this kind holds")
 
     def lock_values(self, values: list[str]) -> None:
@@ -168,7 +168,7 @@ class Store:
     def lock_store(self) -> None:
         raise NotImplementedError
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         raise NotImplementedError
 
     def release_locks(self) -> None:
@@ -230,7 +230,7 @@ class Store:
                 found[entity][namespace].add(value)
         return found
 
-    def kinds(self, entities) -> dict:
+    def entity_types(self, entities) -> dict:
         """The entity type of each golden record, read from its column."""
         found = {}
         for block in blocks(sorted(entities)):
@@ -552,17 +552,17 @@ class Store:
         entities = list(entities)
         if self.scans and len(entities) >= SCAN_FROM:
             wanted = set(entities)
-            for entity, kind, status in self.stream("select entity_id,entity_type,status from golden_record"):
+            for entity, entity_type, status in self.stream("select entity_id,entity_type,status from golden_record"):
                 if entity in wanted:
-                    found[entity] = {"kind": kind, "status": status, "profiles": []}
+                    found[entity] = {"kind": entity_type, "status": status, "profiles": []}
             for entity, body in self.stream("select entity_id,body from golden_record_role order by entity_id,position"):
                 if entity in found:
                     found[entity]["profiles"].append(json.loads(body))
             return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
         for block in blocks(entities):
-            for entity, kind, status in self.rows(
+            for entity, entity_type, status in self.rows(
                     f"select entity_id,entity_type,status from golden_record where entity_id in ({marks(block)})", block):
-                found[entity] = {"kind": kind, "status": status, "profiles": []}
+                found[entity] = {"kind": entity_type, "status": status, "profiles": []}
             for entity, body in self.rows(f"select entity_id,body from golden_record_role where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
                 found[entity]["profiles"].append(json.loads(body))
@@ -679,9 +679,9 @@ class Postgres(Store):
     def lock_store(self) -> None:
         self.rows("select pg_advisory_xact_lock(%s, 1)", [LOCK_CLASS])
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         name = "pg_advisory_xact_lock_shared" if shared else "pg_advisory_xact_lock"
-        self.rows(f"select {name}(%s, hashtext(%s))", [LOCK_CLASS + 1, kind])
+        self.rows(f"select {name}(%s, hashtext(%s))", [LOCK_CLASS + 1, entity_type])
 
     def lock_values(self, values: list[str]) -> None:
         for block in blocks(values):
@@ -726,11 +726,11 @@ class MySQL(Store):
         if not self._acquire("mastering-store", 86400):
             raise TimeoutError("Mastering store lock was not acquired")
 
-    def lock_kind(self, kind: str, *, shared: bool = False) -> None:
+    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         if shared:
             raise ValueError("MySQL merges one kind at a time")
-        if not self._acquire(f"mastering-kind-{kind}", 86400):
-            raise TimeoutError(f"Mastering lock for {kind} was not acquired")
+        if not self._acquire(f"mastering-kind-{entity_type}", 86400):
+            raise TimeoutError(f"Mastering lock for {entity_type} was not acquired")
 
     def next_number(self) -> int:
         """An auto-increment row: the counter is allocated outside the transaction, so no merge holds it."""
@@ -743,8 +743,8 @@ class MySQL(Store):
         from bezalel.rules import files
 
         mine = self.rows("select connection_id()")[0][0]
-        for kind in files.policy()["kinds"]:
-            holder = self.rows("select is_used_lock(%s)", [f"mastering-kind-{kind}"])[0][0]
+        for entity_type in files.policy()["kinds"]:
+            holder = self.rows("select is_used_lock(%s)", [f"mastering-kind-{entity_type}"])[0][0]
             if holder not in (None, mine):
                 return False
         return True

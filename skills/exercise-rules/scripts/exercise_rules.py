@@ -54,15 +54,15 @@ def _contracts() -> dict[str, dict]:
 
 def identifiers(cases: dict) -> Iterator[Result]:
     """Each identifier type: what it keeps, what it refuses and why, and which values it takes as the same."""
-    for name, kind in sorted(TYPES.items()):
+    for name, entity_type in sorted(TYPES.items()):
         case = cases.get(name) or {}
 
         def key(value):
-            kept = kind.refusal(value)[0]
-            return kind.normalize(kept) if kind.normalizer_name else kept
+            kept = entity_type.refusal(value)[0]
+            return entity_type.normalize(kept) if entity_type.normalizer_name else kept
 
-        answers = [((kept, None), kind.refusal(raw)) for raw, kept in case.get("kept") or []]
-        answers += [(reason, kind.refusal(raw)[1]) for raw, reason in case.get("refused") or []]
+        answers = [((kept, None), entity_type.refusal(raw)) for raw, kept in case.get("kept") or []]
+        answers += [(reason, entity_type.refusal(raw)[1]) for raw, reason in case.get("refused") or []]
         answers += [(f"{one} and {other} the same: {same}", f"{one} and {other} the same: {key(one) == key(other)}")
                     for same, pairs in ((True, case.get("same") or []), (False, case.get("different") or []))
                     for one, other in pairs]
@@ -128,7 +128,7 @@ def silver_checks(cases: dict) -> Iterator[Result]:
 
 def classifications(cases: dict, policy: dict) -> Iterator[Result]:
     """Each step of each rule that says what a record is: one record that this step, and no earlier one, decides."""
-    for kind, block in policy["kinds"].items():
+    for entity_type, block in policy["kinds"].items():
         for rule in block["rules"]:
             if rule["family"] != "classification":
                 continue
@@ -188,22 +188,22 @@ def _stated(link: dict) -> dict:
             "start": link.get("source_subject"), "to": link["target_subject"]}
 
 
-def _record(kind: str, body: dict, policy: dict) -> dict:
+def _record(entity_type: str, body: dict, policy: dict) -> dict:
     """The case's record, as its reading hands it on: a value the source only quotes is one of its `references`."""
     for name in body.get("identifiers", {}):
-        if body["source"] not in policy["kinds"][kind]["identifiers"][name]["sources"]:
+        if body["source"] not in policy["kinds"][entity_type]["identifiers"][name]["sources"]:
             raise ValueError(f"{body['source']} issues no {name}: the case states it under `references`")
     body = copy.deepcopy(body)
     return assertion(source_code=body.pop("source"), record_key=body.pop("key"), publication_key="invented", revision=1,
-                     effective_at=body.pop("effective_at", None), kind=kind, fields=body.pop("fields", {"name": "INVENTED"}),
+                     effective_at=body.pop("effective_at", None), kind=entity_type, fields=body.pop("fields", {"name": "INVENTED"}),
                      cross_references=body.pop("references", None), provenance={"matching": body.pop("matching", {})},
                      identifiers=body.pop("identifiers", {}), **body)
 
 
-def outcome(store, kind: str, case: dict, policy: dict) -> str:
+def outcome(store, entity_type: str, case: dict, policy: dict) -> str:
     """What became of the case's record: it joins a record of `held`, creates its own master, merges two, or waits."""
-    settings = merge.Settings(policy, "invented-digest", kind, AS_OF)
-    held, record = [_record(kind, body, policy) for body in case.get("held") or []], _record(kind, case["record"], policy)
+    settings = merge.Settings(policy, "invented-digest", entity_type, AS_OF)
+    held, record = [_record(entity_type, body, policy) for body in case.get("held") or []], _record(entity_type, case["record"], policy)
     for each in held:
         merge.merge_file(store, settings, [each])
     if left := case.get("paired"):
@@ -229,14 +229,14 @@ def _paired(store, left: str, record: dict, spec: dict, used_by: int) -> dict:
     return waterfall.assignments(lefts, [right], spec, right_addresses=Counter())
 
 
-def _without(policy: dict, kind: str, rule_id: str, condition: int | None = None) -> dict:
+def _without(policy: dict, entity_type: str, rule_id: str, condition: int | None = None) -> dict:
     """The rules with one rule switched off, or with one of its conditions taken out."""
     changed = copy.deepcopy(policy)
     if condition is None:
         changed["automatic_rules"] = [each for each in changed["automatic_rules"]
-                                      if (each["kind"], each["rule_id"]) != (kind, rule_id)]
+                                      if (each["kind"], each["rule_id"]) != (entity_type, rule_id)]
     else:
-        rule = next(each for each in changed["kinds"][kind]["rules"] if each["rule_id"] == rule_id)
+        rule = next(each for each in changed["kinds"][entity_type]["rules"] if each["rule_id"] == rule_id)
         del rule["when"][condition]
     return changed
 
@@ -255,30 +255,30 @@ def matching(cases: dict, policy: dict, fresh) -> Iterator[Result]:
     and at least one must change with the rule off: otherwise another rule does its work. So must one for each condition."""
     active = {(each["kind"], each["rule_id"]) for each in policy["automatic_rules"]}
 
-    def answers(kind, mine, rules):
+    def answers(entity_type, mine, rules):
         found = []
         for case in mine:
             with fresh() as store:
-                found.append(outcome(store, kind, case, rules))
+                found.append(outcome(store, entity_type, case, rules))
         return found
 
-    for kind, block in policy["kinds"].items():
+    for entity_type, block in policy["kinds"].items():
         for rule in block["rules"]:
             if rule["family"] == "classification":
                 continue
             name = rule["rule_id"]
-            if (kind, name) not in active:
+            if (entity_type, name) not in active:
                 yield Result("matching rule", name, INACTIVE)
                 continue
             mine = cases.get(name) or []
-            given = answers(kind, mine, policy)
+            given = answers(entity_type, mine, policy)
             result = judged("matching rule", name, list(zip([case["gives"] for case in mine], given)))
-            if result.status == WORKS and answers(kind, mine, _without(policy, kind, name)) == given:
+            if result.status == WORKS and answers(entity_type, mine, _without(policy, entity_type, name)) == given:
                 result = result._replace(status=WRONG, detail="with the rule off every answer is the same")
             yield result
             for number, test in enumerate(rule.get("when") or []) if result.status == WORKS else ():
-                rest = _without(policy, kind, name, number)
-                if test["primitive"] not in NAMES_THE_IDENTIFIER and _accepted(rest) and answers(kind, mine, rest) == given:
+                rest = _without(policy, entity_type, name, number)
+                if test["primitive"] not in NAMES_THE_IDENTIFIER and _accepted(rest) and answers(entity_type, mine, rest) == given:
                     yield Result("condition", f"{name} {test['primitive']}", UNUSED, "taken out, every answer is the same")
 
 
@@ -302,10 +302,10 @@ def winners(cases: list, policy: dict, fresh) -> Iterator[Result]:
         seen |= {(case["kind"], body["source"]) for body in order}
         yield judged("source that wins", f"{case['kind']} {case['field']}: {', '.join(b['source'] for b in order)}", answers)
     contracts = _contracts()
-    for kind, block in policy["kinds"].items():
+    for entity_type, block in policy["kinds"].items():
         for source in block["defaults"]["sources"]:
-            if (kind, source) not in seen and _states_a_field(contracts[source]):
-                yield Result("source that wins", f"{kind} {source}", NO_CASE)
+            if (entity_type, source) not in seen and _states_a_field(contracts[source]):
+                yield Result("source that wins", f"{entity_type} {source}", NO_CASE)
 
 
 def together(cases: list, policy: dict, fresh) -> Iterator[Result]:

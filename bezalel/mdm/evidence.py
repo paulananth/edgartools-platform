@@ -10,8 +10,8 @@ from .store import Conflict, digest
 
 from .catalog import CATALOG
 
-KINDS = frozenset(CATALOG["kinds"])
-PROFILE_KINDS = {role: frozenset(kinds) for role, kinds in CATALOG["profiles"].items()}
+ENTITY_TYPES = frozenset(CATALOG["kinds"])
+PROFILE_ENTITY_TYPES = {role: frozenset(kinds) for role, kinds in CATALOG["profiles"].items()}
 
 
 def instant(value: str) -> datetime:
@@ -61,7 +61,7 @@ def assertion(
     provenance: dict | None = None,
 ) -> dict:
     if (
-        kind not in KINDS
+        kind not in ENTITY_TYPES
         or not all((source_code, record_key, publication_key))
         or type(revision) is not int
         or revision < 0
@@ -178,7 +178,7 @@ def deferred_record(
         raise ValueError(
             "Deferred evidence requires dataset/publication/record location and reason"
         )
-    if probable_kind is not None and probable_kind not in KINDS:
+    if probable_kind is not None and probable_kind not in ENTITY_TYPES:
         raise ValueError(f"Probable Kind {probable_kind} is not a kind")
     body = {
         "source_code": source_code,

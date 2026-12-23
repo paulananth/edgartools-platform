@@ -111,13 +111,13 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
         raise RunStopped("Waterfall preparation needs its declared complete-publication count fact") from None
     policy = files.policy()
     policy_digest = digest(policy)
-    kind = options["kind"]
-    body = policy.get("kinds", {}).get(kind)
+    entity_type = options["kind"]
+    body = policy.get("kinds", {}).get(entity_type)
     if body is None:
         raise RunStopped("Waterfall preparation names no configured identity kind")
     # Prepare only the rules which may actually act; declared but inactive rules cannot expand scope.
-    active = [r for r in body.get("rules", []) if activated(policy, kind, r, "bind")]
-    spec = waterfall_passes.spec({"kinds": {kind: {**body, "rules": active}}}, kind)
+    active = [r for r in body.get("rules", []) if activated(policy, entity_type, r, "bind")]
+    spec = waterfall_passes.spec({"kinds": {entity_type: {**body, "rules": active}}}, entity_type)
     if not spec["passes"]:
         raise RunStopped("Waterfall preparation has no active matching pass")
     import fnmatch
@@ -135,7 +135,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
                    store.rows("select body from source_record where source_code=%s", [options["holder_source"]])]
     # No connection is held while the file is read: a hosted store closes one left idle that long.
     from bezalel.rules.source_engine import current_record_views
-    current = [r for r in current_record_views(records, as_of).values() if r["kind"] == kind]
+    current = [r for r in current_record_views(records, as_of).values() if r["kind"] == entity_type]
     selected = {r["assertion_id"] for r in current}
     records = [r for r in records if r["assertion_id"] in selected]
     filers = waterfall.lefts_from_records(current, spec)
@@ -177,7 +177,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
     if time.monotonic() >= deadline:
         raise RunStopped("Automatic preparation reached the load deadline before applying pairs")
     with registered_store(policy_digest, environment) as store:
-        counts = merge.apply_pairs(store, merge.Settings(policy, policy_digest, kind, as_of),
+        counts = merge.apply_pairs(store, merge.Settings(policy, policy_digest, entity_type, as_of),
                                    options["holder_source"], result["pairs"], source_records=records,
                                    comparison=spec["comparison"])
     say(f"Automatic waterfall preparation: {len(filers)} source records, {count} publication records, "
