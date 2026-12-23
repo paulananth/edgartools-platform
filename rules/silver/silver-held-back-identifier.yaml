@@ -28,10 +28,10 @@ columns:
   definition: "The verdict that held it back (classification_deferred, classification_entity_undetermined, ...)."
   source: "deferred_record.reason"
   sensitivity: none
-- name: probable_kind
+- name: probable_entity_type
   type: VARCHAR
   nullable: true
-  definition: "The kind the rule step names for it, when it names one."
+  definition: "The entity type the rule step names for it, when it names one."
   source: "deferred_record.body probable_kind"
   sensitivity: none
 key:

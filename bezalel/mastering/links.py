@@ -205,8 +205,8 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
     else:
         db = open_store(mdm)  # MySQL's two schemas are two databases: the rows go through the writer
         try:
-            bindings = [{"source_code": code, "source_key": key, "kind": kind, "master_id": entity}
-                        for code, key, kind, entity in db.bindings()]
+            bindings = [{"source_code": code, "source_key": key, "entity_type": entity_type, "master_id": entity}
+                        for code, key, entity_type, entity in db.bindings()]
         finally:
             db.close()
         land(sink, "master_binding", bindings)
@@ -265,9 +265,9 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
             for namespace, values in identifiers.items():
                 for one in values if isinstance(values, list) else [values]:
                     key = (namespace, one, code)
-                    if key not in rows or (reason, probable or "") < (rows[key]["reason"], rows[key]["probable_kind"] or ""):
+                    if key not in rows or (reason, probable or "") < (rows[key]["reason"], rows[key]["probable_entity_type"] or ""):
                         rows[key] = {"namespace": namespace, "value": one, "source_code": code, "reason": reason,
-                                     "probable_kind": probable}  # one row a key, whichever file held it back: the first reason in order
+                                     "probable_entity_type": probable}  # one row a key, whichever file held it back: the first reason in order
     finally:
         db.close()
     report("write set-aside snapshot")
@@ -288,7 +288,7 @@ def adapters_of(rules):
         return found[1]["adapter"] if found else None
     return adapter_of
 
-WANTED = ("select distinct on (r.source_code, r.source_key) r.source_code, r.source_key, m.kind, r.entity_id as master_id "
+WANTED = ("select distinct on (r.source_code, r.source_key) r.source_code, r.source_key, m.entity_type, r.entity_id as master_id "
           "from mdm.source_record r join mdm.golden_record m on m.entity_id = r.entity_id "
           "order by r.source_code, r.source_key, r.entity_id")
 
@@ -316,11 +316,11 @@ def bind(silver) -> dict:
             figures = conn.execute(text(
                 f"with wanted as materialized ({WANTED}), todo as (select w.* from wanted w left join silver.master_binding b "
                 "on b.source_code = w.source_code and b.source_key = w.source_key where b.source_code is null or "
-                "(b.kind, b.master_id) is distinct from (w.kind, w.master_id)), written as (insert into silver.master_binding "
-                "(source_code, source_key, kind, master_id, loaded_at) select source_code, source_key, kind, master_id, now() "
-                "from todo on conflict (source_code, source_key) do update set kind = excluded.kind, master_id = excluded.master_id, "
-                "loaded_at = excluded.loaded_at where (silver.master_binding.kind, silver.master_binding.master_id) is distinct from "
-                "(excluded.kind, excluded.master_id) returning (xmax = 0) as is_new) select "
+                "(b.entity_type, b.master_id) is distinct from (w.entity_type, w.master_id)), written as (insert into silver.master_binding "
+                "(source_code, source_key, entity_type, master_id, loaded_at) select source_code, source_key, entity_type, master_id, now() "
+                "from todo on conflict (source_code, source_key) do update set entity_type = excluded.entity_type, master_id = excluded.master_id, "
+                "loaded_at = excluded.loaded_at where (silver.master_binding.entity_type, silver.master_binding.master_id) is distinct from "
+                "(excluded.entity_type, excluded.master_id) returning (xmax = 0) as is_new) select "
                 "(select count(*) from written where is_new), (select count(*) from written where not is_new), "
                 "(select count(*) from wanted)")).one()
             added, changed, wanted = figures

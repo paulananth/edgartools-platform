@@ -13,7 +13,7 @@ from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 
 SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-held-back-identifier.yaml"
-HELD = "select namespace, value, source_code, reason, probable_kind from {table} order by 1, 2, 3"
+HELD = "select namespace, value, source_code, reason, probable_entity_type from {table} order by 1, 2, 3"
 ADAPTERS = {
     "invented.filer.v1": {"identifiers": {"cik": "cik"}, "identifier_formats": {"cik": "sec_cik"}},
     "invented.listing.v1": {"identifiers": {"cik": "issuer", "ticker": "tickers"}, "identifier_formats": {"cik": "sec_cik"}},

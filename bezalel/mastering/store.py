@@ -234,7 +234,7 @@ class Store:
         """The entity type of each golden record, read from its column."""
         found = {}
         for block in blocks(sorted(entities)):
-            found.update(self.rows(f"select entity_id,kind from golden_record where entity_id in ({marks(block)})", block))
+            found.update(self.rows(f"select entity_id,entity_type from golden_record where entity_id in ({marks(block)})", block))
         return found
 
     def add_identifiers(self, rows: list) -> None:
@@ -268,7 +268,7 @@ class Store:
     def bindings(self) -> list[tuple]:
         """(source code, source key, kind, master) of every source record that has its golden record now: what a
         silver row joins to find its master. A merged-away master's records already point to its survivor."""
-        return self.rows("select distinct r.source_code,r.source_key,m.kind,r.entity_id from source_record r "
+        return self.rows("select distinct r.source_code,r.source_key,m.entity_type,r.entity_id from source_record r "
                          "join golden_record m on m.entity_id=r.entity_id")
 
     held_back_from = "from deferred_record where reason like 'classification%%'"
@@ -552,7 +552,7 @@ class Store:
         entities = list(entities)
         if self.scans and len(entities) >= SCAN_FROM:
             wanted = set(entities)
-            for entity, kind, status in self.stream("select entity_id,kind,status from golden_record"):
+            for entity, kind, status in self.stream("select entity_id,entity_type,status from golden_record"):
                 if entity in wanted:
                     found[entity] = {"kind": kind, "status": status, "profiles": []}
             for entity, body in self.stream("select entity_id,body from golden_record_role order by entity_id,position"):
@@ -561,7 +561,7 @@ class Store:
             return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
         for block in blocks(entities):
             for entity, kind, status in self.rows(
-                    f"select entity_id,kind,status from golden_record where entity_id in ({marks(block)})", block):
+                    f"select entity_id,entity_type,status from golden_record where entity_id in ({marks(block)})", block):
                 found[entity] = {"kind": kind, "status": status, "profiles": []}
             for entity, body in self.rows(f"select entity_id,body from golden_record_role where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
@@ -608,11 +608,11 @@ class Postgres(Store):
     dialect = "postgresql"
     can_share = True
     conflict_nothing = " on conflict do nothing"
-    master_upsert = (" on conflict(entity_id) do update set body=excluded.body,kind=excluded.kind,status=excluded.status,"
-                     "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,kind_version=excluded.kind_version,"
-                     "changed_file=excluded.changed_file where (golden_record.body,golden_record.kind,golden_record.status,"
-                     "golden_record.canonical_id,golden_record.policy_digest,golden_record.kind_version) is distinct from "
-                     "(excluded.body,excluded.kind,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.kind_version)")
+    master_upsert = (" on conflict(entity_id) do update set body=excluded.body,entity_type=excluded.entity_type,status=excluded.status,"
+                     "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,entity_type_version=excluded.entity_type_version,"
+                     "changed_file=excluded.changed_file where (golden_record.body,golden_record.entity_type,golden_record.status,"
+                     "golden_record.canonical_id,golden_record.policy_digest,golden_record.entity_type_version) is distinct from "
+                     "(excluded.body,excluded.entity_type,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.entity_type_version)")
     review_upsert = " on conflict(subject,reason) do update set assertion_id=excluded.assertion_id,open_review=1"
 
     scans = True
@@ -700,11 +700,11 @@ class Postgres(Store):
 class MySQL(Store):
     dialect = "mysql"
     ignore = "ignore"
-    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.kind<=>new.kind"
+    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.entity_type<=>new.entity_type"
                      " and golden_record.status<=>new.status and golden_record.canonical_id<=>new.canonical_id"
-                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.kind_version<=>new.kind_version,"
-                     "golden_record.changed_file,new.changed_file),body=new.body,kind=new.kind,status=new.status,"
-                     "canonical_id=new.canonical_id,policy_digest=new.policy_digest,kind_version=new.kind_version")
+                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.entity_type_version<=>new.entity_type_version,"
+                     "golden_record.changed_file,new.changed_file),body=new.body,entity_type=new.entity_type,status=new.status,"
+                     "canonical_id=new.canonical_id,policy_digest=new.policy_digest,entity_type_version=new.entity_type_version")
     review_upsert = " as new on duplicate key update assertion_id=new.assertion_id,open_review=1"
     def __init__(self, connection):
         super().__init__(connection)

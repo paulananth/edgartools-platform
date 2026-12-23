@@ -203,8 +203,8 @@ def render_base(item: dict, ctx: Context) -> str:
         kinds = identifier_types.load()
         pattern = "|".join(kinds[n].pattern for n in ctx.config["masked_identifiers"])
         shown = ", ".join(literal(k) for k in hidden["kinds"])
-        name = f"CASE WHEN kind IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
-    return (f"SELECT entity_id, canonical_id, kind, status,\n"
+        name = f"CASE WHEN entity_type IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
+    return (f"SELECT entity_id, canonical_id, entity_type, status,\n"
             f"       {name} AS name\n"
             f"FROM {ctx.mirror(master['source'])}")
 
@@ -225,12 +225,12 @@ def render_dimension(item: dict, ctx: Context) -> str:
     names, join = identifiers(item, ctx)
     blank = "".join(f", CAST(NULL AS VARCHAR) AS {n}" for n in item.get("identifiers", []))
     members = "\nUNION ALL\n".join(
-        f"SELECT {literal(key)} AS entity_id, {literal(item['master_kind'])} AS kind, {literal(label)} AS name, "
+        f"SELECT {literal(key)} AS entity_id, {literal(item['master_kind'])} AS entity_type, {literal(label)} AS name, "
         f"CAST(NULL AS VARCHAR) AS status{blank}"
         for key, label in ((ctx.unknown, "Unknown"), (ctx.not_applicable, "Not applicable")))
-    return (f"SELECT m.entity_id, m.kind, m.name, m.status{names}\n"
+    return (f"SELECT m.entity_id, m.entity_type, m.name, m.status{names}\n"
             f"FROM {ctx.view('master')} m {join}\n"
-            f"WHERE m.kind = {literal(item['master_kind'])} AND m.canonical_id = m.entity_id\n"
+            f"WHERE m.entity_type = {literal(item['master_kind'])} AND m.canonical_id = m.entity_id\n"
             f"UNION ALL\n{members}")
 
 
@@ -259,7 +259,7 @@ def held_by(link: dict, ctx: Context, joins: str = "") -> str:
     kinds, then to `joins`."""
     kinds = ", ".join(literal(k) for k in link["kinds"])
     return (f"{ctx.mirror('mdm.golden_record_identifier')} i JOIN {ctx.mirror(ctx.config['master']['source'])} k "
-            f"ON k.entity_id = i.entity_id AND k.kind IN ({kinds}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
+            f"ON k.entity_id = i.entity_id AND k.entity_type IN ({kinds}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
 
 
 def holders(link: dict, ctx: Context, masters: str) -> str:
@@ -372,7 +372,7 @@ def render_detail(item: dict, ctx: Context) -> str:
     columns = ", ".join(f"{d['item']('l', c)} AS {c}" for c in item["columns"])
     return (f"SELECT m.entity_id, {columns}\n"
             f"FROM {ctx.mirror(ctx.config['master']['source'])} m, {d['each']('m.body', 'details.' + item['detail'], body_type, 'l')}\n"
-            f"WHERE m.kind = {literal(item['master_kind'])}")
+            f"WHERE m.entity_type = {literal(item['master_kind'])}")
 
 
 def render_code_set(item: dict, ctx: Context) -> str:

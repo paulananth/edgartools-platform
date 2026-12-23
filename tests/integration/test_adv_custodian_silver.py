@@ -65,7 +65,7 @@ def test_the_custody_fact_links_to_the_master_without_copying_its_name(database)
     with engine.connect() as conn:
         row = conn.execute(text(
             "SELECT f.*, b.master_id FROM silver.adv_custodian f JOIN silver.master_binding b"
-            " ON b.source_code = :source AND b.source_key = f.custodian_id AND b.kind = 'company'"
+            " ON b.source_code = :source AND b.source_key = f.custodian_id AND b.entity_type = 'company'"
         ), {"source": CUSTODIANS}).mappings().one()
     assert (row["filing_id"], row["row"], row["assets_held_dollars"], row["master_id"]) == ("F1", 1, 1500000000, custodian)
     assert name not in row.values()

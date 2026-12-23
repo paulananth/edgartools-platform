@@ -16,7 +16,7 @@ from bezalel.control_contract import Blocked
 from tests.storage_adapters.test_mastering import COMPANY, SEC, record
 
 SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-master-binding.yaml"
-BINDINGS = "select source_code, source_key, kind, master_id from silver.master_binding order by 1, 2"
+BINDINGS = "select source_code, source_key, entity_type, master_id from silver.master_binding order by 1, 2"
 
 
 @contextmanager
