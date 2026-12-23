@@ -109,9 +109,10 @@ failed hosted load. Its reading is read-only, through three logins:
   (`has_table_privilege`). Restore the grants with `<data-platform skill>/scripts/provision_hosted_store.py --service <the instance's service>
   --confirm`: it is idempotent, makes no login and rotates no password. Re-run the count and report both numbers.
 - **A subpipeline given up on is restarted without being asked.** In the turn that sees it, find the cause (five
-  whys), fix it (a branch, a test, a merge) and run `infra/load-pipeline/restart-failed.sh <run>` in the background: it
-  waits for the running load to end and for the fix's image, then loads what was given up under a new run, before the
-  finish. A cause that only the operator can remove (a permission, credentials, a provider request) is the one question to ask.
+  whys), fix it (a branch, a test, a merge) and run `infra/load-pipeline/load-when-free.sh` in the background: it waits
+  for the running load to end and for the fix's image, then loads every subpipeline's new files and finishes, which takes
+  in what was given up. After a forced load, give it `--force` and the subpipelines left. A cause that only the operator
+  can remove (a permission, credentials, a provider request) is the one question to ask.
 - **Restart.** Production support restarts a failed hosted load through the `load-operator` agent and the recovery in
   [HOSTED-LOADS](../data-operations/HOSTED-LOADS.md), after it names the failed step, the run's label and what Bookkeeping holds
   for it. A restart never edits a row, ends a session or stands in for Bookkeeping verification.
