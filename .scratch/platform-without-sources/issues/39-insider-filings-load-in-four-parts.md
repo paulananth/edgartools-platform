@@ -45,4 +45,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [ ] The operator decides whether main's history is rewritten to drop those four files
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
+- [x] Reviews of the two fixes (`reviewer`, three axes) answered (2026-12-22 19:37 ET): GoF leave it; Spec: a real run's frozen inputs name its delivery (read in 27 kept
+  bundles of the stopped load), an open run of a delivery is named by every load that leaves it, and the hook logs when it gives up
+- [x] Learning → skill, second batch (2026-12-22 19:37 ET): load-monitoring, "Where the exporter runs": the hook takes both ways a load starts; data-operations, "What it
+  does, in order", 1, and HOSTED-LOADS: open work is the delivery's own, and the merge policy and specs are checked before a commit's first load
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed

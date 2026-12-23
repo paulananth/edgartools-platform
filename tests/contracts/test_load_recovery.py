@@ -314,7 +314,7 @@ def test_the_plan_names_the_highest_revision_its_bundles_publish_at(tmp_path, mo
 
 @pytest.mark.parametrize("state", ["running", "blocked"])
 def test_a_load_leaves_a_run_of_another_delivery_to_that_deliverys_load(tmp_path, monkeypatch, state):
-    """Parts of one source load beside each other, each its own deliveries: a sibling's open run is under way, not left over."""
+    """Parts of one source load side by side, and each has its own deliveries. A sibling's open run is under way, not left over."""
     commands = Recorded(open_runs=[("mine-1", "example", "by_letter", "running"), ("forced-1", "example", "by_letter", "waiting"),
                                    ("sibling-1", "example", "by_letter", state)], processed={"letters/a.json"})
     named = {"mine-1": "capture-1", "forced-1": "capture-1+force-20261025000000", "sibling-1": "capture-2"}

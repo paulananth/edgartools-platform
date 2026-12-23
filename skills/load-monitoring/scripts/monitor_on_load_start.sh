@@ -21,6 +21,7 @@ case "$command" in
          fi
          sleep 30
        done
+       echo "$(date '+%F %T') the monitor did not come up for the load on this machine within 15 minutes" >> "$log"
      ) >/dev/null 2>&1 &
      exit 0 ;;
 esac
