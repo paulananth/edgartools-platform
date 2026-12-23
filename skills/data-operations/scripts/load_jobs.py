@@ -1031,7 +1031,7 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
             if killed:
                 continue
             if automatic:  # no limit names it: it asks for more only while the machine has room
-                idle_lane = not ready(subpipelines, done_subpipelines(state), set(running), failed_subpipelines(state), 1)
+                idle_lane = not queue(subpipelines, state)[1]  # only what this load runs could want the lane
                 pressed = machine_pressure() == "high" or (reading or {}).get("lock_waiters", 0) >= 3
                 want = raise_wish(subpipeline, count, idle_lane=idle_lane, pressed=pressed, killed=False)
         if moved or not boundary or want is None or want == count or subpipeline.get("one_document") or not movable(text):

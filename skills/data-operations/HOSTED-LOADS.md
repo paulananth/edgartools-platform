@@ -164,7 +164,7 @@ Check and load several sources in one run by naming them all (`load.sh --prerequ
   subpipeline keeps what it started with. A priority 1 subpipeline, a one-document subpipeline and a stated count start as stated.
 - **A load raises and lowers its own workers, so nobody has to watch it.** A subpipeline starts when the container's free memory covers half its
   workers and the store carries its floor, then with as many as fit (`admit` in `load_jobs.py`). A running subpipeline of more than one bundle is
-  raised two workers just after one of its bundles completes, while a lane stands idle (no other subpipeline can start), the machine and the
+  raised two workers just after one of its bundles completes, while a lane stands idle (no other subpipeline this load runs can start), the machine and the
   database are not pressed, and free memory and the store carry them; never above its `max_workers` (the store's workers when it has none), and
   never after it was killed. An attempt the system kills (`rc=-9`) starts again with half the workers of that one. A limit that states a
   subpipeline's workers wins over the automatic count, but a killed subpipeline is moved up by neither. The state file says `controller moves <subpipeline> from N to M workers (<why>)`.
