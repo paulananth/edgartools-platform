@@ -80,8 +80,7 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] Reviews of the dynamic lanes (`risky-reviewer`): Standards (2026-12-22 20:29 ET): six wording and test findings fixed; GoF: leave it; Spec: a forced load has one time for
   every lane, a cap shares the workers over the lanes it allows, a lane opens to record what a broken one left blocked, and a failed heartbeat fails no slot. The real worker, state machine and queue
   on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
-- [ ] The next batch, under a new `RUN`, takes `company-facts-part-8` again before `finish`, on an image holding
-  ticket 40: its new delivery was refused under `local-20261222`
+- [x] `company-facts-part-8` loaded before `finish` (2026-12-23 05:37 ET): run `local-20261222-2`, 249 documents in 35 deliveries
 - [x] Two parts of one step never stop each other (2026-12-22 22:02 ET; operator, 2026-12-22: "7 wastes analysis"): `insider-filing-part-1` attempt 1 stopped with
   `silver.report_filing: another delivery changed the same rows at once`, the one such refusal in the kept logs. A delivery the database ends for a
   deadlock or a serialization failure landed nothing, and is sent again, up to five times, when its records can be read again.
@@ -97,7 +96,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] The finish fits in memory (2026-12-23 02:17 ET): `local-20261222-2` loaded all 144 subpipelines and its derived build was
   killed for memory (`oom_kill 1`); a derive worker was sized at 0.5 GB and measured 1.5 GB.
   the finish sizing test fails with 0.5 GB a worker
-- [ ] The finish of the load succeeds and the mirror is refreshed
+- [x] The finish of the load succeeds and the mirror is refreshed (2026-12-23 05:37 ET): run `local-20261222-2`, 144 subpipelines done, `chain done`,
+  the derived build 106 min, mirror applied
 - [x] Learning → skill, tenth batch (2026-12-23 02:17 ET): `HOSTED-LOADS.md`, a derive worker takes 1.5 GB
 - [x] Learning → skill, ninth batch (2026-12-23 00:51 ET): `HOSTED-LOADS.md`, a running subpipeline is raised once
 - [x] Learning → skill, eighth batch (2026-12-22 22:20 ET): `HOSTED-LOADS.md` says the idle lane is judged by the load's own subpipelines

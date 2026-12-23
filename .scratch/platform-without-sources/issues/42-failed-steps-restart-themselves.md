@@ -14,7 +14,7 @@ Operator, 2026-12-22: "i should not tell you to restart the failed job it mus be
   while anything is ready (2026-12-22 22:28 ET; the waits are the jobs file's)
 - [ ] ~~Cleanup after a failed run before the next one starts~~ deferred: `load.sh` cleans only a finished load, so a
   waiting load cannot overlap a failed run's end
-- [ ] Run `local-20261222`: `company-facts-part-8` loads in the next load
+- [x] Run `local-20261222`: `company-facts-part-8` loads in the next load (2026-12-23 05:37 ET): run `local-20261222-2`, 249 documents loaded
 - [x] A restart after a rules fix reads the fix (2026-12-22 23:04 ET): `company-facts-part-8` failed again on the fixed image,
   because the load finishes the run left open under the old rules first. That run held no item, delivery or lease and
   was closed with `bookkeeping abandon`; `production-support` holds the step
