@@ -192,7 +192,9 @@ def probes(engine, stores, skip=()):
             for column in held.get_columns(table, schema=store):
                 if countable(column["type"]):
                     name, said = quote(column["name"]), f'the column "{column["name"]}"'  # a column named row is not "no row"
-                    asks.append(("empty", f"In how many rows of {words} is {said} empty?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL"))
+                    # a text column also says "none" with empty text
+                    blank = f" OR {name} = ''" if isinstance(column["type"], sa.String) else ""
+                    asks.append(("empty", f"In how many rows of {words} is {said} empty?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL{blank}"))
                     asks.append(("different", f"How many different values does {said} of {words} hold?", f"SELECT COUNT(DISTINCT {name}) FROM {named}"))
             every.append([{"kind": kind, "view": f"{store}.{table}", "question": asked, "sql": sql} for kind, asked, sql in asks])
     return [each for turn in itertools.zip_longest(*every) for each in turn if each]

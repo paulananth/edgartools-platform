@@ -83,6 +83,8 @@ from the tables of the stores it is given (`--stores`), never written down: a ta
 different values, the rows a foreign key finds no parent for. The right answer is the same question's SQL run as the reader,
 read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store. A question
 quotes a column's name: a column named `row` or `position` reads as a plain word otherwise.
+In a text column, empty text is empty as much as no value is: a key that counts only missing values marks a right answer wrong
+and hides a column filled with empty text.
 
 1. **Probe only the context layer.** Ask about what AutoOntology should hold ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync));
    leave out, with `--skip`, a table a running load writes.
