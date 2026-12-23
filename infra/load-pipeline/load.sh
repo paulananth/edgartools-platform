@@ -79,7 +79,8 @@ export ACTIVITY_ARN
 # Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
 # loader admits each subpipeline by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
 # The count reads no delivery, and its container has no network to list the captures place, so it is given an empty folder.
-at_once="$(docker run --rm --network none -e LOAD_STORE=hosted -e CAPTURES=/tmp --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
+# The limits may state the lanes: it reads their file in the logs folder.
+at_once="$(docker run --rm --network none -e LOAD_STORE=hosted -e CAPTURES=/tmp -e LOAD_LIMITS -v "$LOGS:$LOGS:ro" --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
 definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
 if [ -n "$machine" ]; then
   sfn update-state-machine --state-machine-arn "$machine" --definition "$definition" >/dev/null

@@ -51,6 +51,13 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   at once, and each step's total under 4 hours
 - [x] Reviews of the two fixes (`reviewer`, three axes) answered (2026-12-22 19:37 ET): GoF leave it; Spec: a real run's frozen inputs name its delivery (read in 27 kept
   bundles of the stopped load), an open run of a delivery is named by every load that leaves it, and the hook logs when it gives up
+- [x] A load on this machine starts the lanes its limits state (2026-12-22 20:08 ET; operator, 2026-12-22: "can we run 16 lanes"): `load.sh` counted the lanes in a
+  container that saw no limits, so it said 8 whatever was set. `test_a_load_starts_the_lanes_its_limits_state` failed first with "1 lanes at
+  once"; the loader image answers 16 with the limits given
+- [ ] The next batch runs with 16 lanes, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
+- [ ] An AWS load's keeper starts no exporter on this machine: `up` there tries one from a copy that lacks the load jobs script
+- [x] Learning → skill, third batch (2026-12-22 20:08 ET): testing, "Writing a test" 2 and "Watchers"; data-operations, `concurrent: true`; load-monitoring, "Where the
+  exporter runs" (#2960). The lanes fix changes no skill: HOSTED-LOADS states the command as it works
 - [x] Learning → skill, second batch (2026-12-22 19:37 ET): load-monitoring, "Where the exporter runs": the hook takes both ways a load starts; data-operations, "What it
   does, in order", 1, and HOSTED-LOADS: open work is the delivery's own, and the merge policy and specs are checked before a commit's first load
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed
