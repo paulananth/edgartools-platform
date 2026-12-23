@@ -66,9 +66,8 @@ do not invent a zero-count result.
 
 ## Removing results a test load posted
 
-A load posts its silver counts whenever the catalog settings are in its environment, so a test load that sourced them leaves results
-on the real catalog's cases. The load's `quality results sent to the catalog: N` line counts the API writes it made, not the results
-stored: a correction of a result adds a write, and an identical replay adds none. Remove only what this load stored:
+A finished load publishes its check counts whenever the catalog settings are in its environment, so a test load that sourced them
+leaves results on the real catalog's cases. Remove only what this load stored:
 
 1. Plan the rules (`catalog.plan`) and, for each planned case, read its results inside the run's time window only
    (`GET /dataQuality/testCases/testCaseResults/{case fqn}?startTs=<from>&endTs=<to>`, the case fqn percent-encoded in full).

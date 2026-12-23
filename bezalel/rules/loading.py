@@ -135,8 +135,8 @@ PREPARED = ("inputs", "prepare")
 
 
 def quality_line(answer: dict) -> str:
-    """What the load's check counts did in the catalog: results sent, and the registered rules that have none."""
-    text = f"  quality results sent to the catalog: {answer['sent']}"
+    """What the run's check counts say: the registered rules with no result, and each rule of a Certified dataset that fails."""
+    text = "  quality results kept"
     if answer.get("note"):
         text += f" ({answer['note']})"
     if answer.get("missing"):
@@ -288,8 +288,8 @@ class Loader:
         if state != "complete":
             raise RunStopped(f"Run {run_id} ended {state}, not complete; its checks: {final['run'].get('checks')}")
         self.say(f"  run {run_id} complete in {round((time.monotonic() - began) / 60, 1)} min")
-        if final.get("catalog_quality"):
-            self.say(quality_line(final["catalog_quality"]))
+        if final.get("quality"):
+            self.say(quality_line(final["quality"]))
         return final
 
     def remove_files(self, run_id: str) -> None:

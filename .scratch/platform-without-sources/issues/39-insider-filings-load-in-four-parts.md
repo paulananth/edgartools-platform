@@ -1,0 +1,35 @@
+# Insider filings load in four parts
+
+Type: task
+Status: open
+Owner: claude
+
+## Question
+
+Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the insider filings, and each has about 150K new ones
+(counted by source, target, key and content on the hosted journal). At the load of 2026-12-17's pace on this Mac (5,929 files: people
+22.7 min, silver 37, filing rows 19.6, trading symbols 6.8) they would take about 9.6, 15.6, 8.3 and 2.9 hours.
+
+## Parts
+
+- [x] Each step's deliveries in four parts of about the same documents (2026-12-22 18:45 ET): 24, 41, 41 and 58 folders, 164 in all, each in one
+  part (`load_jobs.py --list`); `test_a_split_step_loads_every_dated_folder_once.py` holds it for every later day
+- [x] Two parts may run together (2026-12-22 18:45 ET): `test_the_same_rows_delivered_by_two_deliveries_at_once_land_once` (silver) and
+  `test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_each` (mastering) hold it
+- [x] What a bundle spent outside its own run is gone (2026-12-22 18:53 ET): each run built the whole catalog plan (4 to 6 s) and sent its check counts
+  to the catalog, which the next bundle's overwrote and the finished load sends again. From the logs of 2026-12-17, a silver bundle (8
+  results) lost about 100 s, an insider bundle (2) about 50 s, a symbols bundle (0) about 5 s. A run keeps its counts and
+  sends nothing; its report reads its own source (0.03 s for sec.ownership). `test_load_quality_results.py`, 13 passed
+- [x] Reviews (`reviewer`, three axes, both commits) answered (2026-12-22 18:54 ET): GoF leave it; Spec: every folder in one part; a rule of a shared silver
+  table is not in a run's report, and no source may land one (`changed_files._tables` refuses it); one stale sentence corrected
+- [x] One insider filing held in two folders counts once (2026-12-22 18:54 ET): the reader is given the filing's content and no file name, and the tables'
+  primary keys are the accession number with the owner or the line (`silver-owner.yaml`, `silver-line.yaml`)
+- [x] The installed package names the renamed module (2026-12-22 19:00 ET): CI failed 36 installed-package tests with "Forced include not found", since
+  `packages/data-skill/pyproject.toml` still named the earlier file; `uv build` of the package now holds `quality_report.py`
+- [x] Four files of a timing test leave the repository (2026-12-22 19:02 ET): #2955 committed them under `file:/`; they list 512 filings by accession number and
+  folder paths of one machine, with no password, token or database address (searched by pattern). `.gitignore` names the folder, and
+  `git ls-files` holds none. Cause: the test gave a `file://` address where a path was read, and `git add -A` took the folder it made
+- [ ] The operator decides whether main's history is rewritten to drop those four files
+- [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
+  at once, and each step's total under 4 hours
+- [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed

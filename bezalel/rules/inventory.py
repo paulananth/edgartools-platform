@@ -76,6 +76,11 @@ def _core(root: Path, layers: set[str], domains: dict[str, list[str]]) -> dict |
             "mastered_quality_rules": {}}
 
 
+def dataset(path: Path) -> dict:
+    """One source's dataset, from its `source.yaml` alone: its exposure and its tables' domains are the whole inventory's to say."""
+    return _dataset(path, files.load_source(path), set(), {})
+
+
 def _dataset(path: Path, body: dict, layers: set[str], domains: dict[str, list[str]]) -> dict:
     key = path.parent.name
     targets = {name: certified.landed(target) for name, target in ((body.get("bookkeeping") or {}).get("targets") or {}).items()}

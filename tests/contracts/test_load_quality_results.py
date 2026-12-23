@@ -1,31 +1,11 @@
-"""A load's check counts reach the catalog, and a registered rule with no count is named; invented data only."""
+"""A run keeps its check counts for the catalog and names a registered rule with no count; invented data only."""
 from pathlib import Path
 
 from bezalel.bookkeeping.clean import quality
-from bezalel.rules import files, quality_publish
-from tests.contracts.test_catalog_publication import CatalogServer
+from bezalel.rules import files, quality_report
 from tests.support.silver_spec import a_spec
 
 RUN = "00000000-0000-4000-8000-000000000001"
-
-
-class Server(CatalogServer):
-    """The catalog server of the publication test, which also keeps the test results posted to a case."""
-
-    RESULTS = "/dataQuality/testCases/testCaseResults/"
-
-    def __init__(self):
-        super().__init__()
-        self.posted = {}
-
-    def __call__(self, method, path, body=None, params=None):
-        if path.startswith(self.RESULTS):
-            held = self.posted.setdefault(path.split("/")[4], [])
-            if method == "POST":
-                held.append(body)
-                return body
-            return {"data": [row for row in held if params["startTs"] <= row["timestamp"] <= params["endTs"]]}
-        return super().__call__(method, path, body, params)
 
 
 def rules_with_two_checks(tmp_path):
@@ -67,26 +47,12 @@ def test_receipts_become_catalog_results_by_case_name():
     assert (entry["rows_checked"], entry["rows_failed"], entry["on_fail"]) == (10, 3, "flag")
 
 
-def test_a_rule_with_no_result_is_named_and_the_results_that_exist_are_sent(tmp_path):
+def test_a_rule_with_no_result_is_named(tmp_path):
     rules = rules_with_two_checks(tmp_path)
-    server = Server()
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt({"share_not_negative": 3}))], [])
 
-    answer = quality_publish.publish(rules, summary, {"unit_share"}, {"OPENMETADATA_URL": "http://x", "OPENMETADATA_TOKEN": "t"},
-                                     connect=lambda url, token: server)
-
-    assert answer["sent"] == 1
-    assert answer["missing"] == ["unit_share.share_at_most_100"]
-
-
-def test_a_load_with_no_catalog_configured_still_names_the_missing_rule(tmp_path):
-    rules = rules_with_two_checks(tmp_path)
-    summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt({"share_not_negative": 0, "share_at_most_100": 0}))], [])
-
-    answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
-
-    assert answer == {"sent": 0, "missing": [], "certified_failing": [], "certified_missing": [],
-                      "note": "not published: no catalog address and token configured"}
+    assert quality_report.report(rules, "units", summary, {"unit_share"}) == {
+        "missing": ["unit_share.share_at_most_100"], "certified_failing": [], "certified_missing": []}
 
 
 def test_a_rule_that_fails_on_planted_rows_is_a_failed_result_with_its_row_count():
@@ -138,7 +104,7 @@ def test_a_run_keeps_its_check_counts_beside_its_input_manifest_for_a_catalog_th
     items = [{"step": "land_unit_share", "key": "u1", "unit": {"keys": {"silver": "unit_share"}}}]
     monkeypatch.setattr(bookkeeping, "configured_bookkeeping", lambda: book)
 
-    local._tell_catalog(book, RUN, config, items, {("land_unit_share", "u1"): unit}, tmp_path / "no rules here")
+    local._quality(book, RUN, "units", config, items, {("land_unit_share", "u1"): unit}, tmp_path / "no rules here")
     Path(unit["uri"].removeprefix("file://")).unlink()
 
     result, = cli._bookkeeping_quality(RUN)["results"]
@@ -175,7 +141,7 @@ def test_kept_counts_that_cannot_be_read_are_an_error_and_only_missing_ones_are_
         quality.kept(book, RUN)
 
 
-def test_the_run_ends_with_a_note_when_the_catalog_plan_cannot_be_made(tmp_path):
+def test_the_run_ends_with_a_note_when_its_rules_cannot_be_read(tmp_path):
     from types import SimpleNamespace
 
     from bezalel.rules import local
@@ -184,9 +150,9 @@ def test_the_run_ends_with_a_note_when_the_catalog_plan_cannot_be_made(tmp_path)
     items = [{"step": "land_unit_share", "key": "u1", "unit": {"keys": {"silver": "unit_share"}}}]
     book = SimpleNamespace(artifacts=SimpleNamespace(json=lambda ref: receipt({"share_not_negative": 3})))
 
-    answer = local._tell_catalog(book, RUN, config, items, {("land_unit_share", "u1"): {}}, tmp_path / "no rules here")
+    answer = local._quality(book, RUN, "units", config, items, {("land_unit_share", "u1"): {}}, tmp_path / "no rules here")
 
-    assert answer["sent"] == 0 and answer["note"].startswith("not published")
+    assert answer["note"].startswith("no report")
 
 
 def test_a_merge_receipt_gives_one_result_for_each_mastered_record_rule_with_its_row_count():
@@ -233,7 +199,7 @@ def test_the_report_names_a_certified_dataset_rule_that_fails_with_its_action_an
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt(
         {"share_not_negative": 3, "share_at_most_100": 0}))], [])
 
-    answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
+    answer = quality_report.report(rules, "units", summary, {"unit_share"})
 
     assert answer["certified_failing"] == [
         {"rule": "unit_share.share_not_negative", "failure_action": "flag", "rows_failed": 3}]
@@ -244,7 +210,7 @@ def test_a_dataset_that_is_not_certified_is_not_in_the_report(tmp_path):
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt(
         {"share_not_negative": 3, "share_at_most_100": 0}))], [])
 
-    assert quality_publish.publish(rules, summary, {"unit_share"}, {})["certified_failing"] == []
+    assert quality_report.report(rules, "units", summary, {"unit_share"})["certified_failing"] == []
 
 
 def test_the_report_names_a_certified_dataset_rule_that_has_no_result(tmp_path):
@@ -255,6 +221,6 @@ def test_the_report_names_a_certified_dataset_rule_that_has_no_result(tmp_path):
             "tables": ["unit_share"]}}))
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt({"share_not_negative": 0}))], [])
 
-    answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
+    answer = quality_report.report(rules, "units", summary, {"unit_share"})
 
     assert answer["certified_missing"] == ["unit_share.share_at_most_100"]

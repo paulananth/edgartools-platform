@@ -41,7 +41,9 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
 2. **Measure, never guess.** `scripts/dev/run_sample.py` says what limits a run (processor, disk, client or database);
    data-operations' `scripts/profile_load.py` gives each step's share and then the statement ([measure a slow
    load](../data-operations/SKILL.md#while-a-load-runs)); hosted locks, sessions and costly statements come from
-   [database-monitoring](../database-monitoring/SKILL.md#reading-a-stuck-or-slow-step).
+   [database-monitoring](../database-monitoring/SKILL.md#reading-a-stuck-or-slow-step). Compare each run's own time (Bookkeeping's
+   start to completion) with the time its driver logs for it: the difference is work around the run, such as telling another
+   service, which no step's profile shows. Work whose result the next run overwrites is done once, after the load.
 3. **Take two readings at two sizes.** A time that grows with the store while the new work does not is repeated work;
    a time that grows when runs go side by side is contention.
 4. **Fix in this order**, and stop when the number is met:

@@ -33,4 +33,7 @@ changed: "skip and load only the new files 7 wastes analysis if design doesnt su
   so a test holds that no two targets of a source take the same steps (125 configured targets, none do); a fingerprint whose run is not held loads again
 - [ ] The subpipelines whose rules changed since the last hosted load are listed with the time a forced load of them takes, and the
   operator names which to force
+  - [ ] `ncen-adviser` and `ncen-fund-adviser-silver` forced after the main load: CRD numbers without leading zeros, 8 files, under 30 minutes
+    (estimated); operator, 2026-12-22: "agreed"
+  - [ ] `adv-mastering`: the LEI and name rule, about 24 minutes (estimated); to be put to the operator
 - [x] Learning → skill (2026-12-22 18:38 ET): change-journal, "Skipping and forcing"; mdm-engineering REFINING-RULES
