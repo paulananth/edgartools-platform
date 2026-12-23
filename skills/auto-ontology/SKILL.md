@@ -230,7 +230,7 @@ descriptions only; a table or column description is written once, when its row i
 **Feed a running AutoOntology** with one command, from a checkout with the rules assembled:
 
 ```sh
-export PYTHONPATH=.; run() { uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed-apply.py "$@"; }
+export PYTHONPATH=.; run() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/catalog-feed-apply.py "$@"; }
 run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
 run feed --schema <schema>   # backs up, writes the definitions, reads them back
 run restore <backup>         # puts a backup's descriptions back
@@ -264,7 +264,7 @@ and RDM tables (the inventory defines none), and a column no term carries gains 
 **Plan only** (no request), from a saved native export; the report names every table and column left out:
 
 ```sh
-uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
+uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
 ```
 
 ## Qualify an import on a throwaway stack

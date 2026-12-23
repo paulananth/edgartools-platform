@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Feed AutoOntology the inventory's definitions of the Certified tables; plan with no request.
 
-Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml python.
+Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python.
 
 AutoOntology writes its own term and column descriptions with a model unless it is given them, so its export is the document to
 feed: `overlay` takes the exported native model file and the inventory and returns the model with each Certified table's term and
@@ -56,15 +56,16 @@ def described(rules, schema):
 
     from bezalel.database_connections import store_engine
     from bezalel.gold.views import CONFIG, code_set_views
+    from bezalel.rdm.store import RDM
     from bezalel.rules import files
 
     try:
         engine = store_engine("rdm")
-        code_set = sa.table("code_set", *(sa.column(each) for each in ("code_set", "name", "definition", "authority")),
-                            schema="rdm")
-        with engine.connect() as store:
-            held = {row["code_set"]: dict(row) for row in store.execute(sa.select(code_set)).mappings()}
-        comments = {each["name"]: each.get("comment") for each in sa.inspect(engine).get_columns("published_code", schema="rdm")}
+        rdm = RDM(engine)
+        held = {row["code_set"]: row for row in rdm.code_sets()}
+        schema_of_rdm = rdm.tables["code_set"].schema  # none on a store without schemas
+        comments = {each["name"]: each.get("comment")
+                    for each in sa.inspect(engine).get_columns("published_code", schema=schema_of_rdm)}
     except sa.exc.SQLAlchemyError as error:  # its message quotes the address
         sys.exit(f"RDM could not be read: {type(error).__name__}")
     return reference_datasets(code_set_views(files.combined(CONFIG), rules), held, comments)

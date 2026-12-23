@@ -16,6 +16,7 @@ Blocked by: none
   - [x] One rebuild path, `reload_rdm.py`, records everything and reports a clear run's progress; `test_a_code_list_says_what_it_is.py` failed first (no `progress`, no `reference_datasets`) (2026-12-23 08:43 ET)
   - [ ] The hosted RDM's blank rows filled from the same words, counted before and after
   - [ ] `feed --schema reference` run, and the two questions asked again
+  - [ ] The RDM read of the feed tested on more than one store
 - [ ] A count on `mdm.mastering_record` timed out: an engine table the context layer does not hold. The probe leaves engine tables out, and a test says so
 - [ ] Values, duplicates and links are not tested by these questions: the declared joins' unfound rows counted (`semantic_views.py check`), and the load's own quality results read for the failing rules
 - [ ] 2,505 of the 2,988 questions are not yet asked: asked in batches beside no load

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the inventory's definitions into a running AutoOntology, or put a backup back; read back what it holds.
 
-Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml python.
+Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python.
 
   token     sign in at hidden prompts and save an API token that expires (7 days by default) in a private file
   feed      save a backup, write the definitions `catalog-feed.py` plans, read them back

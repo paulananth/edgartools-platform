@@ -15,4 +15,5 @@ invented systems of records".
 - [ ] The captured files: find which are held on one machine only, and put each where a load on an empty store reads it
 - [ ] Steward decisions and golden record ids live only in MDM: show the backup and a restore keep them, or say what a rebuild loses (database-administration)
 - [ ] The code sets' words are in RDM and in `reload_rdm.py`, which a rebuild reads: a test or check that the two agree
+- [ ] A hosted rebuild run again under the same run id stops at its first completed code set (a completed unit cannot move back): skip the report for a set already held
 - [ ] Learning → skill: data-platform, "Before anything new is created"

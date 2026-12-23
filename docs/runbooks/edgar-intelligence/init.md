@@ -77,7 +77,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    for the mirror; `rdm.published_code` is filled each time a version is published (step 4 publishes them), never edited.
 4. **RDM codes.** With `worker.env` sourced, `uv run python scripts/dev/reload_rdm.py`
    ([Reload RDM](../../../skills/data-operations/OPERATIONALIZE.md#reload-rdm-from-the-published-code-sets); no approval is asked).
-   A second run changes nothing. A half-reloaded version cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
+   A second run changes nothing, and stops at a version held but not published as its pin. Such a version cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
    Done when `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
 5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `bezalel rules init` (its `--registrar-role`, `rules_governance`, may add to
    the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to

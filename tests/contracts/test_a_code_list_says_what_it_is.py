@@ -24,9 +24,6 @@ class Rebuilt:
     def __init__(self, published):
         self.published, self.drafted = published, {}
 
-    def describe(self, code_set, version=None):
-        raise KeyError(code_set)
-
     def draft(self, code_set, version, codes, **rest):
         self.drafted[code_set["code_set"]] = code_set
 
@@ -43,7 +40,7 @@ class Rebuilt:
 def test_a_rebuild_records_what_every_published_code_set_is_and_reports_each(monkeypatch):
     reload = loaded("scripts/dev/reload_rdm.py")
     store, reported = Rebuilt(reload.PUBLISHED), []
-    monkeypatch.setattr(reload, "held", lambda rdm, code_set, version: False)
+    monkeypatch.setattr(reload, "held", lambda rdm, code_set, version, pin: False)
     monkeypatch.setattr(reload, "RDM", lambda engine: store)
     monkeypatch.setattr(reload, "store_engine", lambda name: None)
     monkeypatch.setattr(reload, "progress", lambda run: lambda what, state: reported.append((what, state)))
@@ -54,6 +51,43 @@ def test_a_rebuild_records_what_every_published_code_set_is_and_reports_each(mon
     assert set(store.drafted) == published
     assert all(each["definition"].strip() and each["authority"].strip() for each in store.drafted.values())
     assert {what for what, state in reported if state == "completed"} == published
+
+
+def test_a_rebuild_that_stops_reports_the_code_set_it_stopped_at(monkeypatch):
+    reload = loaded("scripts/dev/reload_rdm.py")
+
+    class Refusing(Rebuilt):
+        def draft(self, code_set, version, codes, **rest):
+            raise RuntimeError("invented refusal")
+
+    reported = []
+    monkeypatch.setattr(reload, "held", lambda rdm, code_set, version, pin: False)
+    monkeypatch.setattr(reload, "RDM", lambda engine: Refusing(reload.PUBLISHED))
+    monkeypatch.setattr(reload, "store_engine", lambda name: None)
+    monkeypatch.setattr(reload, "progress", lambda run: lambda what, state: reported.append((what, state)))
+
+    with pytest.raises(RuntimeError):
+        reload.main(progress_run_id="invented-run")
+
+    assert reported == [(reload.ORDER[0], "running"), (reload.ORDER[0], "failed")]
+
+
+def test_a_rerun_over_a_half_loaded_code_set_stops_and_does_not_report_it_restored(monkeypatch):
+    reload = loaded("scripts/dev/reload_rdm.py")
+
+    class Drafted(Rebuilt):
+        def version(self, code_set, version):
+            return {"status": "approved", "sha256": "0" * 64}
+
+    reported = []
+    monkeypatch.setattr(reload, "RDM", lambda engine: Drafted(reload.PUBLISHED))
+    monkeypatch.setattr(reload, "store_engine", lambda name: None)
+    monkeypatch.setattr(reload, "progress", lambda run: lambda what, state: reported.append((what, state)))
+
+    with pytest.raises(reload.Blocked, match="not published as its pin"):
+        reload.main(progress_run_id="invented-run")
+
+    assert reported == [(reload.ORDER[0], "running"), (reload.ORDER[0], "failed")]
 
 
 def test_the_feed_describes_a_reference_view_from_what_rdm_holds():

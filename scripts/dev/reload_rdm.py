@@ -223,11 +223,15 @@ def next_draft(code_set: str, version: str, added: list[dict]) -> dict:
             **draft_of(code_set, version, rows, previous)}
 
 
-def held(rdm: RDM, code_set: str, version: str) -> bool:
+def held(rdm: RDM, code_set: str, version: str, pin: str) -> bool:
+    """Whether the store holds this version published as its pin; a version held any other way stops the reload."""
     try:
-        rdm.version(code_set, version)
+        row = rdm.version(code_set, version)
     except Blocked:
         return False
+    if row["status"] != "published" or row["sha256"] != pin:
+        raise Blocked(f"{code_set} {version} is held but not published as its pin: drop the rdm schema and reload "
+                      "(init runbook, step 4)")
     return True
 
 
@@ -269,7 +273,7 @@ def reload(rdm, code_set: str) -> list[tuple]:
         pin = json.loads((folder / "pin.json").read_text())["sha256"]
         if hashlib.sha256(data).hexdigest() != pin:
             raise Blocked(f"{code_set} {version}: the repository's file is not its pin")
-        if held(rdm, code_set, version):
+        if held(rdm, code_set, version, pin):
             previous = version
             continue
         created_by, first_words = words["versions"][version]
@@ -315,4 +319,10 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--progress-run-id", help="Publish code-set progress to a hosted clear run")
-    sys.exit(main(parser.parse_args().progress_run_id))
+    from sqlalchemy.exc import SQLAlchemyError
+
+    run_id = parser.parse_args().progress_run_id
+    try:
+        sys.exit(main(run_id))
+    except SQLAlchemyError as error:  # its message quotes the address
+        sys.exit(f"RDM could not be reloaded: {type(error).__name__}")
