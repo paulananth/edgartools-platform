@@ -21,7 +21,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [ ] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; row counts per entity type equal before and after
 - [ ] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked
 - [x] The code list `mdm-kinds` is `entity-types` and its view `ref_entity_types` (operator's choice, "ref_entity_types (Recommended)"); contract and architecture tests pass (2026-12-23 10:32 ET)
-- [ ] The hosted store holds `entity-types` and no `mdm-kinds`: publish, retire, views, Gold, mirror, AutoOntology. `reload_rdm.py`, `rdm retire mdm-kinds 1`, `rdm reference`, mirror refresh, Gold build, drop the old Gold view by hand (nothing drops it), AutoOntology sync, feed and views. Retiring keeps the empty `code_set` row; only "Rebuild RDM alone" removes it
+- [x] The hosted store holds `entity-types` and no `mdm-kinds`: RDM rebuilt from git ("Yes for both", 2026-12-23 10:39 ET); 14 versions, 7,866 codes, both readers read 14 views, mirror 101 tables replicating, `REF_ENTITY_TYPES` 7 rows, `REF_MDM_KINDS` dropped, AutoOntology verify passed (2026-12-23 11:36 ET)
 - [x] Skill rule "never a nonsense or a common name" in data-modeling NAMING.md, read back in the file; contract and architecture tests pass (2026-12-23 10:32 ET)
 - [ ] **Names that are nonsense or say nothing** (139 tables and views checked on the hosted store, 2026-12-23; operator: "Note every one of the changes and start"):
   - [x] `company_split` is `stock_split`; split build tests pass on two stores (6 each), contract and architecture tests pass (2026-12-23 11:18 ET)
@@ -33,5 +33,10 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [ ] `report_filing`: a name to be approved, since it holds periodic, current and ownership reports ("periodic report filing" would not fit the ownership ones)
   - [ ] `fund_adviser_listed_17b` and `fund_adviser_listed_18b`: the form's wording for items A.17(b) and A.18(b) of Schedule D 7.B(1), then a name each, approved
   - [ ] Operator's call, not a change yet: the `ncen_`, `nport_` and `adv_` form-code prefixes; the platform tables `build_checkpoint`, `changed_partition`, `table_context`, `table_spec` in `silver`
-  - [ ] The hosted store renamed once by its owner for each renamed table, with its spec registration, the mirror (out and back), Gold and AutoOntology, row counts equal before and after
+  - [ ] The hosted store changed for the two renamed tables, with no load running, from the merged commit (the plain rename of a table does not work: the store refuses a table with no registered spec):
+    - [ ] Register the new tables (`deploy-silver.sh`, deployer file) and deploy the new loader image in the same window
+    - [ ] Mirror: remove the two old tables and add the two new ones (an `alter` with removals, not `--add-only`); read it back
+    - [ ] Fill: `silver derive` for `stock_split` (rebuilds line items for every company); run `ncen-fund-security-silver` for `ncen_fund_security`
+    - [ ] Row counts equal, old against new; then remove the old tables, their spec rows and their queued change rows
+    - [ ] AutoOntology synced; the same on the shared local store
 - [ ] Learning → skill

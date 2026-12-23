@@ -550,7 +550,7 @@ subpipelines:
   target: ncen_fund_rights_offering
   minutes: 30
   attempts: 3
-- name: ncen-fund-security-item-silver
+- name: ncen-fund-security-silver
   source: sec.ncen.fund
   target: ncen_fund_security
   minutes: 30
