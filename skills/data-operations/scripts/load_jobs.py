@@ -101,6 +101,13 @@ def input_names(subpipeline: dict, held: dict) -> list[str]:
     return [wanted] if isinstance(wanted, str) else wanted
 
 
+@functools.cache
+def parsed(text: str):
+    """What a source's YAML file states, parsed once a process by the C parser where PyYAML has it: a load has thousands of
+    deliveries, each reading its source's files, and every lane reads them before it takes work. Read it, never change it."""
+    return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+
+
 def resolve_input(subpipeline: dict, sources: Path) -> dict:
     """The subpipeline with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the subpipeline
     names with `input` (a name, or a list of names), else every one, in that order. An input is one folder (`folder`), or every
@@ -113,7 +120,7 @@ def resolve_input(subpipeline: dict, sources: Path) -> dict:
     path = sources / subpipeline["source"] / "inputs.yaml"
     held = {}
     if path.exists():
-        held = (yaml.safe_load(path.read_text()) or {}).get("inputs") or {}
+        held = (parsed(path.read_text()) or {}).get("inputs") or {}
     if not held:
         raise ValueError(f"{subpipeline['name']}: names no input, and {subpipeline['source']} holds none")
     names = input_names(subpipeline, held)
@@ -195,7 +202,7 @@ def taken(facts: dict, subpipeline: dict, sources: Path) -> dict:
     """The facts of a file that the subpipeline's target declares (`run: {facts: [...]}`): two targets of one file take different ones."""
     if not facts:
         return {}
-    targets = (yaml.safe_load((sources / subpipeline["source"] / "source.yaml").read_text()).get("bookkeeping") or {}).get("targets") or {}
+    targets = (parsed((sources / subpipeline["source"] / "source.yaml").read_text()).get("bookkeeping") or {}).get("targets") or {}
     declared = ((targets.get(subpipeline["target"]) or {}).get("run") or {}).get("facts") or []
     return {name: value for name, value in facts.items() if name in declared}
 

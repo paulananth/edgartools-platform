@@ -64,11 +64,17 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] The dashboard shows how far a running step is (2026-12-22 20:29 ET; operator, 2026-12-22: "nothing is showing as done in graffana"): the Done tile counts whole steps, and
   the bundles read were those of the one day a step is at, so they started again each day. Running now has Done %, over all the step's
   deliveries; `test_a_running_step_shows_how_far_it_is.py`. Rule in load-monitoring, "The design"
+- [x] A lane reads the load jobs in under a second (2026-12-22 21:07 ET; operator, 2026-12-22: "why the delay find the root cause", "run through 7 waste analysis before
+  the fix"): one read took 35 s in the worker, since each of 2,004 deliveries parsed its source's whole file again (1,818 parses of 31 files), and a
+  lane reads it at its start and before each step it takes. Each file is parsed once a process, by the C parser: 0.3 s measured in the worker.
+  `test_a_load_reads_each_source_file_once.py` failed first with 62 parses for 2. Seven wastes: no settings passed between callers and no change to
+  how lanes open
 - [ ] The next batch runs with the lanes it opens itself, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
 - [ ] An AWS load's keeper starts no exporter on this machine: `up` there tries one from a copy that lacks the load jobs script
 - [x] Reviews of the dynamic lanes (`risky-reviewer`): Standards (2026-12-22 20:29 ET): six wording and test findings fixed; GoF: leave it; Spec: a forced load has one time for
   every lane, a cap shares the workers over the lanes it allows, a lane opens to record what a broken one left blocked, and a failed heartbeat fails no slot. The real worker, state machine and queue
   on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
+- [x] Learning → skill, fifth batch (2026-12-22 21:07 ET): none: the cause was one repeated parse, held by its test
 - [x] Learning → skill, fourth batch (2026-12-22 20:29 ET): data-operations, HOSTED-LOADS, "How a load behaves" (the lanes follow the machine all through a load) and
   "Adjusting a running load" (`lanes` is a cap, `load_scale.py` raises it)
 - [x] Learning → skill, third batch (2026-12-22 20:08 ET): testing, "Writing a test" 2 and "Watchers"; data-operations, `concurrent: true`; load-monitoring, "Where the
