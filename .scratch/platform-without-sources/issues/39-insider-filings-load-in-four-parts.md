@@ -48,7 +48,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   the keeper copies what it reads, and the tests start the script itself: `test_a_load_started_on_this_machine_brings_the_monitor_up` and
   `test_the_keeper_runs_its_own_copy_of_the_monitor` failed first. The hook was then run on the live dashboard
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
-  at once, and each step's total under 4 hours
+  at once, and each step's total under 4 hours. Read at 2026-12-22 21:39 ET: the four mastering parts took 36 to 54 min each, 4 mastering and 4 silver parts
+  ran at once, and all 8 silver and filing-row parts run now; their totals and the trading-symbol parts are still to read
 - [x] Reviews of the two fixes (`reviewer`, three axes) answered (2026-12-22 19:37 ET): GoF leave it; Spec: a real run's frozen inputs name its delivery (read in 27 kept
   bundles of the stopped load), an open run of a delivery is named by every load that leaves it, and the hook logs when it gives up
 - [x] A load on this machine starts the lanes its limits state (2026-12-22 20:08 ET; operator, 2026-12-22: "can we run 16 lanes"): `load.sh` counted the lanes in a
@@ -69,13 +70,19 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   lane reads it at its start and before each step it takes. Each file is parsed once a process, by the C parser: 0.3 s measured in the worker.
   `test_a_load_reads_each_source_file_once.py` failed first with 62 parses for 2. Seven wastes: no settings passed between callers and no change to
   how lanes open
-- [ ] The next batch runs with the lanes it opens itself, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
-- [ ] An AWS load's keeper starts no exporter on this machine: `up` there tries one from a copy that lacks the load jobs script
+- [x] The batch started at 20:54 ET runs with the lanes it opens itself, read against 8 lanes (2026-12-22 21:39 ET): 15 lanes, container 1.9 to 2.4 of 5.85 GB (1.2
+  at 8), 6 to 7 of 8 cores (2 at 8), Mac swap close to full. A silver bundle took 0.72 to 0.90 min against 0.52 to 0.53 at 8 lanes, on 2 to 6
+  bundles a part: the processor is the limit, so more lanes do not shorten a step here
+- [x] An AWS load's keeper starts no exporter on this machine (2026-12-22 21:39 ET): `up` starts one only when Prometheus reads this machine's.
+  `test_a_monitor_reading_an_aws_load_starts_no_exporter.py` failed first with one started for an AWS address
+- [ ] The keeper brings a stopped monitor up for an AWS load: it names the target before `up`, and naming needs the running container (read in
+  the code, not run)
 - [x] Reviews of the dynamic lanes (`risky-reviewer`): Standards (2026-12-22 20:29 ET): six wording and test findings fixed; GoF: leave it; Spec: a forced load has one time for
   every lane, a cap shares the workers over the lanes it allows, a lane opens to record what a broken one left blocked, and a failed heartbeat fails no slot. The real worker, state machine and queue
   on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
 - [ ] The next batch, under a new `RUN`, takes `company-facts-part-8` again before `finish`, on an image holding
   ticket 40: its new delivery was refused under `local-20261222`
+- [x] Learning → skill, sixth batch (2026-12-22 21:39 ET): load-monitoring, "Where the exporter runs": no host exporter while Prometheus reads a load on AWS
 - [x] Learning → skill, fifth batch (2026-12-22 21:07 ET): none: the cause was one repeated parse, held by its test
 - [x] Learning → skill, fourth batch (2026-12-22 20:29 ET): data-operations, HOSTED-LOADS, "How a load behaves" (the lanes follow the machine all through a load) and
   "Adjusting a running load" (`lanes` is a cap, `load_scale.py` raises it)
