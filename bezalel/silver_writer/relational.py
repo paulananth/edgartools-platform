@@ -34,15 +34,19 @@ REFUSAL_CLASSES = {
 }
 
 
-def delivery_refusal(table: str, exc: Exception) -> str:
+class Contended(Blocked):
+    """The database ended a delivery for one that changed the same rows at once: nothing of it landed."""
+
+
+def delivery_refusal(table: str, exc: Exception) -> Blocked:
     """Why a delivery failed in the database, by its SQLSTATE class; a refusal of another class says only its code."""
     orig = getattr(exc, "orig", None)
     if isinstance(orig, Blocked):
-        return f"silver.{table}: a value is not its column's type or a storage constraint refused the delivery: {orig}"
+        return Blocked(f"silver.{table}: a value is not its column's type or a storage constraint refused the delivery: {orig}")
     code = str(getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None) or "")
     if code in ("40P01", "40001"):  # a deadlock or a serialization failure
-        return f"silver.{table}: another delivery changed the same rows at once; deliver again"
-    return f"silver.{table}: {REFUSAL_CLASSES.get(code[:2], 'the database refused the delivery')}{refusal(exc)}"
+        return Contended(f"silver.{table}: another delivery changed the same rows at once; deliver again")
+    return Blocked(f"silver.{table}: {REFUSAL_CLASSES.get(code[:2], 'the database refused the delivery')}{refusal(exc)}")
 
 
 def lock(conn, spec):
@@ -196,7 +200,7 @@ class DatabaseSink:
                 finally:
                     conn.execute(delete(stage))
         except (DBAPIError, StatementError) as exc:
-            raise Blocked(delivery_refusal(spec["table"], exc)) from None
+            raise delivery_refusal(spec["table"], exc) from None
         return {"table": spec["table"], "rows": count, "inserted": inserted, "changed": changed,
                 "deleted": deleted, "change": recorded}
 
@@ -325,5 +329,5 @@ class DatabaseSink:
                     counts["deleted"] = remove_absent(conn, delivered)
                 recorded = changes.record(conn) if changes else None
         except (DBAPIError, StatementError) as exc:
-            raise Blocked(delivery_refusal(spec["table"], exc)) from None
+            raise delivery_refusal(spec["table"], exc) from None
         return {"table": spec["table"], **counts, "change": recorded}

@@ -14,6 +14,8 @@ for that is landed in several deliveries.
 from __future__ import annotations
 
 import os
+import random
+import time
 from pathlib import Path
 from typing import Iterable
 
@@ -22,7 +24,11 @@ from bezalel.control_contract import Blocked
 
 from . import checks
 from . import results as quality_results
+from .relational import Contended
 from .sink import Sink
+
+
+DELIVERIES = 5  # how often one delivery is sent before another writing the same rows stops it
 
 
 def land(sink: Sink, table: str, records: Iterable[dict], results: Path | None = None, *,
@@ -52,9 +58,19 @@ def land(sink: Sink, table: str, records: Iterable[dict], results: Path | None =
             yield record
 
     # A check reads the whole delivery; a table with none is written as its records arrive.
-    rows, quality = checks.run(spec, list(known())) if spec.get("dq_checks") else (known(), {})
+    checked, quality = checks.run(spec, list(known())) if spec.get("dq_checks") else (None, {})
     results = (results or os.environ.get(quality_results.ENVIRONMENT)) if record_quality_results else None
     if quality and results:
         quality_results.record(Path(results), table, quality)
-    result = sink.write(spec, rows, within)
+    # A delivery the database ended for another writing the same rows landed nothing: it is sent again, when its records can
+    # be read again (a generator's cannot).
+    attempts = DELIVERIES if iter(records) is not records else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            result = sink.write(spec, known() if checked is None else checked, within)
+            break
+        except Contended:
+            if attempt == attempts:
+                raise
+            time.sleep(random.uniform(0, attempt))
     return {**result, **({"quality": quality} if quality else {})}

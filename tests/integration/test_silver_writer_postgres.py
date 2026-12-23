@@ -505,6 +505,35 @@ def test_two_deliveries_changing_the_same_rows_in_opposite_orders_refuse_the_one
     assert table(runtime)[1]["amount"] == 21 and table(runtime)[2]["amount"] == 20  # the other merge's rows stand
 
 
+def test_a_delivery_the_database_ends_for_a_deadlock_is_delivered_again(stores):
+    """Two parts of a load writing the same rows: the one the database ends is sent again, and neither part stops."""
+    import threading
+
+    owner, runtime = stores
+    silver.register(owner, visit_spec(load_mode="upsert"), runtime_role=RUNTIME)
+    sink = PostgresSink(runtime)
+    sink.write(sink.spec("visit"), visits()[:2])
+    other = runtime.connect()
+    other_tx = other.begin()
+    other.execute(text('UPDATE silver."visit" SET amount = 20 WHERE visit_id = 2'))
+    results = {}
+
+    def deliver():
+        results["a"] = land(sink, "visit", visits((1, "amount", "11"), (2, "amount", "12"))[:2])
+
+    delivery = threading.Thread(target=deliver)
+    delivery.start()
+    try:
+        assert _waits_on_a_lock(runtime, "UPDATE silver"), "the delivery did not wait for the row the other merge holds"
+        other.execute(text('UPDATE silver."visit" SET amount = 21 WHERE visit_id = 1'))
+        other_tx.commit()
+    finally:
+        other.close()
+        delivery.join(30)
+    assert results["a"]["changed"] == 2
+    assert [table(runtime)[key]["amount"] for key in (1, 2)] == [11, 12]
+
+
 def _many_visits(count):
     return [{"visit_id": n, "member_id": "a", "amount": "1", "visited_on": "2026-10-01", "tags": None} for n in range(1, count + 1)]
 
