@@ -54,15 +54,15 @@ def _contracts() -> dict[str, dict]:
 
 def identifiers(cases: dict) -> Iterator[Result]:
     """Each identifier type: what it keeps, what it refuses and why, and which values it takes as the same."""
-    for name, entity_type in sorted(TYPES.items()):
+    for name, identifier_type in sorted(TYPES.items()):
         case = cases.get(name) or {}
 
         def key(value):
-            kept = entity_type.refusal(value)[0]
-            return entity_type.normalize(kept) if entity_type.normalizer_name else kept
+            kept = identifier_type.refusal(value)[0]
+            return identifier_type.normalize(kept) if identifier_type.normalizer_name else kept
 
-        answers = [((kept, None), entity_type.refusal(raw)) for raw, kept in case.get("kept") or []]
-        answers += [(reason, entity_type.refusal(raw)[1]) for raw, reason in case.get("refused") or []]
+        answers = [((kept, None), identifier_type.refusal(raw)) for raw, kept in case.get("kept") or []]
+        answers += [(reason, identifier_type.refusal(raw)[1]) for raw, reason in case.get("refused") or []]
         answers += [(f"{one} and {other} the same: {same}", f"{one} and {other} the same: {key(one) == key(other)}")
                     for same, pairs in ((True, case.get("same") or []), (False, case.get("different") or []))
                     for one, other in pairs]

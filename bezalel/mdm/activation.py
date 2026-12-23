@@ -440,7 +440,7 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
 
 
 # The ids an exact-name rule may rest on: every declared id made from words (`rules/identifiers/`, `made_from`).
-EXACT_NAME_KEYS = frozenset(entity_type.format for entity_type in TYPES.values() if entity_type.normalizer_name is None)
+EXACT_NAME_KEYS = frozenset(identifier_type.format for identifier_type in TYPES.values() if identifier_type.normalizer_name is None)
 
 
 def check_exact_name_rule(entity_type: str, rule: dict, entity_types: dict) -> None:

@@ -15,16 +15,16 @@ source with several kinds of part is several parts.
 | A published reference table | RDM when other records take a meaning from its codes, silver when it is only looked up | A link key, or none |
 | Run bookkeeping (what was captured, when) | Bookkeeping or the Change Journal, not a source | None |
 
-- **An event is never a master.** Its table holds its own facts (its entity type, dates and document names) keyed by its own
+- **An event is never a master.** Its table holds its own facts (its kind, dates and document names) keyed by its own
   identifier and the key of each master it names; a record naming several masters is one row each. A table of a
   document's content is its own part with its own link.
 - **An id an MDM master issues is never stored on a silver row.** A master field lives on its master only, so a later
   merge that changes the master cannot leave a row pointing at a stale id.
 - **A part that needs no request of its own** (rows read from files another source already captures) takes those
   captured files as its input and adds no capture step.
-- **A list of entity types is data.** A source of several kinds of event takes them as a list in its reading, so adding one is
+- **A list of kinds is data.** A source of several kinds of event takes them as a list in its reading, so adding one is
   a line and one test, never a copy of the source.
-- **A family of entity types is one pattern.** Where the provider names entity types with variants (an amendment, a transition or
+- **A family of kinds is one pattern.** Where the provider names kinds with variants (an amendment, a transition or
   an older form), the reading selects them with one pattern and records the family and the amendment as columns; the
   proof counts the reading's rows on real captured files against an independent count of the same files.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a

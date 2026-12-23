@@ -1,5 +1,5 @@
 # Settings of the agent context command (`bezalel context`, profiling ticket 05). What each
-# kind and relationship type means is its code's definition in RDM (entity-types, mdm-relationship-types).
+# entity type and relationship type means is its code's definition in RDM (entity-types, mdm-relationship-types).
 #
 # Not part of the Mastering Policy: nothing here changes what MDM decides, so
 # an edit is a reviewed PR, not a new policy version.

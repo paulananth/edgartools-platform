@@ -86,7 +86,7 @@ STORES = {
 
 
 def store_for(subject: str) -> Store:
-    """A master kind or `relationship` is MDM's, `silver` is the silver schema's; any other subject is a code set."""
+    """A master entity type or `relationship` is MDM's, `silver` is the silver schema's; any other subject is a code set."""
     from bezalel.rules.files import context_subjects
 
     if subject == "silver":

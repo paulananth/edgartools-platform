@@ -49,7 +49,7 @@ def _declared(kind: IdentifierType):
 
 
 # The named formats, read by identifiers, record keys and registration alike: every one a declared identifier type.
-FORMATS = {entity_type.format: _declared(entity_type) for entity_type in TYPES.values()}
+FORMATS = {identifier_type.format: _declared(identifier_type) for identifier_type in TYPES.values()}
 
 
 def format_value(item, format_name=None):

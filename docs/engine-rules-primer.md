@@ -489,7 +489,7 @@ that fold into periods. Role profiles carry role/authority/registration,
 jurisdiction, dates and fields; they do not create new identities automatically.
 
 The Mastering Policy pins the RDM `mdm-relationship-types` version. Its codes
-govern allowed kinds/profiles, hierarchy/cycle behavior, one-parent constraints,
+govern allowed entity types/profiles, hierarchy/cycle behavior, one-parent constraints,
 ultimate-parent and capacity semantics. A type declaration is not evidence that
 a relationship exists.
 

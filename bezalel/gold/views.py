@@ -72,9 +72,9 @@ def mark_masked(config: dict) -> None:
             item["masked"] = [c for c in item.get("measures", []) + item.get("carry", []) if c in sensitive]
             keys, values, names = config.get("masked_source_keys"), config.get("masked_identifier_values"), {c["name"] for c in columns}
             if keys and {keys["kind"], keys["key"]} <= names:
-                item["masked_by_kind"] = {"column": keys["key"], "kind": keys["kind"], "kinds": sorted(keys["kinds"])}
+                item["masked_by_entity_type"] = {"column": keys["key"], "kind": keys["kind"], "kinds": sorted(keys["kinds"])}
             elif values and {values["namespace"], values["value"]} <= names:
-                item["masked_by_kind"] = {"column": values["value"], "kind": values["namespace"],
+                item["masked_by_entity_type"] = {"column": values["value"], "kind": values["namespace"],
                                           "kinds": sorted(config["masked_identifiers"])}
 
 
@@ -146,7 +146,7 @@ class Context:
     def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False,
                by_entity_type: dict | None = None) -> str:
         """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value, and
-        so does `by_kind`'s column on a row whose entity type (or namespace) it names, or names none."""
+        so does `by_entity_type`'s column on a row whose entity type (or namespace) it names, or names none."""
         written = f"{row}.{self.dialect['column'](name)}"
         called = renamed[name] if renamed and name in renamed else None
         if masked:
@@ -337,7 +337,7 @@ def in_scope(link: dict, ctx: Context, row: str, alias: str, master_id: str) -> 
 def render_fact(item: dict, ctx: Context) -> str:
     """One row per silver row. Each link finds its master by a join on the row's source key, then resolves through
     the master view, so a merged-away id finds its survivor."""
-    renamed, by_entity_type = ctx.source_names(item), item.get("masked_by_kind")
+    renamed, by_entity_type = ctx.source_names(item), item.get("masked_by_entity_type")
     select, joins = [ctx.column(c, renamed=renamed, by_entity_type=by_entity_type) for c in item["key"]], []
     for n, link in enumerate(item.get("links", [])):
         alias = f"m{n}"

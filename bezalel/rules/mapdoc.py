@@ -226,7 +226,7 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
                     "Can it change", "Rules path"]]
     critical = [["Dataset", "MDM field", "Test", "When it fails", "Rules path"]]
     quality = [["Dataset", "Id", "Fix or check", "What it does", "Reads", "When it fails", "Rules path"]]
-    wins = [["Kind", "MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
+    wins = [["Entity type", "MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
     from bezalel.mdm.activation import binding_namespaces
 
     def joins(code: str) -> set[str]:
@@ -385,9 +385,9 @@ def _entity_type_sheets(entity_type: str, rules: dict, by_field: dict[str, list[
             matching.append([str(order), _text(rule.get("rule_id")), _text(rule.get("version")),
                              _text(rule.get("source")), _text(rule.get("holder_source")),
                              must_hold, otherwise, at])
-    about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Kind", entity_type],
+    about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Entity type", entity_type],
              ["Rules version", _text(rules.get("version"))]]
-    return {"Kind": about, "Preferred sources": preferred, "Who wins each field": per_field,
+    return {"Entity type": about, "Preferred sources": preferred, "Who wins each field": per_field,
             "Classification": classification, "Matching rules": matching}
 
 

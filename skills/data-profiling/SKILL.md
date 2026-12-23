@@ -29,7 +29,7 @@ Data Modeling decides; hand off once without rescanning, configuring or loading.
 | Inventory, column profiles and shapes, class tests, record keys, entities, links, identifiers and their pairs, hierarchies, time roles, sensitivity, code-set and quality proposals with their failing rows | Data Profiling: `findings.yaml`, `REPORT.md`, `invalid_rows.jsonl`, `fingerprints.json` | A new data set: [Data Onboarding](../data-onboarding/SKILL.md) reads the approved findings in its **discover** step |
 | The operator's approval of the findings | Data Profiling (`approve`), in the operator's exact words | Every later skill reads `approval.status: approved`; none approves for the operator |
 | A changed delivery's differences from approved findings | Data Profiling (`compare`): `drift.yaml` | [Refining Rules](../refining-rules/SKILL.md) decides each change; the approved findings stay as they are |
-| A part's class, master entity type or code set, which identifiers decide identity, the final outputs and their current/history scope | [Data Modeling](../data-modeling/SKILL.md), from approved findings | The class tests, the new-kind tests ("Identify an MDM kind") and `identifiers.pairs` are its evidence; a proposed entity type stays a draft until the operator rules |
+| A part's class, master entity type or code set, which identifiers decide identity, the final outputs and their current/history scope | [Data Modeling](../data-modeling/SKILL.md), from approved findings | The class tests, the new-kind tests ("Identify an MDM entity type") and `identifiers.pairs` are its evidence; a proposed entity type stays a draft until the operator rules |
 | The mapping that converts each field's one declared shape, source and merge rules, the plan of parts, silver tables, the catalog summary and its timing, RDM code set versions | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They run `catalog` and the RDM steps in [CODE-SETS.md](CODE-SETS.md) from the approved findings |
 | Engine checks, `on_fail`, and the fix or steward decision on an invalid row | [Data Quality](../data-quality/SKILL.md) | It reads the `quality` items and `invalid_rows.jsonl`; the profiler's proposed fix and its evidence are inputs, not a decision |
 | Exposure eligibility | [Final exposable tables](../data-platform/FINAL-TABLES.md): Data Modeling defines the outputs, Data Onboarding records the approved selection | The report's trace of each candidate ("Exposure tags follow requirements and mappings") |
@@ -348,7 +348,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
 - **Entity types:** pass the master entity types that already exist, read from the RDM code
   set `entity-types` (`bezalel context entity-types`), and ask AutoOntology for a few of
   the part's names (the auto-ontology-product-query skill), so a
-  matching part is not proposed as new. See "Identify an MDM kind" below.
+  matching part is not proposed as new. See "Identify an MDM entity type" below.
 - **Code sets:** before proposing a code list as new reference data, look for
   it: `bezalel rdm list`, then
   `bezalel context <code set> --search "<a label>"` on a few of its

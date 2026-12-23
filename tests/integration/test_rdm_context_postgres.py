@@ -142,7 +142,7 @@ def test_search_finds_labels_then_words_as_typed(published):
 
 def test_a_code_set_id_never_takes_a_kind_name(published):
     engine, *_ = published
-    with pytest.raises(Blocked, match="names a master kind"):
+    with pytest.raises(Blocked, match="names a master entity type"):
         RDM(engine).draft({"code_set": "company", "name": "No"}, "1", [], created_by="test")
 
 
@@ -157,4 +157,4 @@ def test_the_command_reads_a_code_set_from_rdm_and_never_prints_the_address(publ
     monkeypatch.delenv("DATA_URL")
     assert context._handle(args("compnay", "X")) == 2
     error = json.loads(capsys.readouterr().out)["error"]
-    assert "is not a master kind (branch, company" in error and "DATA_URL is not set" in error
+    assert "is not a master entity type (branch, company" in error and "DATA_URL is not set" in error

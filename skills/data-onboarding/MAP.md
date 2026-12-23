@@ -14,7 +14,7 @@ missing, go on and log it.
   codes before you map onto them.
 - `docs/specs/mdm/source-evidence.md`: what a source's evidence must carry; the entity type you map onto is its entity type file
   and each source's `merge.yaml`.
-- MDM entity types: the RDM code set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
+- MDM entity types: the RDM code set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM entity type").
 - **Declare the entity type first** (step 0 of mastering). Every Dataset Contract states where its records' entity
   type comes from, in `adapter`: `kind` when the source states one type, `classification` when a measured rule
   decides it, or `kind_field` with `kind_values` when the source's own category field does. A record whose type cannot
@@ -46,7 +46,7 @@ missing, go on and log it.
   `rules/reference/published/` and the parsers.
 
 **Infer, for each record type:**
-- **Entity type:** from `KINDS`, or the field or rule that decides it.
+- **Entity type:** from `ENTITY_TYPES`, or the field or rule that decides it.
 - **Record key:** its parts, in the order the source defines its unique key.
   The order is part of each record's identity.
   - **No publication time in a record key.** A delivery's date belongs in its
@@ -119,7 +119,7 @@ missing, go on and log it.
 - **Evidence not captured:** when a rule needs evidence the capture does not
   hold yet, the record waits (set aside, with the reason) and the capture is
   a task. Never decide from the row alone.
-- **A value of another entity type** (an identifier of a different kind of entity)
+- **A value of another entity type** (an identifier of a different type of entity)
   stays out of this entity type; log it for that entity type.
 - **Provenance:** trace stays beside the record.
   Capture hashes, run ids and sync times never go into `provenance`. Only

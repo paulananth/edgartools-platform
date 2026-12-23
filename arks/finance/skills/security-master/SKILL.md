@@ -136,7 +136,7 @@ CUSIP). Each source keeps its own record on it; MDM merges them.
 |---|---|---|---|
 | SEC N-PORT | `sec.nport.security.v2` | Yes (decided) | CUSIP, every ISIN filed with it, issuer name as filed, title of class, issuer LEI, "issued by" link |
 | SEC 13F | `sec.thirteenf.securities.v2` | Yes (live) | CUSIP, name and title as filed, a filed FIGI |
-| OpenFIGI | `openfigi.security.v4` (both entity types asked) | Yes, and first (on) | All ten OpenFIGI fields and every listing; the CUSIP or ISIN asked and every listing's FIGI as identifiers |
+| OpenFIGI | `openfigi.security.v4` (both kinds asked) | Yes, and first (on) | All ten OpenFIGI fields and every listing; the CUSIP or ISIN asked and every listing's FIGI as identifiers |
 
 The ranking that fills a field: OpenFIGI, then 13F, then N-PORT.
 Each of the three runs as a `mastering` target of Bookkeeping, and records its files in the

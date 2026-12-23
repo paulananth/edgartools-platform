@@ -114,7 +114,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
     entity_type = options["kind"]
     body = policy.get("kinds", {}).get(entity_type)
     if body is None:
-        raise RunStopped("Waterfall preparation names no configured identity entity type")
+        raise RunStopped("Waterfall preparation names no configured entity type")
     # Prepare only the rules which may actually act; declared but inactive rules cannot expand scope.
     active = [r for r in body.get("rules", []) if activated(policy, entity_type, r, "bind")]
     spec = waterfall_passes.spec({"kinds": {entity_type: {**body, "rules": active}}}, entity_type)

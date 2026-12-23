@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     profile.add_argument("--limit-gb", type=float, default=inputs.DEFAULT_LIMIT / inputs.GB)
     profile.add_argument("--sample", type=int, default=inputs.SAMPLE_RECORDS)
     profile.add_argument("--seed", type=int, default=0)
-    profile.add_argument("--entity-types", default="", help="existing master kinds, comma separated")
+    profile.add_argument("--entity-types", default="", help="existing master entity types, comma separated")
     profile.add_argument("--again", action="store_true",
                          help="profile even when the findings in --out came from these same inputs and profiler")
     compare = commands.add_parser("compare", help="Profile a new delivery and list its drift from approved findings")

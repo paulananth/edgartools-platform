@@ -81,7 +81,7 @@ Credentials come from the approved secret store or private environment. They mus
 4. Publish OpenMetadata using the manifest-owned service.
 5. Capture redacted Snowflake, OpenMetadata, and AutoOntology snapshots.
 6. Run parity. A non-empty mismatch report stops the cycle and prevents promotion or scheduling.
-7. Emit only the manifest digest, bounded counts, mismatch entity types, owners, and remediation paths.
+7. Emit only the manifest digest, bounded counts, mismatch kinds, owners, and remediation paths.
 
 Publication is not considered successful until parity passes. A failed cycle produces no success receipt; rerun from a newly generated manifest after correcting the owning system.
 

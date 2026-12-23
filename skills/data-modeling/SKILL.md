@@ -72,8 +72,8 @@ Read these before deciding, and use their words:
   evidence layers, follow data-catalog's **Confirm relationships before showing
   them**. Metadata lineage describes data flow, not a link between masters.
 - RDM code set `entity-types`: the master entity types, one code each with its definition
-  ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
-- `bezalel/mdm/evidence.py`: `PROFILE_KINDS` (a profile and the entity types it may hang on).
+  ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM entity type").
+- `bezalel/mdm/evidence.py`: `PROFILE_ENTITY_TYPES` (a profile and the entity types it may hang on).
 - `rules/merge/entity_types/<kind>.yaml`, `identifiers`: the entity type's Identifier
   Contract, the namespaces that decide identity.
 - RDM code set `mdm-relationship-types`, at the version and sha256 pinned in
@@ -171,8 +171,8 @@ master file is reference data plus a master attribute that holds its codes.
 ### 2. A master part: its entity type
 
 - The entity type is a code of the RDM code set `entity-types`, the one list of entity types (the engine reads its pinned
-  version as `KINDS`). A role a thing plays (an adviser, an auditor) is
-  a profile on an entity type (`PROFILE_KINDS`), never an entity type. A fund is a collection of securities, never a profile.
+  version as `ENTITY_TYPES`). A role a thing plays (an adviser, an auditor) is
+  a profile on an entity type (`PROFILE_ENTITY_TYPES`), never an entity type. A fund is a collection of securities, never a profile.
 - **A new entity type only when all three hold,** each read from the findings'
   new-kind tests ([data-profiling](../data-profiling/SKILL.md), "Identify an
   MDM entity type"): other records or another source point to the part's key; it

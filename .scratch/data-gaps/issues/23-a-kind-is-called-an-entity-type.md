@@ -18,7 +18,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [x] Skills and docs say entity type where the word means one; every changed line read, contract and architecture tests pass (2026-12-23 16:24 ET)
 - [ ] ~~The same in `skills/data-governance/SKILL.md` and `skills/data-platform/OWNERSHIP.md`, one line each~~ deferred to this ticket's next change: a Codex worktree was editing both
 - [ ] ~~Comments in scripts and engine modules the name map did not list, and test names~~ deferred: they change no behaviour and no reader of the data sees them
-- [x] The code set, the view, the columns, the merge rule files and the code renamed, stored source records keeping their word; record ids and all 24 rule digests unchanged (`test_record_ids_are_stable.py`); contract, PostgreSQL and MySQL storage, integration, installed-bundle and Rust tests pass (2026-12-23 16:24 ET)
+- [x] The code set, the view, the columns, the merge rule files and the code renamed, stored source records keeping their word; record ids unchanged (`test_record_ids_are_stable.py`); the digests of the merge policy and every source compared equal before and after; contract, PostgreSQL and MySQL storage, integration, installed-bundle and Rust tests pass (2026-12-23 16:24 ET)
 - [x] `claude/hundred-questions` merged first (#2992) (2026-12-23 16:24 ET)
 - [ ] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; row counts per entity type equal before and after
 - [ ] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked
@@ -48,6 +48,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   `adv_custodian` (approved "Agreed"); contract tests and storage tests on PostgreSQL and MySQL pass (2026-12-23 13:12 ET)
 - [x] The seven renamed tables keep their load targets' names, by which a loaded file is recognised, so no file is
   read again (contract tests, 2026-12-23 13:18 ET)
+- [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF leave it; Standards and Spec findings fixed (the data-sharing manifest's two columns, cutover steps, words replaced where they meant something else) (2026-12-23 16:48 ET)
 - [ ] `fund_adviser_role` keeps its name: no better one is proposed
 - [ ] Learning → skill
 
@@ -67,6 +68,10 @@ since the Change Journal already holds its files. The mirror list changes under 
 - [ ] 3. As owner, MDM: rename the tables, their indexes and constraints, and the sequence `mastering_number` to
   `change_number` (a new one would start below the stored change numbers); then the stamp table to
   `applied_schema_file`, its checksum last
+- [ ] 3a. As owner, rename the columns: `golden_record.kind` and `kind_version` to `entity_type` and
+  `entity_type_version` (init only creates a table that is absent and would not notice, so read the column names back);
+  `master_binding.kind` to `entity_type`, with its `table_spec` row's column name and `partition`; and
+  `held_back_identifier.probable_kind` to `probable_entity_type`, with its `table_spec` row's column name
 - [ ] 4. As owner, RDM: rename `level` to `code_hierarchy_level` with its constraints and trigger and the checksum on
   schema `rdm`, or rebuild RDM from git again
 - [ ] 4a. With no run open, as owner, `control` and `config`: rename the Bookkeeping and Rules tables with their
@@ -74,13 +79,11 @@ since the Change Journal already holds its files. The mirror list changes under 
   Bookkeeping function that names a renamed table (`authority`, `claim_unit`, `finish`, `finish_expand`,
   `finish_resource`, `release_unit`, `renew_unit`, `start_run`). Record the new checksum of each changed SQL file,
   both of the Change Journal's. Read each table's row count before and after its store's init
-- [ ] 3a. As owner, rename the columns: `golden_record.kind` and `kind_version` to `entity_type` and
-  `entity_type_version` with the MDM schema's checksum; `master_binding.kind` to `entity_type` and
-  `held_back_identifier.probable_kind` to `probable_entity_type`, each with its `table_spec` row
 - [ ] 4b. As owner, silver: `adv_custody`, `ncen_fund_master` and `ncen_fund_feeder` in place, as in step 2
 - [ ] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install
 - [ ] 6. Deploy the image; register every silver spec that changed
-- [ ] 7. Mirror: add the new names, read back, set `verified: true`
+- [ ] 7. Mirror: add back every table removed in step 1, under its new name where renamed (`master_binding` keeps its
+  name), read back, set `verified: true`
 - [ ] 8. Build Gold and drop the old views; row counts equal old against new
 - [ ] 9. AutoOntology synced, views applied; the shared local store the same
 

@@ -99,7 +99,7 @@ def _scope(task: dict) -> tuple[dict[str, str], dict[str, str], SimpleNamespace,
             or not isinstance(kinds, list) or not all(_label(kind) for kind in kinds)):
         raise ValueError("invalid profiling settings")
     if len(set(kinds)) != len(kinds):
-        raise ValueError("duplicate master kinds")
+        raise ValueError("duplicate master entity types")
 
     if not isinstance(task["inputs"], dict) or not task["inputs"]:
         raise ValueError("task requires at least one named capture")

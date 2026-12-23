@@ -23,7 +23,7 @@ filings, holdings and the code sets the world defines. It never holds how the en
 
 | Store | Reaches AutoOntology as | Never |
 |---|---|---|
-| MDM | The master views: one per kind of real thing (company, security, person, fund), built from Gold's dimension list, each master once with its name and identifiers | The mastering tables, the migration record, a master's body, or an entity type as a value to filter on |
+| MDM | The master views: one per type of real thing (company, security, person, fund), built from Gold's dimension list, each master once with its name and identifiers | The mastering tables, the migration record, a master's body, or an entity type as a value to filter on |
 | RDM | The reference views: one per published code set the world defines (currencies, countries, exchanges, transaction codes) | RDM's own tables, or a code set that only classifies the engine's records, such as the kinds of master |
 | Silver | Each table a committed source spec declares, and the relationships MDM builds | The engine's own tables: build checkpoints, changed partitions, set-aside rows, table specs and contexts, master bindings |
 

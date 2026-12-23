@@ -1,4 +1,4 @@
-# The Mastering Policy: this envelope, one file per kind in kinds/, each source's part in
+# The Mastering Policy: this envelope, one file per entity type in entity_types/, each source's part in
 # ../../sources/<source>/merge.yaml, each section in POLICY_FILES with each ark's part of it, and every table in
 # ../reference/. A change to any of them is a change to what MDM runs. The policy has no name: its digest names it.
 required_consumers:
