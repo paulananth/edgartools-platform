@@ -1,22 +1,27 @@
 ---
 name: universal-codes
-description: Bring a universal code or standard (a code list a standards body or an authority publishes: a country, a currency, a market, a telephone country calling code, an identifier family) into this platform as a published RDM code set that rules read by pin. Use when a rule, a fix or a check needs a code list the platform does not hold, or when a question names a standard.
+description: Find or bring an authority-maintained code list into RDM as one published code set with a version pin. Use when a rule, fix or check needs a standard, or when someone asks whether the platform holds it.
 ---
 
 # Universal codes and standards
 
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
-A universal code is one a standards body or an authority publishes for everyone: it is the same in every source. The platform
-holds each one **once**, as a published RDM code set. A rule never copies the list into itself and never reads it from a
-sample of the data ([data-quality](../data-quality/SKILL.md): the reference store owns a list). This skill says how one comes in
-and how a rule uses it. The steps of a draft are [CODE-SETS](../data-profiling/CODE-SETS.md); this skill is the front of them.
+Universal Codes owns identifying the authority's list and resolving it to one RDM code set. Start with the standard
+a rule needs, what RDM already holds and any retained authority evidence. Return a usable published set, version
+and pin, or the evidence needed to propose a new set or version through [CODE-SETS](../data-profiling/CODE-SETS.md).
+Neither a found list nor a draft is a pin or permission to publish.
+
+[Data Modeling](../data-modeling/SKILL.md) owns the source part's class and which field uses the set;
+values observed in a delivery are not the authority's list. [Data Quality](../data-quality/SKILL.md) owns
+what the consuming check or fix does. [Data Onboarding](../data-onboarding/SKILL.md) or
+[Refining Rules](../refining-rules/SKILL.md) owns wiring the published pin into a new or live feed, respectively.
 
 ## Is it held?
 
-1. `bezalel rdm list` and `bezalel rdm describe <code set>`: a held set gets a new version, never a second set. The sets the
-   Mastering Policy pins are in `reference-pins` (an ark adds its part); a check names a set by that pin.
-2. A set of the same standard under another name is a duplicate: say so and use the one held.
+1. Use `bezalel rdm list` and `bezalel rdm describe <code set>` to compare what the standard means, not just its name.
+2. Reuse a held set and its pin when they cover the requirement, including a request under an alias. A changed authority
+   release goes through a new version of that set, never a second set.
 
 ## Which authority
 
