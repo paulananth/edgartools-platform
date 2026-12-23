@@ -1,6 +1,6 @@
 """Step 1 of mastering: no source writes a golden record directly (CONTEXT.md, "Mastering").
 
-A golden record is a row of `mastering_master`. Only the mastering store writes it, and only the merge calls the store's
+A golden record is a row of `golden_record`. Only the mastering store writes it, and only the merge calls the store's
 writer. The scan reads the source text, so a second writer anywhere in `bezalel` fails here, and the scan is
 itself tested on a made tree with a rogue writer.
 """
@@ -9,13 +9,13 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "bezalel"
-WRITE = re.compile(r"(insert\s+into|update|delete\s+from|merge\s+into)\s+mastering_master\b|"
-                   r"mastering_master\.\w+\s*<>\s*excluded|mastering_master\.\w+\s*=\s*new\.", re.IGNORECASE)
+WRITE = re.compile(r"(insert\s+into|update|delete\s+from|merge\s+into)\s+golden_record\b|"
+                   r"golden_record\.\w+\s*<>\s*excluded|golden_record\.\w+\s*=\s*new\.", re.IGNORECASE)
 STORE, MERGE = "mastering/store.py", "mastering/merge.py"
 
 
 def writers(root: Path) -> tuple[set[str], set[str]]:
-    """The files that write `mastering_master`, and the files that call `write_masters(`."""
+    """The files that write `golden_record`, and the files that call `write_masters(`."""
     tables, callers = set(), set()
     for path in root.rglob("*"):
         if path.suffix not in (".py", ".sql") or "__pycache__" in path.parts:
@@ -31,7 +31,7 @@ def writers(root: Path) -> tuple[set[str], set[str]]:
 
 def test_only_the_mastering_store_writes_the_golden_record_table():
     tables, _ = writers(ROOT)
-    assert tables == {STORE}, f"another file writes mastering_master: {sorted(tables - {STORE})}"
+    assert tables == {STORE}, f"another file writes golden_record: {sorted(tables - {STORE})}"
 
 
 def test_only_the_merge_calls_the_stores_writer():
@@ -41,7 +41,7 @@ def test_only_the_merge_calls_the_stores_writer():
 
 def test_the_scan_finds_a_rogue_writer(tmp_path):
     (tmp_path / "mastering").mkdir()
-    (tmp_path / "mastering" / "store.py").write_text('cursor.execute("insert into mastering_master(entity_id) values (1)")')
-    (tmp_path / "rogue.py").write_text('db.execute("UPDATE mastering_master SET body = 1")\ndb.write_masters([])')
+    (tmp_path / "mastering" / "store.py").write_text('cursor.execute("insert into golden_record(entity_id) values (1)")')
+    (tmp_path / "rogue.py").write_text('db.execute("UPDATE golden_record SET body = 1")\ndb.write_masters([])')
     tables, callers = writers(tmp_path)
     assert tables == {"mastering/store.py", "rogue.py"} and callers == {"rogue.py"}

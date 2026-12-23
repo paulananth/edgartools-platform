@@ -75,7 +75,7 @@ tables:
   grain: one row per identifier namespace, value and source code
   requirement: rules/silver/silver-held-back-identifier.yaml
 - layer: mdm
-  table: mastering_master
+  table: golden_record
   scope: current
   grain: one row per MDM id
   requirement: rules/context/definitions.yaml

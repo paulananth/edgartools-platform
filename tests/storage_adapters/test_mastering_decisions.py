@@ -90,4 +90,4 @@ def test_a_file_of_only_set_aside_records_is_merged_with_nothing_released(databa
                                        deferred=[aside], quiet={})
 
         assert done["skipped"] is False and done["released"] == 0 and done["records"] == 0
-        assert db.rows("select count(*) from mastering_deferred") == [(1,)]
+        assert db.rows("select count(*) from deferred_record") == [(1,)]

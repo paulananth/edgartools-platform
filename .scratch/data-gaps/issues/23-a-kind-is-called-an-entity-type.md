@@ -33,6 +33,10 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [x] `report_filing` is `company_filing` (operator: "Change the name to report_filing to company_filing"); contract and architecture tests pass (2026-12-23 11:56 ET)
   - [x] `fund_adviser_listed_17b` is `private_fund_primary_adviser` and `18b` is `private_fund_other_adviser` ("Main and other"; the form's wording not checked against the SEC); contract and architecture tests pass (2026-12-23 11:56 ET)
   - [x] The `ncen_`, `nport_` and `adv_` prefixes stay ("Keep them"); `table_spec` and `table_context` keep their names and move (ticket 26) (2026-12-23 11:56 ET)
+  - [x] `rdm.level`, `mastering_master`, `mastering_deferred`, `mastering_withheld` and `mdm.migration` are `code_hierarchy_level`, `golden_record`, `deferred_record`, `withheld_identifier` and `applied_schema_file`; PostgreSQL and MySQL storage tests pass (2026-12-23 12:37 ET)
+  - [x] MDM init drops an unused `mastering_` table only when it is empty, with a test (2026-12-23 12:37 ET)
+  - [ ] Hosted: the owner renames these tables before any init with the new code, row counts equal before and after; the stored schema file checksums change with them
+  - [ ] The other `mastering_` table names: a list is proposed, not approved
   - [ ] "Kind" to "entity type" in columns, rule files and code: after the tables, its name list shown first ("After the tables")
   - [ ] The hosted store changed for the two renamed tables, with no load running, from the merged commit (the plain rename of a table does not work: the store refuses a table with no registered spec):
     - [ ] Register the new tables (`deploy-silver.sh`, deployer file) and deploy the new loader image in the same window

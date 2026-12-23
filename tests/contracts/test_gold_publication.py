@@ -25,7 +25,7 @@ def db():
     conn = sqlite3.connect(":memory:")
     conn.create_function("redact", 3, redact)
     conn.executescript("""
-        create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);
+        create table golden_record (entity_id text, canonical_id text, kind text, status text, body text);
         create table mastering_identifier (namespace text, value text, entity_id text);
         create table thirteenf_filing (accession_number text, cik text, form text, filing_date text, report_date text,
                                        primary_document text);
@@ -40,7 +40,7 @@ def db():
                ("c3", body("c3", "company", "Alpha Cap Old", canonical="c1", status="alias")),
                ("c4", body("c4", "company", "Delta Fund")),
                ("s1", body("s1", "security", "Alpha Common")), ("s2", body("s2", "security", "Beta Notes"))]
-    conn.executemany("insert into mastering_master values (?, ?, ?, ?, ?)",  # the columns, and the body that holds the name
+    conn.executemany("insert into golden_record values (?, ?, ?, ?, ?)",  # the columns, and the body that holds the name
                      [(e, b["canonical_id"], b["kind"], b["status"], json.dumps({"fields": b["fields"], "details": b["details"]})) for e, b in
                       ((e, json.loads(text)) for e, text in masters)])
     conn.executemany("insert into mastering_identifier values (?, ?, ?)",

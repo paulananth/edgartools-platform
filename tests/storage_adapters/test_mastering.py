@@ -45,7 +45,7 @@ def opened(database_factory):
 
 def masters(db):
     db.commit()
-    return db.master_bodies([e for (e,) in db.rows("select entity_id from mastering_master")])
+    return db.master_bodies([e for (e,) in db.rows("select entity_id from golden_record")])
 
 
 def live(db):
@@ -234,7 +234,7 @@ def test_a_reader_finds_a_master_by_source_key_by_identifier_and_after_a_merge(d
 
 def test_the_runtime_login_cannot_erase_a_decision_or_change_a_table(database_factory):
     with opened(database_factory) as db:
-        for sql in ("delete from mastering_decision", "update mastering_decision set operation='x'", "drop table mastering_master"):
+        for sql in ("delete from mastering_decision", "update mastering_decision set operation='x'", "drop table golden_record"):
             with pytest.raises(Exception, match="(?i)denied|owner"):
                 db.rows(sql)
             db.rollback()
@@ -261,7 +261,14 @@ def test_install_drops_a_mastering_table_the_code_no_longer_uses(database_factor
         with owner.connect() as conn:
             tables = {name for (name,) in conn.exec_driver_sql("select table_name from information_schema.tables")}
         assert "mastering_unused" not in tables
-        assert {f"mastering_{name}" for name in (*stores.WRITTEN, "decision")} <= tables
+        assert {*stores.WRITTEN, "mastering_decision"} <= tables
+        with owner.begin() as conn:
+            conn.exec_driver_sql(f"create table {where}mastering_unused(name varchar(16) primary key)")
+            conn.exec_driver_sql(f"insert into {where}mastering_unused values ('invented')")
+        with pytest.raises(ValueError, match="holds rows"):
+            stores.install(owner, runtime_role=role)
+        with owner.connect() as conn:
+            assert conn.exec_driver_sql(f"select count(*) from {where}mastering_unused").scalar() == 1
 
 
 def test_two_writers_on_the_same_identifiers_leave_one_master_each(database_factory):
@@ -620,7 +627,7 @@ def test_every_master_assembles_to_what_survivorship_gave_through_create_join_ch
         db.commit()
         merge.merge_file(db, SECURITY, [first, second], again=True)
         check("split")
-        kept = [json.loads(t) for (t,) in db.rows("select body from mastering_master")]
+        kept = [json.loads(t) for (t,) in db.rows("select body from golden_record")]
         assert not any({"entity_id", "identifiers", "subjects", "profiles", "kind", "status", "canonical_id"} & set(k) for k in kept)
         assert not any(stamp in value for k in kept for value in (k.get("fields") or {}).values()
                        for stamp in ("policy_digest", "kind_version"))
@@ -906,7 +913,7 @@ def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_
         if db.dialect != "postgresql":
             pytest.skip("only PostgreSQL has schemas inside a database")
         held = lambda schema: {name for (name,) in db.rows("select table_name from information_schema.tables where table_schema=%s", [schema])}
-        assert {"mastering_master", "mastering_identifier"} <= held("mdm")
+        assert {"golden_record", "mastering_identifier"} <= held("mdm")
         assert held("public") == set()
         assert db.rows("select current_schema()")[0][0] == "mdm"
 
@@ -928,7 +935,7 @@ def test_installing_again_drops_a_mastering_table_no_code_reads_and_keeps_the_ma
             stores.install(owner, runtime_role=role)
             schema = "current_schema()" if owner.dialect.name == "postgresql" else "database()"
             held = {name for (name,) in db.rows(f"select table_name from information_schema.tables where table_schema={schema}")}
-            assert not {"mastering_lookup", "mastering_lookup_progress"} & held and "mastering_master" in held
+            assert not {"mastering_lookup", "mastering_lookup_progress"} & held and "golden_record" in held
             assert masters(db) == before and len(before) == 1
         finally:
             db.rollback()

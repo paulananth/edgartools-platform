@@ -14,25 +14,25 @@ columns:
   type: VARCHAR
   nullable: false
   definition: "The identifier as the contract formats it for a stored record."
-  source: "mastering_deferred.body raw_record, through the contract's identifier formats"
+  source: "deferred_record.body raw_record, through the contract's identifier formats"
   sensitivity: none
 - name: source_code
   type: VARCHAR
   nullable: false
   definition: "The Dataset Contract whose classification rule held the record back."
-  source: "mastering_deferred.source_code"
+  source: "deferred_record.source_code"
   sensitivity: none
 - name: reason
   type: VARCHAR
   nullable: false
   definition: "The verdict that held it back (classification_deferred, classification_entity_undetermined, ...)."
-  source: "mastering_deferred.reason"
+  source: "deferred_record.reason"
   sensitivity: none
 - name: probable_kind
   type: VARCHAR
   nullable: true
   definition: "The kind the rule step names for it, when it names one."
-  source: "mastering_deferred.body probable_kind"
+  source: "deferred_record.body probable_kind"
   sensitivity: none
 key:
 - namespace

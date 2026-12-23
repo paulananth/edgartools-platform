@@ -205,7 +205,7 @@ def _size(answer: dict) -> int:
     return len(json.dumps(answer, ensure_ascii=False).encode("utf-8"))
 
 
-def fit(answer: dict, list_key: str, offset: int, command: str, view: str = "mastering_master WHERE entity_id = '<id>'") -> dict:
+def fit(answer: dict, list_key: str, offset: int, command: str, view: str = "golden_record WHERE entity_id = '<id>'") -> dict:
     """Cut the answer's one long list at a whole item so it stays within 8 KB.
 
     `command` is the command that asks for the next page, without --page.

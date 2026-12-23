@@ -54,12 +54,12 @@ def test_a_merge_writes_each_golden_record_once_with_its_number(database_factory
         db = another()
         db.cursor = spy = Spy(db.cursor)
         merge.merge_file(db, SECURITY, [record(FIGI, "one", "security", figi=ONE), record(FIGI, "two", "security", figi=TWO)])
-        assert not [s for s in spy.sql if s.startswith("update mastering_master")], "a golden record was written a second time"
-        numbers = {n for (n,) in db.rows("select changed_file from mastering_master")}
+        assert not [s for s in spy.sql if s.startswith("update golden_record")], "a golden record was written a second time"
+        numbers = {n for (n,) in db.rows("select changed_file from golden_record")}
         assert len(numbers) == 1 and 0 not in numbers  # one merge, one number, none left pending
         merge.merge_file(db, SECURITY, [record(FIGI, "three", "security", figi=THREE)])
-        assert max(n for (n,) in db.rows("select changed_file from mastering_master")) > next(iter(numbers))
-        assert db.last_file() == max(n for (n,) in db.rows("select changed_file from mastering_master"))
+        assert max(n for (n,) in db.rows("select changed_file from golden_record")) > next(iter(numbers))
+        assert db.last_file() == max(n for (n,) in db.rows("select changed_file from golden_record"))
 
 
 def test_two_open_transactions_take_numbers_without_waiting_on_each_other(database_factory):

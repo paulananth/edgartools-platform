@@ -105,7 +105,7 @@ CREATE FULLTEXT INDEX code_label_words ON code_label (_search_text)
 -- statement boundary
 CREATE UNIQUE INDEX one_preferred_label ON code_label (_preferred_key)
 -- statement boundary
-CREATE TABLE IF NOT EXISTS level (
+CREATE TABLE IF NOT EXISTS code_hierarchy_level (
 	code_set LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, 
 	version LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, 
 	name LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, 
@@ -114,12 +114,12 @@ CREATE TABLE IF NOT EXISTS level (
 	_row_key VARCHAR(64) COLLATE ascii_bin NOT NULL DEFAULT '', 
 	_version_key VARCHAR(64) COLLATE ascii_bin GENERATED ALWAYS AS (sha2(cast(json_array(`code_set`,`version`) as binary),256)) STORED, 
 	PRIMARY KEY (_row_key), 
-	CONSTRAINT level_check_0 CHECK (depth>=1), 
-	CONSTRAINT level_check_1 CHECK (trim(name)<>''), 
+	CONSTRAINT code_hierarchy_level_check_0 CHECK (depth>=1), 
+	CONSTRAINT code_hierarchy_level_check_1 CHECK (trim(name)<>''), 
 	FOREIGN KEY(_version_key) REFERENCES code_set_version (_row_key)
 )ENGINE=InnoDB CHARSET=utf8mb4 COLLATE utf8mb4_0900_bin
 -- statement boundary
-CREATE INDEX level_version_lookup ON level (_version_key)
+CREATE INDEX code_hierarchy_level_version_lookup ON code_hierarchy_level (_version_key)
 -- statement boundary
 CREATE TABLE IF NOT EXISTS code_path (
 	code_set LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, 
@@ -305,17 +305,17 @@ SELECT status INTO held_status FROM code_set_version WHERE _row_key=sha2(cast(js
 IF NOT (held_status <=> 'draft') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END
 -- statement boundary
-DROP TRIGGER IF EXISTS `level_insert_guard`
+DROP TRIGGER IF EXISTS `code_hierarchy_level_insert_guard`
 -- statement boundary
-CREATE TRIGGER `level_insert_guard` BEFORE INSERT ON `level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
+CREATE TRIGGER `code_hierarchy_level_insert_guard` BEFORE INSERT ON `code_hierarchy_level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
 SET NEW._row_key=sha2(cast(json_array(NEW.`code_set`,NEW.`version`,NEW.`depth`) as binary),256);
 SELECT status INTO held_status FROM code_set_version WHERE _row_key=sha2(cast(json_array(NEW.`code_set`,NEW.`version`) as binary),256) AND code_set=NEW.`code_set` AND version=NEW.`version` FOR SHARE;
 IF NOT (held_status <=> 'draft') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END
 -- statement boundary
-DROP TRIGGER IF EXISTS `level_update_guard`
+DROP TRIGGER IF EXISTS `code_hierarchy_level_update_guard`
 -- statement boundary
-CREATE TRIGGER `level_update_guard` BEFORE UPDATE ON `level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
+CREATE TRIGGER `code_hierarchy_level_update_guard` BEFORE UPDATE ON `code_hierarchy_level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
 IF NOT (NEW.`_row_key` <=> OLD.`_row_key`) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='A row''s storage key is immutable'; END IF;
 SET NEW._row_key=sha2(cast(json_array(NEW.`code_set`,NEW.`version`,NEW.`depth`) as binary),256);
 IF NOT (NEW.`code_set` <=> OLD.`code_set`) OR NOT (NEW.`version` <=> OLD.`version`) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='A row stays in its version'; END IF;
@@ -323,9 +323,9 @@ SELECT status INTO held_status FROM code_set_version WHERE _row_key=sha2(cast(js
 IF NOT (held_status <=> 'draft') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END
 -- statement boundary
-DROP TRIGGER IF EXISTS `level_delete_guard`
+DROP TRIGGER IF EXISTS `code_hierarchy_level_delete_guard`
 -- statement boundary
-CREATE TRIGGER `level_delete_guard` BEFORE DELETE ON `level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
+CREATE TRIGGER `code_hierarchy_level_delete_guard` BEFORE DELETE ON `code_hierarchy_level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL;
 SELECT status INTO held_status FROM code_set_version WHERE _row_key=sha2(cast(json_array(OLD.`code_set`,OLD.`version`) as binary),256) AND code_set=OLD.`code_set` AND version=OLD.`version` FOR SHARE;
 IF NOT (held_status <=> 'draft') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END

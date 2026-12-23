@@ -23,7 +23,7 @@ EXTRAS = {"levels": [{"depth": 1, "name": "Section"}, {"depth": 2, "name": "Grou
           "usage": [{"store": "silver", "object": "filer", "field": "industry"}],
           "hints": [{"kind": "meaning", "text": "A sector."}]}
 VERSION_TABLES = (("code", "code_set", "version"), ("code_label", "code_set", "version"),
-                  ("code_path", "code_set", "version"), ("level", "code_set", "version"),
+                  ("code_path", "code_set", "version"), ("code_hierarchy_level", "code_set", "version"),
                   ("crosswalk_row", "from_set", "from_version"), ("code_set_usage", "code_set", "version"),
                   ("code_set_hint", "code_set", "version"), ("published_code", "code_set", "version"),
                   ("code_set_version", "code_set", "version"))

@@ -21,7 +21,7 @@ KEYS = {
     "code_set_version": ("code_set", "version"),
     "code": ("code_set", "version", "code"),
     "code_label": ("code_set", "version", "code", "language", "label"),
-    "level": ("code_set", "version", "depth"),
+    "code_hierarchy_level": ("code_set", "version", "depth"),
     "code_path": ("code_set", "version", "code"),
     "crosswalk_row": ("from_set", "from_version", "from_code", "to_set", "to_version", "to_code"),
     "code_set_usage": ("code_set", "version", "store", "object", "field"),
@@ -108,7 +108,7 @@ def tables(dialect: str) -> dict[str, Table]:
         Column("properties", ExactJSON(none_as_null=True), nullable=True))
     result["code_label"] = table("code_label", *(text_column(n) for n in
         ("code_set", "version", "code", "language", "label", "kind", "source")))
-    result["level"] = table("level", *(text_column(n) for n in
+    result["code_hierarchy_level"] = table("code_hierarchy_level", *(text_column(n) for n in
         ("code_set", "version", "name", "definition")), Column("depth", Integer, nullable=False))
     result["code_path"] = table("code_path", *(text_column(n) for n in
         ("code_set", "version", "code", "path", "label_path")),

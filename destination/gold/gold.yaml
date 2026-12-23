@@ -8,7 +8,7 @@
 # The mirror's database is `mirror.database` in rules/snowflake.yaml.
 mirror:
   schemas: {mdm: MDM, silver: SILVER, rdm: RDM}   # the mirror keeps each PostgreSQL schema's name in upper case; nothing is exposed from `public`
-  body_type: text            # UNVERIFIED: whether the mirror carries mastering_master.body as text or as a variant
+  body_type: text            # UNVERIFIED: whether the mirror carries golden_record.body as text or as a variant
 
 # A value that is never shown to a user (a licensed identifier) is replaced by this text wherever a view carries it:
 # a silver column marked `personal` or `sensitive_personal`, and each identifier namespace an ark names in

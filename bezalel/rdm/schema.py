@@ -49,7 +49,7 @@ def mysql_statements():
             "properties IS NULL OR (JSON_VALID(properties) AND JSON_TYPE(properties)='OBJECT' AND JSON_LENGTH(properties)>0)"],
         "code_label": ["REGEXP_LIKE(language,'^[a-z]{2,3}(-[A-Za-z0-9]+)*$','c')",
             "trim(label)<>''", "kind IN ('preferred','synonym')"],
-        "level": ["depth>=1", "trim(name)<>''"],
+        "code_hierarchy_level": ["depth>=1", "trim(name)<>''"],
         "code_path": ["depth>=1"],
         "crosswalk_row": ["REGEXP_LIKE(to_set,'^[a-z0-9][a-z0-9_.-]*$','c')", "trim(to_version)<>''",
             "to_code<>''", "match_type IN ('exact','close','broad','narrow')",

@@ -14,7 +14,7 @@ masked_in_names: {kinds: [security]}
 # How a master's structured body is read, once (the "master" view). UNVERIFIED against a mirrored master:
 # the name's path inside body.fields is assumed to be fields.<field>.value until one is read.
 master:
-  source: mdm.mastering_master
+  source: mdm.golden_record
   name_fields: [name, legal_name, display_name, name_of_issuer]
   name_value_path: "fields.{field}.value"
 

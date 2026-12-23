@@ -29,7 +29,7 @@ tables:
 - layer: mdm
   table: mastering_identifier
 - layer: mdm
-  table: mastering_master
+  table: golden_record
 - layer: rdm
   table: published_code
 - layer: silver

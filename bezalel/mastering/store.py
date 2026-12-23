@@ -17,8 +17,8 @@ LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's kind lock 
 SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one streamed pass; fewer probe it by key (a probe is a
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
 CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
-WRITTEN = ("master", "file", "delivery", "identifier", "record", "name_key", "review", "withheld", "deferred",
-           "profile")
+WRITTEN = ("golden_record", "mastering_file", "mastering_delivery", "mastering_identifier", "mastering_record",
+           "mastering_name_key", "mastering_review", "withheld_identifier", "deferred_record", "mastering_profile")
 
 
 
@@ -133,7 +133,7 @@ class Store:
         wanted = sorted(set(entities) - self.minted)  # one this merge created is not stored for others to hold
         held = set()
         for block in blocks(wanted):
-            held.update(r[0] for r in self.rows(f"select entity_id from mastering_master where entity_id in ({marks(block)}) "
+            held.update(r[0] for r in self.rows(f"select entity_id from golden_record where entity_id in ({marks(block)}) "
                                                 "order by entity_id for update", block))
         if held != set(wanted):
             raise Contended("a golden record this merge would create")
@@ -203,7 +203,7 @@ class Store:
         self.cursor.execute("insert into mastering_file(file_key,records) values (%s,%s)", [key, records])
 
     def last_file(self) -> int:
-        return self.rows("select coalesce(max(changed_file),0) from mastering_master")[0][0]
+        return self.rows("select coalesce(max(changed_file),0) from golden_record")[0][0]
 
     def load_stage(self, records: list, name_keys: list) -> None:
         """The file's records stay in memory for its merge; only its name keys are written."""
@@ -234,7 +234,7 @@ class Store:
         """The entity type of each golden record, read from its column."""
         found = {}
         for block in blocks(sorted(entities)):
-            found.update(self.rows(f"select entity_id,kind from mastering_master where entity_id in ({marks(block)})", block))
+            found.update(self.rows(f"select entity_id,kind from golden_record where entity_id in ({marks(block)})", block))
         return found
 
     def add_identifiers(self, rows: list) -> None:
@@ -264,9 +264,9 @@ class Store:
         """(source code, source key, kind, master) of every source record that has its golden record now: what a
         silver row joins to find its master. A merged-away master's records already point to its survivor."""
         return self.rows("select distinct r.source_code,r.source_key,m.kind,r.entity_id from mastering_record r "
-                         "join mastering_master m on m.entity_id=r.entity_id")
+                         "join golden_record m on m.entity_id=r.entity_id")
 
-    held_back_from = "from mastering_deferred where reason like 'classification%%'"
+    held_back_from = "from deferred_record where reason like 'classification%%'"
     held_back_select = f"select source_code,reason,body {held_back_from}"
 
     def held_back_sources(self) -> list[str]:
@@ -291,7 +291,7 @@ class Store:
         return found
 
     def oldest(self, entities) -> list[str]:
-        return [row[0] for row in self.rows(f"select entity_id from mastering_master where entity_id in ({marks(entities)}) "
+        return [row[0] for row in self.rows(f"select entity_id from golden_record where entity_id in ({marks(entities)}) "
                                             "order by created_at,entity_id", list(entities))]
 
     def repoint(self, keep: str, gone: str) -> None:
@@ -421,13 +421,13 @@ class Store:
 
     def add_withheld(self, rows: list) -> None:
         if rows:
-            self.insert("mastering_withheld", ("subject", "namespace", "raw"), rows)
+            self.insert("withheld_identifier", ("subject", "namespace", "raw"), rows)
 
     def withheld(self, subjects) -> dict:
         found = defaultdict(list)
         for block in blocks(subjects):
             for subject, namespace, raw in self.rows(
-                    f"select subject,namespace,raw from mastering_withheld where subject in ({marks(block)})", block):
+                    f"select subject,namespace,raw from withheld_identifier where subject in ({marks(block)})", block):
                 found[subject].append({"namespace": namespace, "raw": raw})
         return dict(found)
 
@@ -478,7 +478,7 @@ class Store:
 
     def add_deferred(self, rows: list) -> None:
         if rows:
-            self.insert("mastering_deferred", ("deferred_id", "source_code", "reason", "blocking", "body"), rows)
+            self.insert("deferred_record", ("deferred_id", "source_code", "reason", "blocking", "body"), rows)
 
     def write_masters(self, rows: list) -> None:
         """Golden records (entity id, the body survivorship gave), written or changed: the columns a reader selects by, each
@@ -488,7 +488,7 @@ class Store:
         columns = ("entity_id", *master_row.COLUMNS, "body")
         for block in blocks(split):
             one = "(" + ",".join(["%s"] * len(columns)) + ",%s)"
-            self.cursor.execute(f"insert into mastering_master({','.join(columns)},changed_file) values "
+            self.cursor.execute(f"insert into golden_record({','.join(columns)},changed_file) values "
                                 + ",".join([one] * len(block)) + self.master_upsert,
                                 [value for entity, held, _, text in block
                                  for value in (entity, *(held[c] for c in master_row.COLUMNS), text, number)])
@@ -547,7 +547,7 @@ class Store:
         entities = list(entities)
         if self.scans and len(entities) >= SCAN_FROM:
             wanted = set(entities)
-            for entity, kind, status in self.stream("select entity_id,kind,status from mastering_master"):
+            for entity, kind, status in self.stream("select entity_id,kind,status from golden_record"):
                 if entity in wanted:
                     found[entity] = {"kind": kind, "status": status, "profiles": []}
             for entity, body in self.stream("select entity_id,body from mastering_profile order by entity_id,position"):
@@ -556,7 +556,7 @@ class Store:
             return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
         for block in blocks(entities):
             for entity, kind, status in self.rows(
-                    f"select entity_id,kind,status from mastering_master where entity_id in ({marks(block)})", block):
+                    f"select entity_id,kind,status from golden_record where entity_id in ({marks(block)})", block):
                 found[entity] = {"kind": kind, "status": status, "profiles": []}
             for entity, body in self.rows(f"select entity_id,body from mastering_profile where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
@@ -567,7 +567,7 @@ class Store:
         found = {}
         for block in blocks(entities):
             found.update(self.assembled(self.rows(
-                f"select entity_id,{','.join(master_row.COLUMNS)},body from mastering_master where entity_id in ({marks(block)})", block)))
+                f"select entity_id,{','.join(master_row.COLUMNS)},body from golden_record where entity_id in ({marks(block)})", block)))
         return found
 
     def records_named(self, assertions) -> dict:
@@ -579,7 +579,7 @@ class Store:
         return found
 
     def master_file(self, entity: str) -> int:
-        return self.rows("select changed_file from mastering_master where entity_id=%s", [entity])[0][0]
+        return self.rows("select changed_file from golden_record where entity_id=%s", [entity])[0][0]
 
     def identifier_holders(self, namespace: str, values) -> list[str]:
         return list(dict.fromkeys(entity for _, entity in self.holders_by_value(namespace, values)))
@@ -593,7 +593,7 @@ class Store:
     def totals(self) -> dict:
         masters = self.rows("select count(distinct entity_id) from mastering_record where entity_id is not null")[0][0]
         waiting = self.rows("select count(*) from mastering_review where reason=%s and open_review=1", ["binding_required"])[0][0]
-        return {"masters": masters, "waiting": waiting, "set_aside": self.rows("select count(*) from mastering_deferred")[0][0]}
+        return {"masters": masters, "waiting": waiting, "set_aside": self.rows("select count(*) from deferred_record")[0][0]}
 
 
 SCHEMA = "mdm"  # PostgreSQL: the mastering tables live in MDM's own schema, never in `public` (operator, 2026-11-21: "mdm schema never use public")
@@ -605,8 +605,8 @@ class Postgres(Store):
     conflict_nothing = " on conflict do nothing"
     master_upsert = (" on conflict(entity_id) do update set body=excluded.body,kind=excluded.kind,status=excluded.status,"
                      "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,kind_version=excluded.kind_version,"
-                     "changed_file=excluded.changed_file where (mastering_master.body,mastering_master.kind,mastering_master.status,"
-                     "mastering_master.canonical_id,mastering_master.policy_digest,mastering_master.kind_version) is distinct from "
+                     "changed_file=excluded.changed_file where (golden_record.body,golden_record.kind,golden_record.status,"
+                     "golden_record.canonical_id,golden_record.policy_digest,golden_record.kind_version) is distinct from "
                      "(excluded.body,excluded.kind,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.kind_version)")
     review_upsert = " on conflict(subject,reason) do update set assertion_id=excluded.assertion_id,open_review=1"
 
@@ -695,10 +695,10 @@ class Postgres(Store):
 class MySQL(Store):
     dialect = "mysql"
     ignore = "ignore"
-    master_upsert = (" as new on duplicate key update changed_file=if(mastering_master.body=new.body and mastering_master.kind<=>new.kind"
-                     " and mastering_master.status<=>new.status and mastering_master.canonical_id<=>new.canonical_id"
-                     " and mastering_master.policy_digest<=>new.policy_digest and mastering_master.kind_version<=>new.kind_version,"
-                     "mastering_master.changed_file,new.changed_file),body=new.body,kind=new.kind,status=new.status,"
+    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.kind<=>new.kind"
+                     " and golden_record.status<=>new.status and golden_record.canonical_id<=>new.canonical_id"
+                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.kind_version<=>new.kind_version,"
+                     "golden_record.changed_file,new.changed_file),body=new.body,kind=new.kind,status=new.status,"
                      "canonical_id=new.canonical_id,policy_digest=new.policy_digest,kind_version=new.kind_version")
     review_upsert = " as new on duplicate key update assertion_id=new.assertion_id,open_review=1"
     def __init__(self, connection):
@@ -765,7 +765,7 @@ def install(engine, *, runtime_role: str) -> None:
     source = (Path(__file__).parent / "schema" / f"{engine.dialect.name}.sql").read_text()
     grantee = f'"{runtime_role}"' if engine.dialect.name == "postgresql" else f"'{runtime_role}'@'%%'"
     schema = "current_schema()" if engine.dialect.name == "postgresql" else "database()"
-    used = {f"mastering_{name}" for name in (*WRITTEN, "decision", *(("number",) if engine.dialect.name == "mysql" else ()))}
+    used = {*WRITTEN, "mastering_decision", *(("mastering_number",) if engine.dialect.name == "mysql" else ())}
     with engine.begin() as conn:
         if engine.dialect.name == "postgresql":
             if not conn.exec_driver_sql("select 1 from pg_namespace where nspname = %(s)s", {"s": SCHEMA}).first():
@@ -778,9 +778,11 @@ def install(engine, *, runtime_role: str) -> None:
         present = conn.exec_driver_sql(f"select table_name from information_schema.tables where table_schema={schema}")
         for (name,) in present.fetchall():
             if name.startswith("mastering_") and name not in used:
+                if conn.exec_driver_sql(f"select 1 from {name} limit 1").first():
+                    raise ValueError(f"Table {name} is not one mastering uses and holds rows: it is not dropped")
                 conn.exec_driver_sql(f"drop table {name}")
         for name in WRITTEN:
-            conn.exec_driver_sql(f"grant select,insert,update,delete on mastering_{name} to {grantee}")
+            conn.exec_driver_sql(f"grant select,insert,update,delete on {name} to {grantee}")
         if engine.dialect.name == "postgresql":
             conn.exec_driver_sql(f"grant usage,select on sequence mastering_number to {grantee}")  # the change counter
         else:

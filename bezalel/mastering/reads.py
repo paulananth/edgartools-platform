@@ -129,7 +129,7 @@ def counts(store) -> dict:
     masters, holders, digest = Counter(), defaultdict(set), hashlib.sha256()
     from .master_row import COLUMNS
 
-    rows = store.rows(f"select entity_id,{','.join(COLUMNS)},body from mastering_master order by entity_id")
+    rows = store.rows(f"select entity_id,{','.join(COLUMNS)},body from golden_record order by entity_id")
     bodies = store.assembled(rows)
     for entity in [row[0] for row in rows]:
         body = bodies[entity]
@@ -141,7 +141,7 @@ def counts(store) -> dict:
                     holders[namespace, value].add(entity)
     grouped = {part: dict(store.rows(statement)) for part, statement in (
         ("stage_records", "select source_code,count(*) from mastering_record group by source_code"),
-        ("set_aside", "select reason,count(*) from mastering_deferred group by reason"),
+        ("set_aside", "select reason,count(*) from deferred_record group by reason"),
         ("open_reviews", "select reason,count(*) from mastering_review where open_review=1 group by reason"),
         ("decisions", "select operation,count(*) from mastering_decision group by operation"))}
     on_two = Counter(namespace for (namespace, _), owners in holders.items() if len(owners) > 1)

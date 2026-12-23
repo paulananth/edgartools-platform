@@ -141,7 +141,7 @@ def held(database, link: dict, value: str) -> str | None:
     """The one canonical master of the link's kinds holding `value` as its identifier."""
     with database.application.connect() as conn:
         found = conn.execute(text(
-            "SELECT DISTINCT m.canonical_id FROM mdm.mastering_identifier i JOIN mdm.mastering_master m "
+            "SELECT DISTINCT m.canonical_id FROM mdm.mastering_identifier i JOIN mdm.golden_record m "
             "ON m.entity_id = i.entity_id AND m.kind = ANY(:kinds) WHERE i.namespace = :namespace AND i.value = :value"),
             {"kinds": link["kinds"], "namespace": link["identifier"], "value": value}).scalars().all()
     return found[0] if len(found) == 1 else None

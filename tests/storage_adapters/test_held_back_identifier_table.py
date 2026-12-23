@@ -39,7 +39,7 @@ def opened(database_factory):
 
 
 def held_back(db, *records):
-    """(id, source code, reason, raw record, probable kind) rows into mastering_deferred."""
+    """(id, source code, reason, raw record, probable kind) rows into deferred_record."""
     db.add_deferred([(ident, code, reason, 0, json.dumps({"source_code": code, "reason": reason, "raw_record": raw,
                                                           **({"probable_kind": kind} if kind else {})}))
                      for ident, code, reason, raw, kind in records])
@@ -82,7 +82,7 @@ def test_a_record_no_longer_held_back_leaves_the_table_and_a_refused_identifier_
         held_back(db, ("d1", "invented.filer.v1", "classification_deferred", {"cik": "17"}, None),
                   ("d2", "invented.filer.v1", "classification_deferred", {"cik": "18"}, None))
         links.set_aside(runtime, mdm, ADAPTERS.get)
-        db.cursor.execute("delete from mastering_deferred where deferred_id = 'd2'")
+        db.cursor.execute("delete from deferred_record where deferred_id = 'd2'")
         db.commit()
         held_back(db, ("d5", "no.contract.v1", "classification_deferred", {"cik": "21"}, None),
                   ("d6", "invented.filer.v1", "classification_deferred", {"cik": "not a cik"}, None),
@@ -112,7 +112,7 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
         db.cursor.execute("set local enable_seqscan = off")
         db.cursor.execute(f"explain select distinct source_code {db.held_back_from}", ())
         plan = "\n".join(row[0] for row in db.cursor.fetchall())
-        assert "Index Only Scan using mastering_deferred_classification_source" in plan, plan
+        assert "Index Only Scan using deferred_record_classification_source" in plan, plan
 
 
 def test_a_second_init_keeps_a_registered_snapshot(database_factory):

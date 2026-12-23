@@ -1,6 +1,6 @@
-create table if not exists mastering_master(entity_id char(36) primary key, changed_file bigint not null default 0, kind varchar(64), status varchar(32), canonical_id char(36), policy_digest varchar(128), kind_version varchar(128), body text not null, created_at timestamptz not null default clock_timestamp());
+create table if not exists golden_record(entity_id char(36) primary key, changed_file bigint not null default 0, kind varchar(64), status varchar(32), canonical_id char(36), policy_digest varchar(128), kind_version varchar(128), body text not null, created_at timestamptz not null default clock_timestamp());
 create table if not exists mastering_profile(entity_id char(36) not null, position bigint not null, profile_id varchar(255), role varchar(64), valid_from varchar(40), valid_to varchar(40), body text not null, primary key(entity_id, position));
-create index if not exists mastering_master_changed on mastering_master(changed_file, entity_id);
+create index if not exists golden_record_changed on golden_record(changed_file, entity_id);
 create table if not exists mastering_file(file_key char(64) primary key, records bigint not null);
 create table if not exists mastering_delivery(file_key char(64) not null, source_code varchar(64) not null, records bigint not null, repeated bigint not null, deferred bigint not null, primary key(file_key, source_code));
 create table if not exists mastering_identifier(namespace varchar(32) not null, value varchar(128) not null, entity_id char(36) not null, primary key(namespace, value, entity_id));
@@ -16,7 +16,7 @@ create index if not exists mastering_name_key_subject on mastering_name_key(subj
 create table if not exists mastering_review(subject varchar(255) not null, reason varchar(64) not null, assertion_id varchar(128), open_review bigint not null, primary key(subject, reason));
 create table if not exists mastering_decision(decision_id char(64) primary key, operation varchar(16) not null, left_id varchar(255), right_id varchar(255), body text not null);
 create index if not exists mastering_decision_left on mastering_decision(operation, left_id);
-create table if not exists mastering_withheld(subject varchar(255) not null, namespace varchar(32) not null, raw varchar(128) not null, primary key(subject, namespace, raw));
-create table if not exists mastering_deferred(deferred_id varchar(128) primary key, source_code varchar(64) not null, reason varchar(64) not null, blocking bigint not null, body text not null);
-create index if not exists mastering_deferred_classification_source on mastering_deferred(source_code) where reason like 'classification%%';
+create table if not exists withheld_identifier(subject varchar(255) not null, namespace varchar(32) not null, raw varchar(128) not null, primary key(subject, namespace, raw));
+create table if not exists deferred_record(deferred_id varchar(128) primary key, source_code varchar(64) not null, reason varchar(64) not null, blocking bigint not null, body text not null);
+create index if not exists deferred_record_classification_source on deferred_record(source_code) where reason like 'classification%%';
 create sequence if not exists mastering_number;

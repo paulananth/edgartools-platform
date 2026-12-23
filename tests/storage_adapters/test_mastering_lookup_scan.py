@@ -27,7 +27,7 @@ def merged_store(database_factory):
 def test_a_large_lookup_of_bindings_and_masters_reads_one_pass_and_equals_the_probed_answer(database_factory, monkeypatch):
     with merged_store(database_factory) as db:
         subjects = [r[0] for r in db.rows("select subject from mastering_record")] + ["no such subject"]
-        entities = sorted({r[0] for r in db.rows("select entity_id from mastering_master")}) + ["no-such-master"]
+        entities = sorted({r[0] for r in db.rows("select entity_id from golden_record")}) + ["no-such-master"]
         monkeypatch.setattr(stores, "SCAN_FROM", 10**9)
         probed = db.bound(subjects), db.master_states(entities)
         monkeypatch.setattr(stores, "SCAN_FROM", 1)

@@ -21,7 +21,7 @@ columns:
   type: VARCHAR
   nullable: false
   definition: "The master's kind (company, security, person, fund_structure, ...)."
-  source: "mastering_master.kind"
+  source: "golden_record.kind"
   sensitivity: none
 - name: master_id
   type: VARCHAR

@@ -3,7 +3,7 @@
 MDM has one engine: the mastering tables (`bezalel/mastering/`, `mastering/schema/<dialect>.sql`), which every
 merge writes on PostgreSQL and MySQL, and the rules it runs by, registered in the Rules Database
 (`bezalel/rules/registry.py`). `mdm init` installs the mastering tables and, on PostgreSQL, one init stamp
-(`mdm.migration`, the checksum of `mdm/migrations/schema.sql`). Nothing else is installed, and a table nothing reads or
+(`mdm.applied_schema_file`, the checksum of `mdm/migrations/schema.sql`). Nothing else is installed, and a table nothing reads or
 writes is deleted from init with its code.
 
 ## Resolve the selected target
