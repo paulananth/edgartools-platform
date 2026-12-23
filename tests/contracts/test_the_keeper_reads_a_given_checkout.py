@@ -4,6 +4,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -35,6 +36,9 @@ def checkout(folder: Path, *options: str) -> Path:
     subprocess.run(["git", "init", "-q", *options, str(folder)], check=True)
     shutil.copytree(KEEPER.parent, folder / "skills/load-monitoring/scripts")
     (folder / "infra/monitoring").mkdir(parents=True)
+    (folder / "bezalel").mkdir()
+    for name in ("__init__.py", "config_home.py"):
+        shutil.copy(KEEPER.parents[3] / "bezalel" / name, folder / "bezalel")
     return folder / "skills/load-monitoring/scripts"
 
 
@@ -44,6 +48,18 @@ def environment(tmp_path: Path) -> dict:
     (stubs / "launchctl").write_text("#!/bin/sh\n")
     (stubs / "launchctl").chmod(0o755)
     return {"PATH": f"{stubs}:{os.environ['PATH']}", "HOME": str(tmp_path / "home"), "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+
+
+def stub(tmp_path: Path, name: str, body: str) -> None:
+    (tmp_path / "stubs" / name).write_text(f"#!/bin/sh\n{body}\n")
+    (tmp_path / "stubs" / name).chmod(0o755)
+
+
+def record_each_run_of_the_monitor(tmp_path: Path) -> Path:
+    """`uv run` starts the monitor itself, with the standard library only, and records its arguments once it can start."""
+    calls = tmp_path / "calls"
+    stub(tmp_path, "uv", f'shift 5; "{sys.executable}" -S "$1" --help > /dev/null || exit 1; shift; echo "$@" >> "{calls}"')
+    return calls
 
 
 def agent(env: dict) -> Path:
@@ -88,13 +104,28 @@ def test_a_keeper_installed_for_another_checkout_is_installed_again(tmp_path):
 ])
 def test_a_load_started_on_this_machine_brings_the_monitor_up(tmp_path, command, starts):
     env, scripts = environment(tmp_path), checkout(tmp_path / "ward")
-    calls = tmp_path / "calls"
-    for name, body in {"curl": "exit 0", "uv": f'shift 5; shift; echo "$@" >> "{calls}"'}.items():
-        (tmp_path / "stubs" / name).write_text(f"#!/bin/sh\n{body}\n")
-        (tmp_path / "stubs" / name).chmod(0o755)
+    calls = record_each_run_of_the_monitor(tmp_path)
+    stub(tmp_path, "curl", "exit 0")
     subprocess.run(["bash", str(scripts / "monitor_on_load_start.sh")], env=env, text=True, check=True,
                    input=json.dumps({"tool_input": {"command": command}}))
     end = time.monotonic() + (10 if starts else 1)
     while time.monotonic() < end and not (calls.exists() and len(calls.read_text().split()) == 3):
         time.sleep(0.05)
     assert (calls.read_text().split() if calls.exists() else []) == (["up", "target", "status"] if starts else [])
+
+
+def test_the_keeper_runs_its_own_copy_of_the_monitor(tmp_path):
+    env, scripts = environment(tmp_path), checkout(tmp_path / "ward")
+    (tmp_path / "ward/infra/monitoring/kept").touch()
+    git = ["git", "-C", str(tmp_path / "ward"), "-c", "user.name=ward", "-c", "user.email=ward@example.invalid"]
+    for command in (["add", "-A"], ["commit", "-qm", "ward"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run([*git, *command], check=True)
+    (Path(env["HOME"]) / ".local/share/edgartools/monitoring-stack/skills").mkdir(parents=True)
+    (Path(env["HOME"]) / ".local/share/edgartools/monitoring-stack/infra").mkdir()
+    calls = record_each_run_of_the_monitor(tmp_path)
+    stub(tmp_path, "curl", "echo 192.0.2.7")
+    stub(tmp_path, "aws", 'case "$*" in *list-executions*) echo ward-load ;; *describe-network-interfaces*) echo 192.0.2.8 ;; *) echo held ;; esac')
+    ran = subprocess.run(["bash", str(scripts / "monitor_when_loading.sh")], env={**env, "REPO": str(tmp_path / "ward")},
+                         capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert calls.read_text().splitlines() == ["target 192.0.2.8:9108", "--run ward-load up"]

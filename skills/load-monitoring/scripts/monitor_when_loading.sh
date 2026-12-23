@@ -32,9 +32,9 @@ address="$(aws ec2 describe-network-interfaces --network-interface-ids "$eni" --
 repo="$REPO"
 git -C "$repo" fetch -q origin main || echo "$(date '+%F %T') fetch failed: using the last origin/main"
 fresh="$(mktemp -d)"
-git -C "$repo" archive origin/main skills/load-monitoring infra/monitoring | tar -x -C "$fresh" \
-  && rm -rf "$stack/skills/load-monitoring" "$stack/infra/monitoring" \
-  && mv "$fresh/skills/load-monitoring" "$stack/skills/" && mv "$fresh/infra/monitoring" "$stack/infra/" \
+git -C "$repo" archive origin/main skills/load-monitoring infra/monitoring bezalel/__init__.py bezalel/config_home.py | tar -x -C "$fresh" \
+  && rm -rf "$stack/skills/load-monitoring" "$stack/infra/monitoring" "$stack/bezalel" \
+  && mv "$fresh/skills/load-monitoring" "$stack/skills/" && mv "$fresh/infra/monitoring" "$stack/infra/" && mv "$fresh/bezalel" "$stack/" \
   || { echo "$(date '+%F %T') could not refresh the monitor from origin/main: not pushing a stale dashboard"; rm -rf "$fresh"; exit 1; }
 rm -rf "$fresh"
 

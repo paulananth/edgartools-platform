@@ -27,7 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(ROOT)]  # started from any folder, with no package installed
 import dashboard  # noqa: E402
 import progress_relay  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
