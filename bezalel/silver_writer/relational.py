@@ -2,13 +2,13 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import and_, delete, exists, func, insert, or_, select, text, update
+from sqlalchemy import and_, delete, exists, func, insert, or_, select, update
 from sqlalchemy.exc import DBAPIError, StatementError
 
 from bezalel.control_contract import Blocked, runs_on
 from . import spec as specs
 from .storage import registered, registered_spec
-from .tables import bound_row, data_table, staging_name
+from .tables import bound_row, data_table
 
 BATCH = 1000
 POSTGRES_BATCH = 5000  # a landing batch is one round trip (about 70 ms on a hosted store) whatever its size, so a batch carries more rows
@@ -44,24 +44,17 @@ def delivery_refusal(table: str, exc: Exception) -> Blocked:
     if isinstance(orig, Blocked):
         return Blocked(f"silver.{table}: a value is not its column's type or a storage constraint refused the delivery: {orig}")
     code = str(getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None) or "")
-    # A deadlock or a serialization failure: PostgreSQL's SQLSTATE, or MySQL's error number, the first of its arguments.
-    if code in ("40P01", "40001") or (getattr(orig, "args", None) or [None])[0] == 1213:
+    # A deadlock or a serialization failure, by its SQLSTATE.
+    if code in ("40P01", "40001"):
         return Contended(f"silver.{table}: another delivery changed the same rows at once; deliver again")
     return Blocked(f"silver.{table}: {REFUSAL_CLASSES.get(code[:2], 'the database refused the delivery')}{refusal(exc)}")
 
 
 def lock(conn, spec):
     """One delivery at a time merges into a table: its checks and its writes see no other delivery's rows arrive."""
-    if conn.dialect.name == "postgresql":
-        name = conn.dialect.identifier_preparer.format_table(data_table(spec, conn.dialect.name))
-        conn.exec_driver_sql(f"LOCK TABLE {name} IN SHARE ROW EXCLUSIVE MODE")
-    elif conn.dialect.name == "mysql":
-        modes = set(conn.scalar(text("SELECT @@session.sql_mode")).split(","))
-        if not modes.intersection({"STRICT_ALL_TABLES", "STRICT_TRANS_TABLES"}):
-            raise Blocked("Silver requires strict MySQL value conversion")
-        conn.execute(text("CALL lock_silver_table(:t)"), {"t": spec["table"]}).close()
-    else:
-        runs_on("silver", conn.dialect.name)
+    runs_on("silver", conn.dialect.name)
+    name = conn.dialect.identifier_preparer.format_table(data_table(spec, conn.dialect.name))
+    conn.exec_driver_sql(f"LOCK TABLE {name} IN SHARE ROW EXCLUSIVE MODE")
 
 
 CHANGES = "pending_recalculation"
@@ -128,7 +121,7 @@ def _inside(target, within) -> list:
 
 
 class DatabaseSink:
-    """The normal sink: PostgreSQL lands each batch straight into its table; MySQL stages in a permanent table."""
+    """The normal sink: each batch lands straight into its table."""
     def __init__(self, engine): self.engine = engine
 
     def held(self) -> dict:
@@ -141,69 +134,8 @@ class DatabaseSink:
         # Refuse a supplied spec that differs from the registered authority.
         if spec != self.spec(spec["table"]):
             raise Blocked("Silver delivery spec differs from its registration")
-        if self.engine.dialect.name == "postgresql":
-            return self._write_postgres(spec, rows, within)
         runs_on("silver", self.engine.dialect.name)
-        return self._write_mysql(spec, rows, within)
-
-    def _write_mysql(self, spec, rows, within=None):
-        """MySQL stages a delivery in the table's permanent staging table, made at registration (no DDL at run time).
-        The staging table is shared, so the table's lock comes first."""
-        from sqlalchemy import LargeBinary, cast, literal
-        target = data_table(spec, "mysql")
-        stage = data_table(spec, "mysql", temporary=staging_name(spec))
-        source = [c["name"] for c in spec["columns"]]
-        key_types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
-        key_values = [func.hex(stage.c[k]) if key_types[k] == "binary" else
-                      func.nullif(stage.c[k], 0) if key_types[k] == "double" else stage.c[k] for k in spec["key"]]
-        silver_key = func.sha2(cast(func.json_array(*key_values), LargeBinary), 256)
-        match = and_(target.c._silver_key == silver_key, *(target.c[k] == stage.c[k] for k in spec["key"]))
-        differs = lambda fields: or_(*(target.c[c].is_distinct_from(stage.c[c]) for c in fields))
-        changes = Changes(self.engine, spec, self.held())
-        try:
-            with self.engine.begin() as conn:
-                lock(conn, spec)
-                conn.execute(delete(stage))
-                try:
-                    count, batch = 0, []
-                    for row in rows:
-                        prepared = bound_row(spec, row)
-                        batch.append({c: prepared.get(c) for c in source})
-                        if changes:
-                            changes.add(prepared)
-                        count += 1
-                        if len(batch) == BATCH:
-                            conn.execute(insert(stage), batch); batch = []
-                    if batch: conn.execute(insert(stage), batch)
-                    if not count and spec["load_mode"] == "snapshot" and not spec.get("may_be_empty") and within is None:
-                        raise Blocked(f"silver.{spec['table']} is a snapshot: an empty delivery would empty it; refused")
-                    duplicates = select(func.count()).select_from(stage).group_by(silver_key).having(func.count() > 1)
-                    if conn.execute(duplicates.limit(1)).first():
-                        raise Blocked(f"silver.{spec['table']}: the delivery holds a key more than once")
-                    now = datetime.now(UTC)
-                    values = [stage.c[c] for c in source] + [literal(now, type_=target.c[c].type) for c in specs.added_time(spec)]
-                    incoming = select(*values).select_from(stage).where(~exists(select(1).select_from(target).where(match)))
-                    changed = conn.scalar(select(func.count()).select_from(stage.join(target, match)).where(differs(source)))
-                    if changed and spec["load_mode"] == "append":
-                        raise Blocked(f"silver.{spec['table']} is append only: delivered rows change rows already landed under the same key")
-                    inserted = conn.execute(insert(target).from_select(source + specs.added_time(spec), incoming)).rowcount
-                    if changed:
-                        conn.execute(update(target).where(match, differs(source)).values(
-                            {**{c: stage.c[c] for c in source}, **{c: now for c in specs.added_time(spec)}}))
-                    deleted = 0
-                    if spec["load_mode"] == "snapshot":
-                        absent = [~exists(select(1).select_from(stage).where(match)), *_inside(target, within)]
-                        if changes:  # MySQL returns no rows from a delete: the removed rows' partitions are read first
-                            for row in conn.execute(select(*(target.c[c] for c in changes.columns())).distinct().where(*absent)):
-                                changes.add(row._mapping)
-                        deleted = conn.execute(delete(target).where(*absent)).rowcount
-                    recorded = changes.record(conn) if changes else None
-                finally:
-                    conn.execute(delete(stage))
-        except (DBAPIError, StatementError) as exc:
-            raise delivery_refusal(spec["table"], exc) from None
-        return {"table": spec["table"], "rows": count, "inserted": inserted, "changed": changed,
-                "deleted": deleted, "change": recorded}
+        return self._write_postgres(spec, rows, within)
 
     def _write_postgres(self, spec, rows, within=None):
         """Each batch straight into silver.<table>, with no staging table: the missing keys are inserted (a key another

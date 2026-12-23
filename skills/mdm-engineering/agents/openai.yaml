@@ -1,4 +1,4 @@
 interface:
   display_name: "MDM Engineering"
   short_description: "Engineer MDM and qualify its generic SQL storage adapter"
-  default_prompt: "Use $mdm-engineering to qualify prepared merge effects on the selected database with the skill-owned adapter."
+  default_prompt: "Use $mdm-engineering to qualify prepared merge effects on PostgreSQL with the skill-owned adapter."

@@ -1,7 +1,7 @@
 """Qualify the control read boundary, separately from transition support.
 
 Only this fixture's disposable database is used. Owner-created invented rows
-exercise the same read caller and native decisions on every selected engine;
+exercise the same read caller and native decisions;
 they do not establish migration, lease-write or worker authorization support.
 """
 from datetime import UTC, datetime, timedelta
@@ -19,9 +19,8 @@ from bezalel.bookkeeping.clean.engine import Bookkeeping
 @pytest.fixture(scope="module")
 def control_tables(database):
     owner, runtime, role = database
-    kind = owner.dialect.name
-    metadata = MetaData(schema=None if kind == "mysql" else "bookkeeping")
-    models = {name: table.to_metadata(metadata) for name, table in storage.tables(kind).items()}
+    metadata = MetaData(schema="bookkeeping")
+    models = {name: table.to_metadata(metadata) for name, table in storage.tables(owner.dialect.name).items()}
     keys = {"pipeline_run": ("run_id",), "work_item": ("run_id", "step", "unit_key"),
             "resource_lease": ("resource",), "run_progress": ("run_id", "scope"),
             "journal_outbox": ("event_id",)}
@@ -35,16 +34,13 @@ def control_tables(database):
     checkpoint = models["run_progress"]
     checkpoint.c.resource.type = Unicode(180)
     Index("one_resource_checkpoint", checkpoint.c.resource, unique=True,
-          postgresql_where=checkpoint.c.resource.is_not(None),
-          mssql_where=checkpoint.c.resource.is_not(None))
+          postgresql_where=checkpoint.c.resource.is_not(None))
     with owner.begin() as conn:
-        if kind != "mysql":
-            conn.exec_driver_sql("CREATE SCHEMA bookkeeping")
+        conn.exec_driver_sql("CREATE SCHEMA bookkeeping")
         metadata.create_all(conn)
         quote = conn.dialect.identifier_preparer
-        principal = f"'{role}'@'%'" if kind == "mysql" else quote.quote(role)
-        if kind == "postgresql":
-            conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA bookkeeping TO {principal}")
+        principal = quote.quote(role)
+        conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA bookkeeping TO {principal}")
         for table in models.values():
             conn.execute(text(f"GRANT SELECT ON {quote.format_table(table)} TO {principal}"))
     try:
@@ -52,8 +48,7 @@ def control_tables(database):
     finally:
         with owner.begin() as conn:
             metadata.drop_all(conn)
-            if kind != "mysql":
-                conn.exec_driver_sql("DROP SCHEMA bookkeeping")
+            conn.exec_driver_sql("DROP SCHEMA bookkeeping")
 
 
 def add_run(owner, models, *, name=None, capture="invented-capture", state="complete", at=None):
@@ -127,26 +122,10 @@ def assert_index_seek(owner, runtime, statement, index_name=None):
     params = {key: compiled._bind_processors[key](value) if key in compiled._bind_processors else value
               for key, value in compiled.params.items()}
     with owner.connect() as conn:
-        if owner.dialect.name == "postgresql":
-            conn.exec_driver_sql("SET LOCAL enable_seqscan=off")
-            plan = "\n".join(conn.exec_driver_sql("EXPLAIN " + sql, params).scalars())
-            assert "Index" in plan and "Seq Scan" not in plan
-            assert index_name is None or index_name in plan
-        elif owner.dialect.name == "mysql":
-            plan = list(conn.exec_driver_sql("EXPLAIN " + sql, params).mappings())
-            assert any((index_name is None or row["key"] == index_name)
-                       and row["type"] in ("const", "ref", "eq_ref") for row in plan), plan
-        else:
-            conn.exec_driver_sql("SET SHOWPLAN_XML ON")
-            try:
-                plan = conn.exec_driver_sql(sql, params).scalar()
-            finally:
-                conn.exec_driver_sql("SET SHOWPLAN_XML OFF")
-            from xml.etree import ElementTree
-            xml = ElementTree.fromstring(plan)
-            assert "Index Seek" in plan, [node.attrib for node in xml.iter()
-                if node.tag.endswith(("RelOp", "PlanAffectingConvert"))]
-            assert index_name is None or index_name in plan
+        conn.exec_driver_sql("SET LOCAL enable_seqscan=off")
+        plan = "\n".join(conn.exec_driver_sql("EXPLAIN " + sql, params).scalars())
+        assert "Index" in plan and "Seq Scan" not in plan
+        assert index_name is None or index_name in plan
 
 
 def test_exact_resource_and_work_lookups_keep_index_seeks(control_tables):
@@ -162,12 +141,10 @@ def test_exact_resource_and_work_lookups_keep_index_seeks(control_tables):
     assert storage.checkpoint(runtime, key.rstrip()) == []
     stored = storage.tables(runtime.dialect.name)
     checkpoint, work = stored["run_progress"], stored["work_item"]
-    checkpoint_read = select(checkpoint).where(storage.text_equal(runtime, checkpoint.c.resource, key))
-    if runtime.dialect.name == "mssql":
-        checkpoint_read = checkpoint_read.with_hint(checkpoint, "WITH (FORCESEEK)", "mssql")
+    checkpoint_read = select(checkpoint).where(checkpoint.c.resource == key)
     assert_index_seek(owner, runtime, checkpoint_read, "one_resource_checkpoint")
     assert_index_seek(owner, runtime, select(work).where(work.c.run_id == rid,
-        storage.text_equal(runtime, work.c.step, "read"), storage.text_equal(runtime, work.c.unit_key, key)))
+        work.c.step == "read", work.c.unit_key == key))
 
 
 def test_long_capture_and_document_names_and_unicode_keys_are_retained(control_tables):

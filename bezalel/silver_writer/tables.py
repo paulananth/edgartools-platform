@@ -5,9 +5,8 @@ import json
 import re
 
 from sqlalchemy import (BigInteger, Boolean, Column, Date, DateTime, Float, Interval,
-                        LargeBinary, MetaData, Numeric, String, Table, Text, Time, Uuid)
+                        LargeBinary, MetaData, Numeric, Table, Text, Time, Uuid)
 from sqlalchemy.types import TypeDecorator
-from sqlalchemy.dialects.mysql import DATETIME, LONGTEXT, LONGBLOB, TIME
 
 from bezalel.control_contract import Blocked, runs_on
 from bezalel.database_types import ExactJSON, UTCDateTime
@@ -18,7 +17,7 @@ def elapsed_text(value):
     """The existing day/time delivery spelling, with exact microseconds."""
     match = re.fullmatch(r"\s*(?:([+-]?\d+)\s+days?\s+)?([+-]?)(\d+):(\d{2}):(\d{2}(?:\.\d+)?)\s*", value)
     if match is None:
-        return value  # Preserve PostgreSQL's other forms; MySQL refuses them.
+        return value  # Preserve PostgreSQL's other forms.
     from fractions import Fraction
     days, sign, hours, minutes, seconds = match.groups()
     seconds = Fraction(seconds)
@@ -28,34 +27,6 @@ def elapsed_text(value):
     if microseconds.denominator != 1:
         raise ValueError("Elapsed duration exceeds microsecond precision")
     return timedelta(days=int(days or 0), microseconds=int(microseconds) * (-1 if sign == "-" else 1))
-
-
-def text_prefixes(spec, columns):
-    """How much of each text or blob column an index holds, for a store whose index has a key budget (InnoDB's);
-    the query's own predicate still verifies exact values."""
-    width = min(191, max(1, (3072 - 32 * len(columns)) // (4 * len(columns))))
-    types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
-    return {name: width for name in columns if types[name] in {"text", "binary", "json"}}
-
-
-class Duration(TypeDecorator):
-    """Exact delivered durations, without a calendar date or session timezone."""
-    impl = Interval
-    cache_ok = True
-
-    def load_dialect_impl(self, dialect):
-        return dialect.type_descriptor(Numeric(30, 0) if dialect.name == "mysql" else Interval())
-
-    def process_bind_param(self, value, dialect):
-        if value is None or dialect.name != "mysql": return value
-        if not isinstance(value, timedelta):
-            raise Blocked("MySQL Silver supports elapsed durations; calendar intervals remain unsupported")
-        return (value.days * 86400 + value.seconds) * 1000000 + value.microseconds
-
-    def process_result_value(self, value, dialect):
-        if value is None or dialect.name != "mysql": return value
-        from datetime import timedelta
-        return timedelta(microseconds=int(value))
 
 
 class ExactDecimal(TypeDecorator):
@@ -105,8 +76,8 @@ class SilverJSON(ExactJSON):
     cache_ok = True
 
     def bind_processor(self, dialect):
-        # Both drivers receive JSON text, never a JSON string containing that
-        # text. PostgreSQL's JSONB bind cast and MySQL's LONGTEXT preserve it.
+        # The driver receives JSON text, never a JSON string containing that
+        # text. PostgreSQL's JSONB bind cast preserves it.
         def bind(value):
             if value is None: return None
             import bezalel_control
@@ -123,21 +94,15 @@ class SilverJSON(ExactJSON):
         return json.loads(value, parse_float=Decimal) if isinstance(value, str) else value
 
 
-def logical_type(logical, dialect):
+def logical_type(logical):
     physical = specs.silver_type(logical)
     if physical == "bigint": return BigInteger()
     if physical.startswith("numeric("):
         precision, scale = map(int, physical[8:-1].split(","))
-        if dialect == "mysql" and (precision > 65 or scale > 30):
-            raise Blocked("Configured decimal exceeds MySQL's supported precision or scale")
         return ExactDecimal(precision, scale)
-    return {"boolean": Boolean(), "double": Float(53),
-        "text": Text().with_variant(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql"),
-        "uuid": Uuid(as_uuid=False), "binary": LargeBinary().with_variant(LONGBLOB(), "mysql"),
-        "date": Date(), "time": Time().with_variant(TIME(fsp=6), "mysql"),
-        "timestamp": DateTime().with_variant(DATETIME(fsp=6), "mysql"),
-        "timestamp with time zone": UTCDateTime(), "interval": Duration(),
-        "json": SilverJSON()}[physical]
+    return {"boolean": Boolean(), "double": Float(53), "text": Text(), "uuid": Uuid(as_uuid=False),
+        "binary": LargeBinary(), "date": Date(), "time": Time(), "timestamp": DateTime(),
+        "timestamp with time zone": UTCDateTime(), "interval": Interval(), "json": SilverJSON()}[physical]
 
 
 # The platform's own records are not in `silver`, which holds what the sources say.
@@ -146,31 +111,18 @@ JOURNAL_SCHEMA = "silver_change_journal"  # what a delivery changed that a build
 PLATFORM_TABLES = {"pending_recalculation": JOURNAL_SCHEMA}
 
 
-def silver_schema(dialect, table: str | None = None):
-    """Where a store keeps a silver table: the `silver` schema, or a platform record's own; (MySQL) the silver database."""
-    return PLATFORM_TABLES.get(table, "silver") if dialect == "postgresql" else None
+def silver_schema(table: str | None = None):
+    """Where a store keeps a silver table: the `silver` schema, or a platform record's own."""
+    return PLATFORM_TABLES.get(table, "silver")
 
 
-def data_table(spec, dialect, *, temporary=None):
+def data_table(spec, dialect):
     specs.check(spec)
     runs_on("silver", dialect)
-    metadata = MetaData(schema=None if temporary else silver_schema(dialect, spec["table"]))
-    columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
+    columns = [Column(c["name"], logical_type(c["type"]), nullable=c["nullable"])
                for c in spec["columns"]]
-    if not temporary:
-        columns += [Column(c, UTCDateTime(), nullable=False) for c in specs.added_time(spec)]
-    table = Table(temporary or spec["table"], metadata, *columns,
-                 mysql_engine="InnoDB",
-                 mysql_charset="utf8mb4", mysql_collate="utf8mb4_0900_bin")
-    if dialect == "mysql" and not temporary:
-        from sqlalchemy import Computed
-        q = lambda name: "`" + name.replace("`", "``") + "`"
-        types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
-        values = ["hex(" + q(k) + ")" if types[k] == "binary" else
-                  "nullif(" + q(k) + ",0)" if types[k] == "double" else q(k) for k in spec["key"]]
-        expression = "sha2(cast(json_array(" + ",".join(values) + ") as binary),256)"
-        table.append_column(Column("_silver_key", String(64, collation="ascii_bin"), Computed(expression, persisted=True)))
-    return table
+    columns += [Column(c, UTCDateTime(), nullable=False) for c in specs.added_time(spec)]
+    return Table(spec["table"], MetaData(schema=silver_schema(spec["table"])), *columns)
 
 
 def bound_row(spec, row):
@@ -224,10 +176,3 @@ def bound_row(spec, row):
             raise Blocked(f"silver.{spec['table']}: a value is not its column's type ({name})") from None
         out[name] = value
     return out
-
-
-def staging_name(spec):
-    """The stage table of a spec's shape: a spec changed only in its links or words keeps its stage."""
-    from bezalel.control_contract import digest
-    from .spec import shape
-    return "silver_stage_" + digest(shape(spec))[:40]

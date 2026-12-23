@@ -62,7 +62,7 @@ FOUND = [(NEAR, SPLIT_FILED, 2, 1, 2, True), (MANY, SPLIT_FILED, 2, 1, 4, False)
 
 @pytest.fixture
 def silver(database_factory):
-    with database_factory(store="silver") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         init(owner, runtime_role=role)
         yield owner, runtime, role
 

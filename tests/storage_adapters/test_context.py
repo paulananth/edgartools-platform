@@ -1,4 +1,4 @@
-"""The `context` command on the mastering tables, on each engine, with invented records."""
+"""The `context` command on the mastering tables, with invented records."""
 
 from argparse import Namespace
 from contextlib import contextmanager
@@ -34,8 +34,6 @@ def reader(database_factory, monkeypatch, silver_links=()):
     monkeypatch.setattr(links, "around", lambda silver, ids, relationship_type="": [
         link for link in silver_links if {link["source_id"], link["target_id"]} & set(ids)])
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         db = open_store(runtime)
         try:

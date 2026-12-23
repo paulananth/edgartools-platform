@@ -1,4 +1,4 @@
-"""The store's reference views, on each engine: one per published code set, over that code set's one published version."""
+"""The store's reference views: one per published code set, over that code set's one published version."""
 
 import pytest
 import sqlalchemy as sa
@@ -21,11 +21,9 @@ def published(root, *code_sets):
 @pytest.fixture
 def stores(database_factory):
     with database_factory() as (engine, runtime, role):
-        if engine.dialect.name == "mssql":
-            pytest.skip("RDM runs on PostgreSQL and MySQL")
         with engine.begin() as made:
             for schema in ("rdm", reference.SCHEMA):
-                made.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema}{' CASCADE' if engine.dialect.name == 'postgresql' else ''}")
+                made.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
             made.execute(sa.schema.CreateSchema("rdm"))
             made.exec_driver_sql("CREATE TABLE rdm.published_code (code_set VARCHAR(64), version VARCHAR(16), code VARCHAR(16), "
                                  "label VARCHAR(64), sha256 VARCHAR(64))")
@@ -73,14 +71,11 @@ def publish(owner, code_set, version, *rows):
 
 def reader_of(stores):
     owner, runtime, role = stores
-    mysql = owner.dialect.name == "mysql"
-    reader = f"'{role}'@'%'" if mysql else owner.dialect.identifier_preparer.quote(role)
+    reader = owner.dialect.identifier_preparer.quote(role)
     with owner.begin() as grant:
-        if not mysql:
-            grant.exec_driver_sql(f"GRANT USAGE ON SCHEMA reference TO {reader}")
+        grant.exec_driver_sql(f"GRANT USAGE ON SCHEMA reference TO {reader}")
         grant.execute(sa.text(f"GRANT SELECT ON reference.ref_iso_4217_currencies TO {reader}"))
-    # a MySQL schema is a database: the reader connects to the one it was granted
-    return sa.create_engine(runtime.url.set(database=reference.SCHEMA)) if mysql else runtime
+    return runtime
 
 
 def test_a_view_follows_each_publish_of_its_code_set_with_no_rerun(stores, tmp_path):
@@ -102,8 +97,6 @@ def test_a_reader_granted_a_view_still_reads_it_after_the_next_run(stores, tmp_p
 
 def test_a_member_of_the_group_that_owns_the_schemas_refreshes_the_views_without_the_right_to_make_a_schema(stores, tmp_path):
     owner, runtime, role = stores
-    if owner.dialect.name != "postgresql":
-        pytest.skip("a group that owns a schema, and a login acting as it, are PostgreSQL's")
     reference.reference_views(owner, published(tmp_path / "before", ("iso-4217-currencies", "1")))
     group = f"{role}_owners"
     quote = owner.dialect.identifier_preparer.quote
@@ -129,8 +122,6 @@ def test_a_member_of_the_group_that_owns_the_schemas_refreshes_the_views_without
 
 def test_a_login_that_makes_roles_is_refused_on_a_reference_schema_a_group_owns(stores, tmp_path):
     owner, _runtime, role = stores
-    if owner.dialect.name != "postgresql":
-        pytest.skip("a group that owns a schema is PostgreSQL's")
     reference.reference_views(owner, published(tmp_path, ("iso-4217-currencies", "1")))
     group = f"{role}_owners"
     quote = owner.dialect.identifier_preparer.quote

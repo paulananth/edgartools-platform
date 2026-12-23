@@ -97,9 +97,6 @@ dev = [
     "duckdb>=1.1",
     "ijson>=3.3,<4",
     "lxml>=5.3",
-    # The MySQL and SQL Server clients the storage-adapter tests start against.
-    "PyMySQL[rsa]>=1.1,<2",
-    "pymssql>=2.3,<3",
     "psycopg[binary]>=3.2",
     "jsonschema>=4.23",
 ]

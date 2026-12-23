@@ -48,8 +48,7 @@ class TableContext:
                   ("columns", "kinds", "source_code", "identifier", "venue", "source_key", "inclusion")}
                  for link in spec["links"] or []]
         quote = self.engine.dialect.identifier_preparer.quote_identifier
-        schema = silver_schema(self.engine.dialect.name, row["table_name"])
-        target = f"{schema}.{quote(row['table_name'])}" if schema else quote(row["table_name"])
+        target = f"{silver_schema(row['table_name'])}.{quote(row['table_name'])}"
         return {
             "name": row["table_name"],
             "kind": "silver table",

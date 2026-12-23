@@ -1,4 +1,4 @@
-"""Step 5 of mastering, on each engine under the real rules, with invented records: a field's value comes from the
+"""Step 5 of mastering under the real rules, with invented records: a field's value comes from the
 source the policy ranks first, every other source's value is kept beside it, and the ranking never changes which
 golden record a source record joins."""
 

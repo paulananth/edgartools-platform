@@ -1,4 +1,4 @@
-"""Mastering on each engine, under the real rules, with invented records."""
+"""Mastering, under the real rules, with invented records."""
 
 import json
 import re
@@ -32,8 +32,6 @@ def record(source, key, kind="company", fields=None, **identifiers):
 @contextmanager
 def opened(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         db = open_store(runtime)
         try:
@@ -253,8 +251,6 @@ LEI = "INVENTEDLEI000000017"
 
 def test_two_writers_on_the_same_identifiers_leave_one_master_each(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         files_of = [[record(SEC, f"{side}{n}", cik=str(n + 1)) for n in range(200)] for side in ("left", "right")]
         files_of[1].reverse()
@@ -285,8 +281,6 @@ def test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_eac
     """Creating needs no lock of the kind (operator, 2026-11-16: "There is no need for lock"): four merges that give the
     same 100 identifiers, in four orders, at once, leave one golden record for each, holding all four records."""
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name != "postgresql":
-            pytest.skip("Only PostgreSQL merges one kind beside others")
         stores.install(owner, runtime_role=role)
         files_of = [[record(SEC, f"w{w}-{n}", cik=f"{n + 1:010d}") for n in range(100)] for w in range(4)]
         for w, records in enumerate(files_of):
@@ -317,8 +311,6 @@ def test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_eac
 def two_stores(database_factory):
     """Two sessions on one mastering store."""
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         opened_ = [open_store(runtime), open_store(runtime)]
         try:
@@ -388,8 +380,6 @@ def test_a_merge_that_only_joins_golden_records_runs_beside_another_of_its_kind(
     """Two Company merges that only join stored golden records run side by side: the second commits while the first
     is still open, and each record is bound."""
     with two_stores(database_factory) as (first, second):
-        if first.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         merge.merge_file(first, COMPANY, [record(SEC, "1", cik="0000000017"), record(SEC, "2", cik="0000000018")])
         joining = [record(SEC, "1b", cik="0000000017")], [record(SEC, "2b", cik="0000000018")]
         seen = _beside(first, second, lambda db: merge.merge_file(db, COMPANY, joining[1]))
@@ -423,8 +413,6 @@ def test_a_record_left_waiting_beside_a_merge_that_gives_its_identifier_is_relea
     """An adviser filing waits for the Company holding its CIK. Another merge, still open, gives a stored Company that
     CIK: neither sees the other, and once both commit the filing joins the Company."""
     with two_stores(database_factory) as (first, second):
-        if first.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         merge.merge_file(first, COMPANY, [record(SEC, "1", cik="0000000017")])
         filing = record("iapd.adv.filings.v2", "ADV1", cik="0000000099")
         seen = _beside(first, second, lambda db: merge.merge_file(db, COMPANY, [filing]))
@@ -439,8 +427,6 @@ def test_a_merge_that_creates_golden_records_by_identifier_runs_beside_one_in_fl
     2026-11-16: "There is no need for lock"): the identifier it gives is claimed, so another merge that gives the
     same one is sent to join it. It commits while the first merge is still open."""
     with two_stores(database_factory) as (first, second):
-        if first.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         merge.merge_file(first, COMPANY, [record(SEC, "1", cik="0000000017")])
         first.take_lock("company", shared=True)
         pool = ThreadPoolExecutor(1)
@@ -458,8 +444,6 @@ def test_a_batch_over_the_claim_cap_merges_in_parts_beside_one_in_flight_of_its_
     while a worker computed (measured: 84% of the active sessions waiting on it). They are split by what they claim, and each
     part merges beside the others."""
     with two_stores(database_factory) as (first, second):
-        if first.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         monkeypatch.setattr(stores, "CLAIMS", 3)
         merge.merge_file(first, COMPANY, [record(SEC, "1", cik="0000000017")])
         first.take_lock("company", shared=True)  # a merge of the same kind is in flight
@@ -477,8 +461,6 @@ def test_a_batch_over_the_claim_cap_merges_in_parts_beside_one_in_flight_of_its_
 
 def test_a_batch_with_one_record_that_merges_golden_records_is_split_and_gives_the_same_masters(database_factory, monkeypatch):
     with opened(database_factory) as db:
-        if db.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         monkeypatch.setattr(stores, "CLAIMS", 4)
         a, b = figi("00TSTX01"), figi("00TSTX02")
         merge.merge_file(db, SECURITY, [record(FIGI, "a", "security", figi=a), record(FIGI, "b", "security", figi=b)])
@@ -496,8 +478,6 @@ def test_a_part_that_merges_alone_is_counted_by_its_reason(database_factory, mon
     """The cost of each reason a merge goes alone is read from these counts (ticket mastering-locks/02): a part with no
     reason counts nothing, and a part that merges golden records counts that reason once."""
     with opened(database_factory) as db:
-        if db.dialect == "mysql":
-            pytest.skip("MySQL merges one kind at a time")
         monkeypatch.setattr(stores, "CLAIMS", 4)
         a, b = figi("00TSTW01"), figi("00TSTW02")
         plain = merge.merge_file(db, SECURITY, [record(FIGI, "a", "security", figi=a), record(FIGI, "b", "security", figi=b)])
@@ -506,9 +486,8 @@ def test_a_part_that_merges_alone_is_counted_by_its_reason(database_factory, mon
         assert joining["alone"] == {"a merge of golden records": 1}
 
 
-@pytest.mark.parametrize("engine", ["postgresql", "mysql"])
-def test_every_integer_column_is_bigint(engine):
-    schema = (Path(stores.__file__).parent / "schema" / f"{engine}.sql").read_text()
+def test_every_integer_column_is_bigint():
+    schema = (Path(stores.__file__).parent / "schema" / "postgresql.sql").read_text()
     assert not re.findall(r"\b(?:tiny|small|medium)?int(?:eger)?\b", schema)
 
 
@@ -618,7 +597,7 @@ PERSON_SOURCE, FUND_SOURCE = "sec.submissions.person.v1", "sec.nport.fund.v1"
 
 
 def test_person_and_fund_join_by_their_identifier_and_a_rerun_changes_nothing(database_factory):
-    """Person by CIK and Fund by series id, each kind under the real rules, on each engine (invented records)."""
+    """Person by CIK and Fund by series id, each kind under the real rules (invented records)."""
     with opened(database_factory) as db:
         person = lambda key, cik: record(PERSON_SOURCE, key, "person", {"name": f"INVENTED PERSON {key}"}, cik=cik)
         fund = lambda key, series: record(FUND_SOURCE, key, "fund_structure", {"name": f"INVENTED FUND {key}"},
@@ -881,9 +860,8 @@ def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_comp
 def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_factory):
     with opened(database_factory) as db:
         merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000001"), record(GLEIF, "2", lei="INVENTEDLEI000000001")])
-        schema = "current_schema()" if db.dialect == "postgresql" else "database()"
         held = {name for (name,) in db.rows(
-            f"select table_name from information_schema.tables where table_schema={schema}")}
+            f"select table_name from information_schema.tables where table_schema=current_schema()")}
         assert held - {"change_number"} == {"golden_record", "golden_record_identifier", "golden_record_role", "source_record",
                                             "record_name_key", "steward_review", "match_decision", "merged_file",
                                             "merged_file_source", "deferred_record", "withheld_identifier"}
@@ -893,8 +871,6 @@ def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_
 def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_public(database_factory):
     """Operator, 2026-11-21: "mdm schema never use public": a PostgreSQL store's tables are in its own schema."""
     with opened(database_factory) as db:
-        if db.dialect != "postgresql":
-            pytest.skip("only PostgreSQL has schemas inside a database")
         held = lambda schema: {name for (name,) in db.rows("select table_name from information_schema.tables where table_schema=%s", [schema])}
         assert {"golden_record", "golden_record_identifier"} <= held("mdm")
         assert held("public") == set()

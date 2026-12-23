@@ -1,4 +1,4 @@
-"""A record whose CUSIP fails its check digit joins the Security its ISIN names, on each engine under the real rules."""
+"""A record whose CUSIP fails its check digit joins the Security its ISIN names under the real rules."""
 
 from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import NPORT, SECURITY, live, opened, record

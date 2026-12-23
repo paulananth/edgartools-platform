@@ -139,12 +139,11 @@ of standalone Journal independence.
 
 ## Init
 
-Use init for an empty Journal database on its selected PostgreSQL, MySQL
-or SQL Server target, and for an already initialized one to bring its checksummed
-storage to current. Qualify the actual selected engine and independent installation.
+Use init for an empty Journal database, and for an already initialized one to bring its checksummed
+storage to current. Qualify the actual database and independent installation.
 Select the journal's separate migration-owner and restricted runtime duties
 through the [connection duties](../data-platform/CONNECTIONS.md#database-connections-and-duties).
-Confirm the exact database, engine version and roles.
+Confirm the exact database, its version and roles.
 Journal connections never fall back to Bookkeeping, Rules or MDM.
 
 ```bash

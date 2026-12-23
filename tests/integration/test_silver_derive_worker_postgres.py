@@ -298,6 +298,9 @@ class Master2:
     def bindings(self):
         return []
 
+    def held_back_snapshot(self):
+        pass
+
     def held_back_sources(self):
         return []
 

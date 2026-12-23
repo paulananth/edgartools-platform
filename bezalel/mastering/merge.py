@@ -134,7 +134,7 @@ def merge_file(store, settings: Settings, records: list[dict], *, again: bool = 
     merge on a golden record or identifier, is rolled back and merged alone. A batch that holds more identifier values than one merge
     may claim beside others is cut first (`_parts`). Every result names the files it wrote, `files`: one, or one a part, and `alone`:
     how many parts merged alone, by the reason (`Contended`'s message)."""
-    shareable = store.can_share and records and not (again or record_updates or release_identifiers)
+    shareable = records and not (again or record_updates or release_identifiers)
     if shareable:
         parts = _parts(records, stored.CLAIMS)
         if len(parts) > 1:

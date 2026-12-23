@@ -18,10 +18,6 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
     """Create the schema, or apply the numbered changes not yet installed, then grant the runtime
     role what drafting, recording an approval and publishing need, and no more."""
     sets_up(engine, "rdm")
-    if engine.dialect.name == "mysql":
-        from .mysql_migration import migrate as migrate_mysql
-
-        return migrate_mysql(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
     runs_on("rdm", engine.dialect.name)
     # The current schema, then any numbered change made after it.
     paths = [MIGRATIONS / "schema.sql", *sorted(MIGRATIONS.glob("[0-9]*.sql"))]

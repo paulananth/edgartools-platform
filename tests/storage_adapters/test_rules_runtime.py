@@ -1,11 +1,10 @@
-"""The Rules Database on the selected engine: the digests runs used, recorded once, under a restricted role."""
+"""The Rules Database: the digests runs used, recorded once, under a restricted role."""
 import json
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.support.duty import duty_url
 from bezalel.control_contract import Blocked
 from bezalel.rules import frozen
 from bezalel.rules.db import TABLE, Rules, migrate
@@ -22,9 +21,7 @@ def pipeline(seconds=60):
 
 
 def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypatch, capsys):
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         made = {"tables": sorted([TABLE, "mastering_policy", "dataset_contract_version", "rule_draft"])}
         assert migrate(owner, agent_role=role) == made
         assert migrate(owner, agent_role=role) == made  # rerunning changes nothing
@@ -42,20 +39,18 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
         with pytest.raises(Blocked, match="digest is not their body's"):
             rules.record({**first, "digest": "0" * 64})
         # The runtime role adds to the record and never changes it.
-        target = f"rules.{TABLE}" if owner.dialect.name == "postgresql" else TABLE
+        target = f"rules.{TABLE}"
         with pytest.raises(DBAPIError), runtime.begin() as conn:
             conn.execute(text(f"DELETE FROM {target}"))
         from bezalel.cli import main
 
-        monkeypatch.setenv("CONFIG_URL", duty_url(runtime, "rules"))
+        monkeypatch.setenv("CONFIG_URL", runtime.url.render_as_string(hide_password=False))
         assert main(["rules", "status", "--pipeline", "invented.pipeline"]) == 0
         assert [row["digest"] for row in json.loads(capsys.readouterr().out)] == [first["digest"], changed["digest"]]
 
 
 def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factory):
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         migrate(owner, agent_role=role)
         rules = Rules(runtime)
         body = {"trim": "quantity", "version": "draft-1"}
@@ -77,7 +72,7 @@ def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factor
         rules.save(kind="try", name="example", version="Draft-1", body=upper, case=case)
         assert rules.draft("try", "example", "Draft-1")["body"] == upper
         assert rules.draft("try", "example", "draft-1")["body"] == body
-        prefix = "rules." if owner.dialect.name == "postgresql" else ""
+        prefix = "rules."
         for sql in (f"DELETE FROM {prefix}rule_draft", f"UPDATE {prefix}rule_draft SET status='active'"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:
                 conn.execute(text(sql))
@@ -89,9 +84,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
     from bezalel.mdm.store import current_reading, reading_at, register_policy
     from bezalel.rules import registry
 
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         migrate(owner, agent_role=role)
         body = {"version": "invented-approved", "required_consumers": ["invented"], "automatic_rules": []}
         with owner.begin() as conn:
@@ -117,7 +110,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
         with pytest.raises(ValueError, match="A Dataset Contract names provider"), owner.begin() as conn:
             register_dataset(conn, "invented.other", "invented-registry", {k: v for k, v in contract.items()
                                                                            if k != "provider"})
-        prefix = "rules." if owner.dialect.name == "postgresql" else ""
+        prefix = "rules."
         for sql in (f"DELETE FROM {prefix}mastering_policy", f"UPDATE {prefix}dataset_contract_version SET body='{{}}'",
                     f"INSERT INTO {prefix}mastering_policy(digest, body, registered_at) VALUES ('x', '{{}}', CURRENT_TIMESTAMP)"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:

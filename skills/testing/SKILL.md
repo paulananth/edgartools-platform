@@ -71,9 +71,6 @@ merging or closing. Stop test containers when a run ends, however it ends.
   --reinstall-package source-contract`; until then Python tests run the old engine. testmon then reruns nearly every
   test, so name the area's test files instead. Run `cargo test --locked` from `crates/source-contract`, not the
   repository root, which has no `Cargo.toml`.
-- **Storage-adapter scenarios** run locally on MySQL with `CI=true SKILL_ADAPTER_TEST_ENGINE=mysql uv run --no-sync
-  pytest tests/storage_adapters/...` (the database clients are in the `dev` group); remove the `skill-adapter-proof-*`
-  containers after.
 - **One `adapter_test.sh` at a time on a machine.** As it ends it removes every proof container started since it began, a
   second run's included, and that run then fails with connection errors. Name the tests of both in one command.
 - **A script or a delegated agent that imports load or capture code** runs with AWS pointed at nothing, since reading the

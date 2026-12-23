@@ -144,8 +144,7 @@ def _engine(store: Store = STORES["MDM"], subject: str | None = None):
     @event.listens_for(engine, "connect")
     def read_only(dbapi_connection, _):
         with dbapi_connection.cursor() as cursor:
-            cursor.execute("SET SESSION TRANSACTION READ ONLY" if engine.dialect.name == "mysql"
-                           else "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+            cursor.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
         dbapi_connection.commit()
 
     return engine

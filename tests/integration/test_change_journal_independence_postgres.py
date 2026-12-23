@@ -39,11 +39,8 @@ assert {str(path) for path in files if str(path).startswith("bezalel/") and not 
     "bezalel/change_journal/__init__.py", "bezalel/change_journal/cli.py",
     "bezalel/change_journal/database.py", "bezalel/change_journal/store.py",
     "bezalel/change_journal/storage.py", "bezalel/change_journal/storage_sql.py",
-    "bezalel/change_journal/storage_migrations.py",
     "bezalel/change_journal/migrations/schema.sql",
     "bezalel/change_journal/migrations/native/postgresql-v1.sql",
-    "bezalel/change_journal/migrations/native/mysql-v1.sql",
-    "bezalel/change_journal/migrations/native/mssql-v1.sql",
 }
 print("minimal wheel installed")
 '''], capture_output=True, text=True, check=True)

@@ -319,9 +319,9 @@ grain between the two (one unit a step, or one unit a load).
 
 ## Init mode
 
-Use `init` for an empty Bookkeeping database on PostgreSQL or MySQL, and for an
+Use `init` for an empty Bookkeeping database, and for an
 already initialized one to bring its checksummed storage to current.
-It installs the selected engine's frozen migrations and refreshes restricted runtime grants.
+It installs the frozen migrations and refreshes restricted runtime grants.
 Checksum drift or an untracked schema blocks it. Init creates no run, imports
 no history or checkpoints, and changes no Rules, Change Journal or destination
 schema.
@@ -329,7 +329,7 @@ schema.
 Select the migration-owner connection through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment)
 and pass an existing restricted runtime role. Never use the runtime login as
-the migration owner. Check the configured database, selected engine/version
+the migration owner. Check the configured database, its version
 and role before executing; do not print connection secrets. Then run the
 selected command and verify the returned migration checksums, control
 tables, runtime privileges and zero imported run/work rows:
@@ -341,18 +341,9 @@ bezalel bookkeeping init --runtime-role <role>
 The database defaults to `bookkeeping`. An explicitly approved different name
 uses `--database-name <database>` on the command; the selected owner must
 target that exact database. Driver setup is in the central connection section.
-Keep the existing runtime account's host restriction: MySQL resolves its unique
-account and refuses ambiguous same-name accounts rather than widening access.
-
-MySQL's incomplete migration marker refuses normal writes, including cached
-callers. Repair an interrupted installation with the same build, then rerun
-`init` for each configured runtime principal to restore its grants. Missing
-initialized tables or changed installed guards/indexes require owner diagnosis
-and restoration; migration does not replace lost control history with empty data.
-Qualify populated recovery, both duties, actual index use and completion delayed
-past lease expiry. Compare the exact retained receipts/cursors, not just counts.
-SQL Server's normal control lifecycle remains deferred; its existing read and
-prepared-transition helper checks do not qualify a whole run.
+Missing initialized tables or changed installed guards or indexes require owner diagnosis and restoration;
+migration does not replace lost control history with empty data. Qualify populated recovery, both duties, actual
+index use and completion delayed past lease expiry. Compare the exact retained receipts and cursors, not just counts.
 
 Select one command for the requested state. A destination protects itself
 (its own lock, key or immutable store); Bookkeeping's lease is the exclusion of
@@ -401,7 +392,7 @@ unit. At run grain, use [Verify or continue](RUN.md#verify-or-continue) to
 check worker evidence and the run outcome; there is no unit report to admit.
 
 Changed execution behavior is shown right by its tests, on invented bounded inputs and each
-supported engine. Verify the selected feed's stage outputs,
+database. Verify the selected feed's stage outputs,
 accounting, receipts, required publication and journal delivery in that scope.
 Exercise interruption/resume, lost acknowledgement, duplicate delivery,
 prerequisite holes and stale-worker rejection where applicable. Carry

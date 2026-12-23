@@ -31,9 +31,6 @@ def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
     """Bring the silver schema to the current schema file (every statement is repeatable), then let the runtime role
     read the registry and nothing else; each registered table grants its own rows."""
     sets_up(engine, "silver")
-    if engine.dialect.name == "mysql":
-        from .mysql import init as selected_init
-        return selected_init(engine, runtime_role=runtime_role, existing_only=existing_only)
     runs_on("silver", engine.dialect.name)
     source = (SCHEMA / "schema.sql").read_text()
     with engine.begin() as conn:
@@ -91,11 +88,7 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
             # recorded, so a failed registration leaves one rebuild too many, never one too few.
             from .relational import every_partition
             every_partition(engine, spec)
-    if engine.dialect.name == "mysql":
-        from .mysql import register as selected_register
-        result = selected_register(engine, spec, runtime_role=runtime_role)
-    else:
-        result = _register_postgres(engine, spec, runtime_role=runtime_role)
+    result = _register_postgres(engine, spec, runtime_role=runtime_role)
     _create_indexes(engine, spec)
     from .relational import CHANGES, every_partition
     if spec["table"] == CHANGES and result["created"]:
@@ -109,12 +102,12 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
 
 def _create_indexes(engine, spec: dict) -> None:
     """Create each index the spec declares that its table lacks: a table that holds rows gains it in place."""
-    from .tables import data_table, text_prefixes
+    from .tables import data_table
     table = data_table(spec, engine.dialect.name)
     for columns in spec.get("indexes") or []:
         if columns not in [held["column_names"] for held in inspect(engine).get_indexes(table.name, schema=table.schema)]:
             name = f"{table.name[:40]}_by_{spec_digest([table.name, columns])[:12]}"
-            Index(name, *(table.c[column] for column in columns), mysql_length=text_prefixes(spec, columns)).create(engine)
+            Index(name, *(table.c[column] for column in columns)).create(engine)
 
 
 def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
@@ -126,7 +119,7 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
         held = conn.execute(text("SELECT sha256, spec FROM config.table_spec WHERE table_name=:t"), {"t": name}).first()
         q = specs.quote
-        table = f"{silver_schema('postgresql', name)}.{q(name)}"
+        table = f"{silver_schema(name)}.{q(name)}"
         if held and held.sha256 == digest:
             return {"table": name, "sha256": digest, "created": False, "same": True}
         if held and specs.shape(held.spec) == specs.shape(spec):

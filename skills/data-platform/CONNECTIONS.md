@@ -48,9 +48,7 @@ Each store uses its own database and URL; never derive another store's URL
 by changing an MDM address. Preserve the complete authorized dialect, host,
 port, database, role, credential and SSL options.
 
-Bare PostgreSQL and MySQL URLs select the shipped drivers. An independent
-Bookkeeping installation needs its `mysql` extra for MySQL; an independent
-Change Journal installation needs its selected `mysql` or `sqlserver` extra.
+A bare PostgreSQL URL selects the shipped driver.
 Provision separate owners and restricted runtime roles, retaining the
 environment's ownership checks; do not adopt another workstream's databases.
 Missing store configuration never falls back to another

@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
-from tests.support.duty import duty_url
 from bezalel.control_contract import Blocked
 from bezalel.silver_writer.database import init, register
 from bezalel.silver_writer.context import TableContext
@@ -19,7 +18,7 @@ from tests.support.silver_spec import a_spec
 
 @pytest.fixture
 def silver(database_factory):
-    with database_factory(store="silver") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         with pytest.raises(Blocked, match="not initialized"):
             init(owner, runtime_role=role, existing_only=True)
         installed = init(owner, runtime_role=role)
@@ -154,7 +153,7 @@ def test_context_rights_and_changed_registration(silver):
     assert TableContext(runtime).table(None)[0]["table_name"] == config["table"]
     with runtime.connect() as conn:
         assert conn.exec_driver_sql(context["next_step"]).all() == []
-    target = "config.table_spec" if runtime.dialect.name == "postgresql" else "table_spec"
+    target = "config.table_spec"
     with pytest.raises(DBAPIError):
         with runtime.begin() as conn: conn.execute(text("DELETE FROM " + target))
 
@@ -357,10 +356,10 @@ def test_normal_cli_reads_configured_connection(silver, tmp_path, monkeypatch, c
     path.write_text(json.dumps(config))
     delivered = tmp_path / "rows.jsonl"
     delivered.write_text("\n".join(json.dumps(row) for row in rows()))
-    monkeypatch.setenv("DATA_URL", duty_url(owner, "silver"))
+    monkeypatch.setenv("DATA_URL", owner.url.render_as_string(hide_password=False))
     assert main(["silver", "register", str(path), "--runtime-role", role]) == 0
     assert json.loads(capsys.readouterr().out)["created"]
-    monkeypatch.setenv("DATA_URL", duty_url(runtime, "silver"))  # the loader file, from here on
+    monkeypatch.setenv("DATA_URL", runtime.url.render_as_string(hide_password=False))  # the loader file, from here on
     assert main(["silver", "land", config["table"], str(delivered)]) == 0
     assert json.loads(capsys.readouterr().out)["inserted"] == 2
     assert main(["silver", "describe", config["table"]]) == 0
@@ -369,7 +368,6 @@ def test_normal_cli_reads_configured_connection(silver, tmp_path, monkeypatch, c
 
 def test_key_lookup_uses_destination_unique_index(silver):
     import json
-    from sqlalchemy import LargeBinary, cast, func, literal
     owner, runtime, role = silver
     config = spec()
     register(owner, config, runtime_role=role)
@@ -377,17 +375,10 @@ def test_key_lookup_uses_destination_unique_index(silver):
     table = data_table(config, runtime.dialect.name)
     query = select(table.c.visit_id).where(table.c.visit_id == 1)
     with owner.begin() as conn:
-        if conn.dialect.name == "mysql":
-            query = query.where(table.c._silver_key == func.sha2(cast(func.json_array(literal(1)), LargeBinary), 256))
-        else:
-            conn.execute(text("SET LOCAL enable_seqscan=off"))
+        conn.execute(text("SET LOCAL enable_seqscan=off"))
         sql = str(query.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True}))
-        if conn.dialect.name == "mysql":
-            plan = conn.execute(text("EXPLAIN " + sql)).mappings().one()
-            assert plan["key"] == "silver_key" and plan["type"] in {"const", "ref"}
-        else:
-            plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
-            assert "Index" in json.dumps(plan)
+        plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
+        assert "Index" in json.dumps(plan)
 
 
 def test_structural_json_keys_and_signed_zero_are_unique(silver):
@@ -399,12 +390,8 @@ def test_structural_json_keys_and_signed_zero_are_unique(silver):
         sink = DatabaseSink(runtime)
         assert land(sink, config["table"], [{"visit_id": first}])["inserted"] == 1
         assert land(sink, config["table"], [{"visit_id": same}])["inserted"] == 0
-        if runtime.dialect.name == "postgresql":  # a repeated key is the source extract's to refuse; equal rows change nothing
-            again = land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
-            assert (again["inserted"], again["changed"]) == (0, 0)
-            continue
-        with pytest.raises(Blocked, match="key more than once"):
-            land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
+        again = land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
+        assert (again["inserted"], again["changed"]) == (0, 0)
 
 
 def test_raw_json_decimal_transport_does_not_pass_through_float(silver):
@@ -450,7 +437,7 @@ def test_configured_partition_index_exists_and_is_used(silver):
     values = [{"visit_id": n, "visited_on": "2026-09-01"} for n in range(1000)]
     values.append({"visit_id": 1000, "visited_on": "2026-10-01"})
     assert land(DatabaseSink(runtime), config["table"], values)["inserted"] == 1001
-    schema = "silver" if owner.dialect.name == "postgresql" else None
+    schema = "silver"
     with owner.begin() as conn:
         indexes = inspect(conn).get_indexes(config["table"], schema=schema)
         chosen = [i for i in indexes if i["column_names"] == config["partition"]]
@@ -458,15 +445,10 @@ def test_configured_partition_index_exists_and_is_used(silver):
         table = data_table(config, owner.dialect.name)
         query = select(table.c.visit_id).where(table.c.visited_on == "2026-10-01")
         sql = str(query.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True}))
-        if conn.dialect.name == "postgresql":
-            conn.execute(text("SET LOCAL enable_seqscan=off"))
-            plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
-            import json
-            assert chosen[0]["name"] in json.dumps(plan)
-        else:
-            conn.exec_driver_sql("ANALYZE TABLE " + conn.dialect.identifier_preparer.format_table(table)).all()
-            plan = conn.execute(text("EXPLAIN " + sql)).mappings().one()
-            assert plan["key"] == chosen[0]["name"] and plan["type"] in {"const", "ref", "range"}
+        conn.execute(text("SET LOCAL enable_seqscan=off"))
+        plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
+        import json
+        assert chosen[0]["name"] in json.dumps(plan)
     assert not register(owner, config, runtime_role=role)["created"]
 
 
@@ -501,7 +483,7 @@ def test_text_partition_index_keeps_original_values(silver):
     assert land(sink, config["table"], values)["inserted"] == 3
     assert [r["member_id"] for r in stored(runtime, config)] == [r["member_id"] for r in values]
     with owner.connect() as conn:
-        indexes = inspect(conn).get_indexes(config["table"], schema="silver" if conn.dialect.name == "postgresql" else None)
+        indexes = inspect(conn).get_indexes(config["table"], schema="silver")
         assert any(i["column_names"] == ["member_id"] for i in indexes)
     assert land(sink, config["table"], values)["changed"] == 0
 

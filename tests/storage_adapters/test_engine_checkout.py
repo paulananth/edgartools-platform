@@ -5,7 +5,7 @@ from bezalel.database_connections import connect
 
 
 def test_a_checkout_sends_no_ping(server_connection):
-    engine = connect(server_connection.url, server_connection.engine)
+    engine = connect(server_connection.url, "postgresql")
     pings = []
     engine.dialect.do_ping = lambda connection: pings.append(1) or True
     try:
@@ -19,7 +19,7 @@ def test_a_checkout_sends_no_ping(server_connection):
 
 def test_a_connection_older_than_the_bound_is_replaced_at_checkout(server_connection):
     """The bound is what finds a connection the server dropped while it sat idle, in place of a ping."""
-    engine = connect(server_connection.url, server_connection.engine)
+    engine = connect(server_connection.url, "postgresql")
     connects = []
     event.listen(engine, "connect", lambda *args: connects.append(1))
     try:

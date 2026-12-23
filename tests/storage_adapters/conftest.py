@@ -23,7 +23,6 @@ from tests.support.principals import provision_runtime
 
 @dataclass(frozen=True)
 class ConnectionTarget:
-    engine: str
     url: str = field(repr=False)
 
 
@@ -54,36 +53,17 @@ def docker_failure(stderr: str, secret: str, limit: int = 400) -> str:
 
 @pytest.fixture(scope="session")
 def server_connection():
-    selected = os.environ.get("SKILL_ADAPTER_TEST_ENGINE")
     url = os.environ.get("SKILL_ADAPTER_TEST_URL")
-    if selected not in {"postgresql", "mysql", "mssql"}:
-        pytest.fail("Select SKILL_ADAPTER_TEST_ENGINE; prerequisites never skip")
     if url:
-        yield ConnectionTarget(selected, url)
+        yield ConnectionTarget(url)
         return
     if os.environ.get("CI") != "true":
         pytest.fail(
             "Set private SKILL_ADAPTER_TEST_URL locally; CI creates its own disposable server"
         )
     password = "Aa7!" + secrets.token_urlsafe(24)
-    configs = {
-        "postgresql": (
-            "postgres:16-alpine",
-            5432,
-            "postgres",
-            "postgres",
-            {"POSTGRES_PASSWORD": password},
-        ),
-        "mysql": ("mysql:8", 3306, "root", "mysql", {"MYSQL_ROOT_PASSWORD": password}),
-        "mssql": (
-            "mcr.microsoft.com/mssql/server:2022-latest",
-            1433,
-            "sa",
-            "master",
-            {"ACCEPT_EULA": "Y", "MSSQL_PID": "Express", "MSSQL_SA_PASSWORD": password},
-        ),
-    }
-    image, port, user, initial_database, variables = configs[selected]
+    image, port, user, initial_database = "postgres:16-alpine", 5432, "postgres", "postgres"
+    variables = {"POSTGRES_PASSWORD": password}
     name = "skill-adapter-proof-" + uuid4().hex[:12]
     started = False
     with tempfile.TemporaryDirectory(prefix="skill-adapter-server-") as folder:
@@ -93,7 +73,7 @@ def server_connection():
         try:
             # The pull is its own step with its own limit: an image of a gigabyte takes longer than a server needs to start.
             try:
-                image = pull_from_any(image, LIBRARY if "/" not in image else ("",))
+                image = pull_from_any(image, LIBRARY)
             except RuntimeError as error:
                 pytest.fail(
                     "Selected test server image could not be pulled; no prerequisite is skipped: "
@@ -131,14 +111,14 @@ def server_connection():
                 timeout=10,
             ).stdout.strip()
             url = URL.create(
-                selected,
+                "postgresql",
                 username=user,
                 password=password,
                 host="127.0.0.1",
                 port=int(binding.rsplit(":", 1)[1]),
                 database=initial_database,
             ).render_as_string(hide_password=False)
-            engine = connect(url, selected)
+            engine = connect(url, "postgresql")
             deadline = time.monotonic() + 90
             try:
                 while True:
@@ -154,7 +134,7 @@ def server_connection():
                         time.sleep(0.25)
             finally:
                 engine.dispose()
-            yield ConnectionTarget(selected, url)
+            yield ConnectionTarget(url)
         finally:
             if started:
                 stopped = subprocess.run(
@@ -169,24 +149,16 @@ def server_connection():
 
 
 @contextmanager
-def _isolated_database(server_connection, store=None):
-    selected, url = server_connection.engine, server_connection.url
-    owner = connect(url, selected)
+def _isolated_database(server_connection):
+    owner = connect(server_connection.url, "postgresql")
     suffix = uuid4().hex[:12]
-    # On MySQL a store keeps its own database, `<URL database>_<store>`: a test of one store names it (tests/support/duty.py).
-    name, role = "adapter_proof_" + suffix + ("_" + store if store else ""), "adapter_rt_" + suffix
+    name, role = "adapter_proof_" + suffix, "adapter_rt_" + suffix
     password = "Aa7!" + secrets.token_urlsafe(24)
     quote = owner.dialect.identifier_preparer.quote
     role_sql = quote(role)
     admin = runtime = None
     created_db = created_role = absent_verified = False
-    existence = (
-        "SELECT COUNT(*) FROM pg_roles WHERE rolname=:r"
-        if selected == "postgresql"
-        else "SELECT COUNT(*) FROM mysql.user WHERE User=:r AND Host='%'"
-        if selected == "mysql"
-        else "SELECT COUNT(*) FROM sys.sql_logins WHERE name=:r"
-    )
+    existence = "SELECT COUNT(*) FROM pg_roles WHERE rolname=:r"
     try:
         with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             conn.exec_driver_sql(f"CREATE DATABASE {quote(name)}")
@@ -222,14 +194,7 @@ def _isolated_database(server_connection, store=None):
                 if absent_verified and not created_role:
                     created_role = bool(conn.scalar(text(existence), {"r": role}))
                 if created_role:
-                    statement = (
-                        f"DROP ROLE {role_sql}"
-                        if selected == "postgresql"
-                        else f"DROP USER '{role}'@'%'"
-                        if selected == "mysql"
-                        else f"DROP LOGIN {role_sql}"
-                    )
-                    conn.execute(text(statement))
+                    conn.execute(text(f"DROP ROLE {role_sql}"))
         finally:
             owner.dispose()
 
@@ -265,7 +230,7 @@ def store_databases():
 @pytest.fixture(scope="session")
 def database_factory(server_connection):
     """Create an isolated store with its own restricted principal and cleanup."""
-    return lambda store=None: _isolated_database(server_connection, store)
+    return lambda: _isolated_database(server_connection)
 
 
 @pytest.fixture(scope="session")

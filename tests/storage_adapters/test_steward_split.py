@@ -1,4 +1,4 @@
-"""A steward's split of a consolidation, on each engine (ticket 142)."""
+"""A steward's split of a consolidation (ticket 142)."""
 
 import pytest
 

@@ -1,4 +1,4 @@
-"""Every active matching rule and source order does what its invented cases say, on each engine, through the merge a load runs."""
+"""Every active matching rule and source order does what its invented cases say, through the merge a load runs."""
 
 import importlib.util
 from contextlib import contextmanager
@@ -24,11 +24,9 @@ CASES = files.load(ROOT / "tests/fixtures/rule-cases/finance.yaml")
 def fresh(database_factory):
     """An empty mastering store each time it is called: one database, emptied before each case."""
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         tables = MetaData()
-        tables.reflect(owner, schema=stores.SCHEMA if owner.dialect.name == "postgresql" else None)
+        tables.reflect(owner, schema=stores.SCHEMA)
 
         @contextmanager
         def emptied():

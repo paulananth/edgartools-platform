@@ -1,4 +1,4 @@
-"""Normal reference caller on each currently selected engine; invented inputs only."""
+"""Normal reference caller; invented inputs only."""
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError
 from uuid import uuid4
@@ -8,7 +8,6 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
-from tests.support.duty import duty_url
 from bezalel.control_contract import Blocked
 from bezalel.rdm.database import migrate
 from bezalel.rdm.storage import scope
@@ -17,7 +16,7 @@ from bezalel.rdm.store import RDM, read_published
 
 @pytest.fixture(scope="module")
 def reference(database_factory):
-    with database_factory(store="rdm") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         arguments = {"runtime_role": role, "database_name": owner.url.database}
         with pytest.raises(Blocked, match="not initialized"):
             migrate(owner, existing_only=True, **arguments)
@@ -65,9 +64,8 @@ def test_normal_lifecycle_and_pinned_artifacts(reference, tmp_path):
     assert described["hints"] == {"meaning": ["Invented hierarchy"]}
     listed = {row["code_set"]: row for row in store.code_sets()}
     assert listed[name]["published_version"] == "1"
-    if owner.dialect.name == "postgresql":  # the published codes table, which the mirror carries
-        reader = RDM(owner, reserved_subjects=())
-        assert reader.published_count() == 2 and {"code_set", "code"} <= set(reader.published_comments())
+    reader = RDM(owner, reserved_subjects=())
+    assert reader.published_count() == 2 and {"code_set", "code"} <= set(reader.published_comments())
 
 
 def test_namespace_is_injected_without_importing_a_master_catalog(reference):
@@ -194,10 +192,6 @@ def test_runtime_cannot_mutate_catalog_or_migration_history(reference):
     with pytest.raises(DBAPIError):
         with store.engine.begin() as conn:
             conn.execute(table.update().where(scope(conn, table, code_set=name)).values(name="Changed"))
-    if owner.dialect.name == "mysql":
-        with pytest.raises(DBAPIError):
-            with store.engine.begin() as conn:
-                conn.execute(text("UPDATE rdm_migrations SET complete=0"))
 
 
 def test_long_common_prefix_crosswalks_stay_distinct(reference):
@@ -232,13 +226,9 @@ def test_indexed_exact_code_lookup(reference):
     with owner.begin() as conn:
         query = select(table.c.label).where(scope(conn, table, code_set=name, version="1", code="a"))
         compiled = query.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
-        if owner.dialect.name == "mysql":
-            plans = conn.execute(text("EXPLAIN " + str(compiled))).mappings().all()
-            assert any(row["key"] == "PRIMARY" and row["type"] in {"const", "ref", "eq_ref"} for row in plans)
-        else:
-            conn.execute(text("SET LOCAL enable_seqscan=off"))
-            plans = conn.execute(text("EXPLAIN " + str(compiled))).scalars().all()
-            assert any("Index" in row and "code_pkey" in row for row in plans)
+        conn.execute(text("SET LOCAL enable_seqscan=off"))
+        plans = conn.execute(text("EXPLAIN " + str(compiled))).scalars().all()
+        assert any("Index" in row and "code_pkey" in row for row in plans)
 
 
 def test_approval_waits_for_an_admitted_content_edit(reference):
@@ -268,7 +258,7 @@ def test_normal_cli_and_read_only_context_use_the_selected_connection(reference,
     name = draft(store)
     approve(store, name)
     store.publish(name, "1", out=tmp_path)
-    monkeypatch.setenv("DATA_URL", duty_url(store.engine, "rdm"))
+    monkeypatch.setenv("DATA_URL", store.engine.url.render_as_string(hide_password=False))
     assert cli._handle(Namespace(rdm_command="list")) == 0
     listed = json.loads(capsys.readouterr().out)
     assert name in {row["code_set"] for row in listed}
@@ -283,7 +273,7 @@ def test_normal_cli_and_read_only_context_use_the_selected_connection(reference,
 def test_instants_remain_utc_in_another_session_timezone(reference, tmp_path):
     store, *_ = reference
     with store.engine.begin() as conn:
-        conn.execute(text("SET time_zone='+05:30'" if conn.dialect.name == "mysql" else "SET TIME ZONE 'Asia/Kolkata'"))
+        conn.execute(text("SET TIME ZONE 'Asia/Kolkata'"))
     name = draft(store)
     approved = approve(store, name)
     store.publish(name, "1", out=tmp_path)
@@ -336,11 +326,10 @@ def test_native_search_density_matches_the_postgres_reference(reference, words, 
         "rows": [{"code": "a", "label": label, "label_path": label, "search_text": label,
                   "matched_by": "label", "rank": 0}]})))[0]["rank"]
     assert found == pytest.approx(expected, abs=1e-7)
-    if owner.dialect.name == "postgresql":
-        with store.engine.connect() as conn:
-            original = conn.scalar(text("SELECT ts_rank_cd(to_tsvector('simple',:label),websearch_to_tsquery('simple',:words))"),
-                                   {"label": label, "words": words})
-        assert found == pytest.approx(original, abs=1e-7)
+    with store.engine.connect() as conn:
+        original = conn.scalar(text("SELECT ts_rank_cd(to_tsvector('simple',:label),websearch_to_tsquery('simple',:words))"),
+                               {"label": label, "words": words})
+    assert found == pytest.approx(original, abs=1e-7)
 
 
 def test_multilingual_synonyms_keep_language_then_full_label_order(reference, tmp_path):
@@ -370,10 +359,9 @@ def test_context_child_and_word_candidates_use_their_indexes(reference, tmp_path
     name = draft(store, codes=codes, labels=labels)
     approve(store, name)
     store.publish(name, "1", out=tmp_path)
-    if owner.dialect.name == "postgresql":
-        with owner.begin() as conn:
-            for table in ("code", "code_label", "code_path"):
-                conn.execute(text("ANALYZE rdm." + table))
+    with owner.begin() as conn:
+        for table in ("code", "code_label", "code_path"):
+            conn.execute(text("ANALYZE rdm." + table))
     negative_set = draft(store, codes=[{"code": "n1", "label": "First"}, {"code": "n2", "label": "Second"}],
                          labels=[{"code": "n1", "label": "Alternate first", "kind": "synonym"}])
     approve(store, negative_set)
@@ -395,21 +383,12 @@ def test_context_child_and_word_candidates_use_their_indexes(reference, tmp_path
     plans = []
     with owner.begin() as conn:
         for statement, parameters in queries:
-            if owner.dialect.name == "mysql":
-                plans.append([dict(row) for row in conn.exec_driver_sql("EXPLAIN " + statement, parameters).mappings()])
-            else:
-                plans.append(conn.exec_driver_sql("EXPLAIN (FORMAT JSON) " + statement, parameters).scalar())
-    if owner.dialect.name == "mysql":
-        assert any(row["key"] == "_code_key" and row["type"] == "ref" for row in plans[0])
-        for plan in plans[1:3]:
-            assert {row["key"] for row in plan if row["type"] == "fulltext"} == {"code_search_tokens_words", "code_label_search_tokens_words"}
-        assert {row["key"] for row in plans[3] if row["type"] == "ref"} >= {"code_version_lookup", "code_label_version_lookup"}
-    else:
-        encoded = [json.dumps(plan) for plan in plans]
-        assert "code_label_pkey" in encoded[0]
-        for plan in encoded[1:3]:
-            assert "code_label_words" in plan and "code_synonym_words" in plan, plan
-        assert "code_pkey" in encoded[3] and "code_label_pkey" in encoded[3], encoded[3]
+            plans.append(conn.exec_driver_sql("EXPLAIN (FORMAT JSON) " + statement, parameters).scalar())
+    encoded = [json.dumps(plan) for plan in plans]
+    assert "code_label_pkey" in encoded[0]
+    for plan in encoded[1:3]:
+        assert "code_label_words" in plan and "code_synonym_words" in plan, plan
+    assert "code_pkey" in encoded[3] and "code_label_pkey" in encoded[3], encoded[3]
 
 
 @pytest.mark.parametrize("words,expected", [
@@ -472,14 +451,12 @@ def test_search_punctuation_keeps_token_boundaries(reference, tmp_path, words, e
 def test_approval_searches_the_latest_draft_labels(reference, tmp_path):
     from argparse import Namespace
     from bezalel.rdm.context import CodeContext
-    from bezalel.rdm.storage import refresh_search_tokens, tables, transaction
+    from bezalel.rdm.storage import tables, transaction
 
     store, *_ = reference
     name = draft(store, codes=[{"code": "a", "label": "Oldword"}],
                  labels=[{"code": "a", "label": "Oldsynonym", "kind": "synonym"}])
     with transaction(store.engine) as conn:
-        if conn.dialect.name == "mysql":
-            refresh_search_tokens(conn, code_set=name, version="1")
         for table_name in ("code", "code_label"):
             table = tables(conn.dialect.name)[table_name]
             conn.execute(table.update().where(scope(conn, table, code_set=name, version="1"),

@@ -200,17 +200,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
         finally:
             spool.close()
     report("build master bindings")
-    if silver.dialect.name == "postgresql":
-        bound = bind(silver)  # MDM and silver are schemas of one database: the join runs there, no row reaches the client
-    else:
-        db = open_store(mdm)  # MySQL's two schemas are two databases: the rows go through the writer
-        try:
-            bindings = [{"source_code": code, "source_key": key, "entity_type": entity_type, "master_id": entity}
-                        for code, key, entity_type, entity in db.bindings()]
-        finally:
-            db.close()
-        land(sink, "master_binding", bindings)
-        bound = {"bindings": len(bindings)}
+    bound = bind(silver)  # MDM and silver are schemas of one database: the join runs there, no row reaches the client
     result = {"links": made, "rows": spool.counts["relationship"], "bindings": bound["bindings"],
               "waiting": dict(sorted(waiting.items()))}
     held = set_aside_of(silver, mdm, report)
@@ -236,15 +226,14 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Entity Type; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
-    from bezalel.mastering.store import Postgres, open_store
+    from bezalel.mastering.store import open_store
     from bezalel.mdm.adapters import UnsupportedRecord, record_identifiers
     from bezalel.silver_writer.relational import DatabaseSink
 
     rows = {}
     db = open_store(mdm)
     try:
-        if isinstance(db, Postgres):
-            db.held_back_snapshot()
+        db.held_back_snapshot()
         report("read set-aside source contracts")
         codes = db.held_back_sources()
         mappings = {code: adapter_of(code) for code in codes}
@@ -411,7 +400,7 @@ def around(silver, ids: list[str], relationship_type: str = "") -> list[dict]:
 def held_back(conn) -> dict[str, set]:
     """{namespace: the values held back}, as the silver store holds them."""
     held: dict[str, set] = {}
-    stored = table(HELD_BACK, column("namespace"), column("value"), schema=silver_schema(conn.dialect.name, HELD_BACK))
+    stored = table(HELD_BACK, column("namespace"), column("value"), schema=silver_schema(HELD_BACK))
     for namespace, value in conn.execute(select(stored.c.namespace, stored.c.value)):
         held.setdefault(namespace, set()).add(value)
     return held

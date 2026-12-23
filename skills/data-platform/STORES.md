@@ -5,19 +5,12 @@ Part of the `data-platform` skill: [SKILL.md](SKILL.md) says when to read this.
 ## Which database each store runs on
 
 Each store refuses a database it does not run on, by one list in the code (`STORE_ENGINES` in
-`bezalel/control_contract.py`); this table is that list, and a test holds the two equal. SQLite serves a throwaway Rules Database in tests.
+`bezalel/control_contract.py`): every store runs on PostgreSQL, and SQLite also serves a throwaway Rules Database in
+tests. Rules, specs, workers and the engine name no database. Another database arrives with its store module and its
+tests together.
 
-| Store | PostgreSQL | MySQL | SQL Server | SQLite |
-|---|---|---|---|---|
-| `rules` | yes | yes | no | yes |
-| `bookkeeping` | yes | yes | no | no |
-| `change_journal` | yes | yes | yes | no |
-| `mdm` | yes | yes | no | no |
-| `rdm` | yes | yes | no | no |
-| `silver` | yes | yes | no | no |
-
-A silver column's type is store-neutral (`silver_type` in `bezalel/silver_writer/spec.py`); each store
-spells it its own way where it differs (PostgreSQL: `double precision`, `bytea`, `jsonb`).
+A silver column's type is store-neutral (`silver_type` in `bezalel/silver_writer/spec.py`); the store module spells
+it (`double precision`, `bytea`, `jsonb`).
 
 ## Apply store DDL
 
@@ -33,31 +26,18 @@ is not a persistent store table and is allowed.
 Data-profiling writes a logical silver spec and applies none. MDM engineering
 writes the MDM schema files and does not apply a profile's silver spec.
 
-Use the operator's selected engine for each store: PostgreSQL, MySQL or SQL
-Server Express. Resolve the connection's dialect and verify it matches that
-selection before writing. For an all-three request, track each engine's
-schema and domain state separately. Connectivity alone proves no schema or
-merge capability. Preserve the selected engine when a command refuses it;
-route the missing implementation to its owning engineering work instead of
-substituting PostgreSQL.
-
 A hosted instance is initialized in the order of the Edgar Intelligence initialize runbook; its schema and silver-table steps are this skill's.
 
 Apply these schemas into the databases [Setup](SKILL.md#0-setup) created: `mdm`, `rdm` and `silver` in the data
 database, `bookkeeping` and `change_journal` in the control database, and `rules` in the config database. Read each command's `--help` before the
-first use. The required initialization path uses the same logical schema
-and supported command interface with a storage adapter for the selected
-engine. [sql-writer](../sql-writer/SKILL.md) compiles portable tables and
+first use. Initialization uses the logical schema
+and supported command interface. [sql-writer](../sql-writer/SKILL.md) compiles portable tables and
 queries; init owns installation, grants, checksums and readback.
 MDM's shared merge behavior and storage-adapter requirements belong to
 [MDM engineering](../mdm-engineering/SKILL.md#database-agnostic-merge-logic).
 
-**Check support per store and build.** Connection acceptance does not establish
-initialization or normal-caller support. Silver implements PostgreSQL and MySQL;
-SQL Server Silver remains deferred. For every store, verify its selected-engine
-init, restricted-role operations and populated recovery before claiming
-readiness. Route a missing capability to engineering while leaving that target
-incomplete; retain the selected engine instead of substituting PostgreSQL.
+**Check support per store and build.** Connection acceptance does not establish initialization or normal-caller
+support. For every store, verify init, restricted-role operations and populated recovery before claiming readiness.
 
 Use the owner connection and runtime-role arguments from
 [Connection URLs and environment](SKILL.md#connection-urls-and-environment).
@@ -82,13 +62,13 @@ made from it, never edited by hand. Read the table's columns there, or in the Da
 
 | Store | Definition |
 |---|---|
-| MDM | `bezalel/mdm/migrations/schema.sql` (the init stamp, PostgreSQL) and `bezalel/mastering/schema/<dialect>.sql` (the mastering tables) |
-| RDM | `bezalel/rdm/migrations/schema.sql` and the numbered `[0-9]*.sql` files beside it, applied by `rdm init` in order (PostgreSQL); on MySQL, `mysql-v1.sql` and the later numbered `mysql-*.sql` files beside it, applied in order |
-| Rules | The rules each run used, the registry and the rule drafts, written in Python (`bezalel/rules/db.py`) so one definition serves every dialect |
-| Bookkeeping | `bezalel/bookkeeping/clean/migrations/schema.sql`, with `mysql-v1.sql` |
-| Change Journal | `bezalel/change_journal/migrations/schema.sql`; `native/` holds one file per dialect |
-| Silver, fixed part | `bezalel/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |
-| Silver, one table per source | `sources/<source>/silver-<table>.yaml` (and `rules/silver/`): a spec stewards review, registered as DDL by `deploy-silver.sh` for every dialect |
+| MDM | `bezalel/mdm/migrations/schema.sql` (the init stamp) and `bezalel/mastering/schema/postgresql.sql` (the mastering tables) |
+| RDM | `bezalel/rdm/migrations/schema.sql` and the numbered `[0-9]*.sql` files beside it, applied by `rdm init` in order |
+| Rules | The rules each run used, the registry and the rule drafts, written in Python (`bezalel/rules/db.py`) |
+| Bookkeeping | `bezalel/bookkeeping/clean/migrations/schema.sql` |
+| Change Journal | `bezalel/change_journal/migrations/schema.sql`; `native/postgresql-v1.sql` holds what follows it |
+| Silver, fixed part | `bezalel/silver_writer/schema/schema.sql` |
+| Silver, one table per source | `sources/<source>/silver-<table>.yaml` (and `rules/silver/`): a spec stewards review, registered as DDL by `deploy-silver.sh` |
 
 Then every committed silver table, with the login that owns silver (a hosted store's `deployer.env`):
 `bash infra/scripts/deploy-silver.sh <local environment name | path to deployer.env>`. It registers each
@@ -96,15 +76,14 @@ Then every committed silver table, with the login that owns silver (a hosted sto
 in its links or words is recorded over the held one, and any other changed one is refused (register it as a new table).
 
 The runtime role exists, has no administrative privileges, and is not the
-owner login. Done when the selected engine's recorded schema matches
+owner login. Done when the recorded schema matches
 the build, required objects and grants read back correctly, and restricted
 runtime operations work. `bezalel doctor` shows the stores that
 answer; it does not prove complete schemas or database-agnostic merging.
 
 ## Qualify Silver storage
 
-Use retained applicable evidence and the normal installed caller on each selected
-engine. Check owner-only initialization and registration, interrupted DDL repair,
+Use retained applicable evidence and the normal installed caller. Check owner-only initialization and registration, interrupted DDL repair,
 configured partition indexes, populated reruns and restricted runtime rights.
 Prove append/upsert/snapshot, quality, rollback, unchanged replay and actual master
 lookup/refresh; an ID callback alone is not the real master-link boundary.
@@ -115,8 +94,5 @@ nested JSON decimals, integer bounds and decimal-scale refusal independent of
 Python's arithmetic context. Keep original key distinctions when an index uses a
 prefix or digest; the full value remains authoritative.
 
-Elapsed durations and calendar intervals are different contracts. MySQL Silver
-currently preserves elapsed microseconds and does not support calendar-month/year
-storage. Refuse unsupported forms atomically, retain source evidence and record
-that engine's gap. Never silently turn a calendar month into a fixed day count.
-Complete other independent qualification while that capability is deferred.
+Elapsed durations and calendar intervals are different contracts. Never silently turn a calendar month into a fixed
+day count.

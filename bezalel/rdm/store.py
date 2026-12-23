@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy import case, column, func, inspect, select, table, text
 
 from bezalel.control_contract import Blocked
-from .storage import clock, lock_code_set, public_columns, scope, tables, transaction
+from .storage import clock, lock_code_set, scope, tables, transaction
 
 CODE_COLUMNS = ("code", "label", "definition", "parent_code", "valid_from", "valid_to", "status", "invalid_reason",
                 "value", "unit", "properties")
@@ -228,14 +228,6 @@ class RDM:
         with transaction(self.engine) as conn:
             lock_code_set(conn, code_set)
             table = self.tables["code_set_version"]
-            if conn.dialect.name == "mysql":
-                state = conn.scalar(select(table.c.status).where(
-                    scope(conn, table, code_set=code_set, version=version)).with_for_update())
-                if state != "draft":
-                    raise Blocked(f"{code_set} {version} is not a draft")
-                from .storage import refresh_search_tokens
-
-                refresh_search_tokens(conn, code_set=code_set, version=version)
             done = conn.execute(table.update().where(scope(conn, table, code_set=code_set, version=version),
                 table.c.status == "draft").values(status="approved", approved_by=by, approved_words=words)).rowcount
             if done != 1:
@@ -271,8 +263,7 @@ class RDM:
                 conn.execute(table.update().where(scope(conn, table, code_set=code_set, version=current)).values(valid_to=now))
             conn.execute(table.update().where(scope(conn, table, code_set=code_set, version=version)).values(
                 status="published", sha256=digest, valid_from=now))
-            if conn.dialect.name == "postgresql":
-                conn.execute(text("SELECT rdm.write_published_codes(:s, :v)"), {"s": code_set, "v": version})
+            conn.execute(text("SELECT rdm.write_published_codes(:s, :v)"), {"s": code_set, "v": version})
             published = self._version(conn, code_set, version)
             self._drop_closed(conn, code_set)
             self._write(Path(out) / code_set / version, codes, levels, found, published)
@@ -313,17 +304,12 @@ class RDM:
         closed = list(conn.scalars(select(table.c.version).where(
             scope(conn, table, code_set=code_set), table.c.valid_to.is_not(None))).all())
         for version in closed:
-            if conn.dialect.name == "postgresql":
-                conn.execute(text("SELECT rdm.delete_published_codes(:s, :v)"), {"s": code_set, "v": version})
-            else:  # a code's parent is deleted with its children: MySQL checks that key row by row
-                conn.execute(text("SET SESSION foreign_key_checks = 0"))
+            conn.execute(text("SELECT rdm.delete_published_codes(:s, :v)"), {"s": code_set, "v": version})
             for name in DROP_ORDER:
                 held = self.tables[name]
                 keys = ({"from_set": code_set, "from_version": version} if name == "crosswalk_row"
                         else {"code_set": code_set, "version": version})
                 conn.execute(held.delete().where(scope(conn, held, **keys)))
-            if conn.dialect.name == "mysql":
-                conn.execute(text("SET SESSION foreign_key_checks = 1"))
         return closed
 
     def verify(self, code_set: str, version: str) -> dict:
@@ -424,7 +410,7 @@ class RDM:
     @staticmethod
     def _version(conn, code_set: str, version: str) -> dict:
         table = tables(conn.dialect.name)["code_set_version"]
-        row = conn.execute(select(*public_columns(table)).where(
+        row = conn.execute(select(table).where(
             scope(conn, table, code_set=code_set, version=version))).mappings().first()
         if row is None:
             raise Blocked(f"Unknown reference data version {code_set} {version}")

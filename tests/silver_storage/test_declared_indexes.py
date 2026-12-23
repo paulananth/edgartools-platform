@@ -24,13 +24,13 @@ INDEXED = {**copy.deepcopy(PART), "indexes": [["line", "pair_key"]]}
 
 @pytest.fixture
 def silver(database_factory):
-    with database_factory(store="silver") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         init(owner, runtime_role=role)
         yield owner, runtime, role
 
 
 def indexed(owner, table: str) -> list[list[str]]:
-    schema = "silver" if owner.dialect.name == "postgresql" else None
+    schema = "silver"
     return [index["column_names"] for index in inspect(owner).get_indexes(table, schema=schema)]
 
 

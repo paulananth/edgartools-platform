@@ -1,4 +1,4 @@
-"""Typed control reads compiled for the selected database.
+"""Typed control reads.
 
 This module transports stored observations; it makes no workflow decisions.
 Write authorization, leases and atomic transitions belong to the destination.
@@ -7,55 +7,34 @@ from __future__ import annotations
 
 from contextlib import contextmanager, nullcontext
 from functools import lru_cache
-import hashlib
-import json
 
 from uuid import UUID
 
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, LargeBinary,
-                        MetaData, String, Table, UnicodeText, Uuid, and_, case, cast, column, func, literal, literal_column, select)
-from sqlalchemy.dialects.mysql import BINARY, DATETIME, LONGTEXT
-from sqlalchemy.dialects.mssql import DATETIMEOFFSET, VARBINARY
+                        MetaData, String, Table, UnicodeText, Uuid, and_, case, func, literal, literal_column, select)
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.types import TypeDecorator
 
-
-class ExactJSON(TypeDecorator):
-    """MySQL's native JSON type rounds large numbers; preserve prepared text."""
-    impl = JSON
-    cache_ok = True
-
-    def load_dialect_impl(self, dialect):
-        return dialect.type_descriptor(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"))
-
-    def process_bind_param(self, value, dialect):
-        from bezalel.control_contract import canonical
-        return canonical(value)
-
-    def process_result_value(self, value, dialect):
-        return json.loads(value) if value is not None else None
+from bezalel.control_contract import runs_on
 
 
 @lru_cache(maxsize=3)
 def tables(kind: str) -> dict[str, Table]:
-    if kind not in {"postgresql", "mysql", "mssql"}:
-        raise ValueError("Unsupported control storage engine")
-    metadata = MetaData(schema=None if kind == "mysql" else "bookkeeping")
-    document = JSON().with_variant(JSONB(), "postgresql").with_variant(ExactJSON(), "mysql")
+    runs_on("bookkeeping", kind)
+    metadata = MetaData(schema="bookkeeping")
+    document = JSON().with_variant(JSONB(), "postgresql")
 
     def table(name, columns):
-        return Table("bookkeeping_" + name if kind == "mysql" else name, metadata,
-                     *(Column(key, type_) for key, type_ in columns))
+        return Table(name, metadata, *(Column(key, type_) for key, type_ in columns))
 
     uuid = Uuid(as_uuid=False)
-    timestamp = DateTime(timezone=True).with_variant(DATETIME(fsp=6), "mysql").with_variant(DATETIMEOFFSET(), "mssql")
+    timestamp = DateTime(timezone=True)
     return {
         "pipeline_run": table("pipeline_run", [
             ("run_id", uuid), ("submission", document), ("submission_hash", String(64)),
             ("expected_count", BigInteger), ("state", String(16)), ("checks", document),
             ("summary", document), ("pinned", Boolean), ("created_at", timestamp),
             ("completed_at", timestamp), ("compacted_at", timestamp), ("runtimes", document),
-            ("document_hash", LargeBinary(32).with_variant(BINARY(32), "mysql"))]),
+            ("document_hash", LargeBinary(32))]),
         "work_item": table("work_item", [
             ("run_id", uuid), ("step", UnicodeText), ("unit_key", UnicodeText), ("ordinal", BigInteger),
             ("resources", document), ("unit", document), ("state", String(16)),
@@ -79,42 +58,10 @@ def rows(conn, statement):
     return [dict(row) for row in conn.execute(statement).mappings()]
 
 
-def count(engine):
-    return func.count_big(literal_column("*"), type_=BigInteger()) if engine.dialect.name == "mssql" else func.count()
-
-
-def json_text(engine, document, key):
-    """Retrieve a text field without SQL Server JSON_VALUE's 4,000-character limit."""
-    if engine.dialect.name == "mssql":
-        fields = func.openjson(document).table_valued(
-            column("key", UnicodeText()), column("value", UnicodeText()))
-        return select(fields.c.value).where(fields.c.key == key).scalar_subquery()
-    return document[key].as_string()
-
-
-def text_equal(engine, field, value):
-    """Original keys remain exact even under a database's default collation."""
-    if engine.dialect.name == "mysql":
-        return and_(field == value, cast(field, BINARY()) == value.encode("utf-8"))
-    if engine.dialect.name == "mssql":
-        return and_(field == value, cast(field, VARBINARY(None)) == value.encode("utf-16-le"))
-    return field == value
-
-
-def has_json_key(engine, document, key):
-    if engine.dialect.name == "postgresql":
-        return document.op("?")(literal(key, UnicodeText()))
-    if engine.dialect.name == "mysql":
-        return func.json_contains_path(document, "one", "$." + key) == 1
-    fields = func.openjson(document).table_valued(column("key", UnicodeText()))
-    return select(1).select_from(fields).where(fields.c.key == key).exists()
-
-
 @contextmanager
 def consistent_read(engine):
-    """Keep related observations in one snapshot or serializable read set."""
-    isolation = "SERIALIZABLE" if engine.dialect.name == "mssql" else "REPEATABLE READ"
-    with engine.connect().execution_options(isolation_level=isolation) as conn:
+    """Keep related observations in one snapshot."""
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         with conn.begin():
             yield conn
 
@@ -136,7 +83,7 @@ def work(engine, run_id, *, step=None, key=None, states=None, ordered=False, lim
     statement = select(table).where(table.c.run_id == run_id)
     for column, value in ((table.c.step, step), (table.c.unit_key, key)):
         if value is not None:
-            statement = statement.where(text_equal(engine, column, value))
+            statement = statement.where(column == value)
     if states is not None:
         statement = statement.where(table.c.state.in_(states))
     if ordered:
@@ -150,8 +97,7 @@ def work(engine, run_id, *, step=None, key=None, states=None, ordered=False, lim
 def available_keys(engine, run_id, step, limit):
     named = tables(engine.dialect.name)
     work, lease = named["work_item"], named["resource_lease"]
-    clock = {"postgresql": func.clock_timestamp, "mysql": lambda: func.utc_timestamp(6),
-             "mssql": func.sysutcdatetime}[engine.dialect.name]()
+    clock = func.clock_timestamp()
     live = select(1).where(and_(lease.c.run_id == work.c.run_id,
                                lease.c.attempt == work.c.attempt, lease.c.expires_at > clock)).exists()
     statement = select(work.c.unit_key).where(
@@ -163,14 +109,7 @@ def available_keys(engine, run_id, step, limit):
 
 def checkpoint(engine, resource):
     table = tables(engine.dialect.name)["run_progress"]
-    statement = select(table).where(text_equal(engine, table.c.resource, resource))
-    if engine.dialect.name == "mysql":
-        # The same generated expression also works against retained fixtures
-        # with an ordinary resource index; original identity remains checked.
-        address = func.if_(table.c.resource.is_(None), None, func.unhex(func.sha2(table.c.resource, 256)))
-        statement = statement.where(address == hashlib.sha256(resource.encode()).digest())
-    if engine.dialect.name == "mssql":
-        statement = statement.with_hint(table, "WITH (FORCESEEK)", "mssql")
+    statement = select(table).where(table.c.resource == resource)
     with engine.connect() as conn:
         return rows(conn, statement)
 
@@ -182,7 +121,7 @@ def status(engine, run_id, limit, step=None):
     # One step's units and counts when a step is named; the whole run's otherwise.
     selected = [work.c.run_id == run_id, *([work.c.step == step] if step is not None else [])]
     with engine.connect() as conn:
-        counts = rows(conn, select(work.c.state, count(engine).label("count")).where(
+        counts = rows(conn, select(work.c.state, func.count().label("count")).where(
             *selected).group_by(work.c.state))
         items = rows(conn, select(*(work.c[key] for key in
             ("step", "unit_key", "ordinal", "state", "attempt", "attempts", "receipt", "checks", "error"))
@@ -193,7 +132,7 @@ def status(engine, run_id, limit, step=None):
         progress = rows(conn, select(checkpoints).where(checkpoints.c.run_id == run_id))
         authority = rows(conn, select(leases).where(leases.c.run_id == run_id).order_by(
             leases.c.resource).limit(limit))
-        pending = conn.scalar(select(count(engine)).select_from(outbox).where(
+        pending = conn.scalar(select(func.count()).select_from(outbox).where(
             outbox.c.run_id == run_id, outbox.c.delivered_at.is_(None)))
         deliveries = rows(conn, select(*(outbox.c[key] for key in
             ("event_id", "step", "unit_key", "attempts", "error", "delivered_at"))
@@ -212,15 +151,15 @@ def completion_observations(engine, run_id):
     run, work, outbox = (named[key] for key in ("pipeline_run", "work_item", "journal_outbox"))
 
     def work_count(*conditions):
-        return select(count(engine)).select_from(work).where(
+        return select(func.count()).select_from(work).where(
             work.c.run_id == run.c.run_id, *conditions).correlate(run).scalar_subquery()
 
-    pending = select(count(engine)).select_from(outbox).where(
+    pending = select(func.count()).select_from(outbox).where(
         outbox.c.run_id == run.c.run_id, outbox.c.delivered_at.is_(None)).correlate(run).scalar_subquery()
     statement = select(run.c.expected_count.label("expected"), work_count().label("actual"),
         work_count(work.c.state == "verified").label("verified"), pending.label("pending_deliveries"),
         work_count(work.c.generated_count.is_(None),
-                   has_json_key(engine, work.c.unit["cursor"], "generated_step")).label("unsealed_expansions")
+                   work.c.unit["cursor"].op("?")(literal("generated_step", UnicodeText()))).label("unsealed_expansions")
     ).where(run.c.run_id == run_id)
     with engine.connect() as conn:
         found = conn.execute(statement).mappings().first()
@@ -232,12 +171,11 @@ def completion_observations(engine, run_id):
 
 def resume_observations(engine, run_id):
     """Read exact storage tokens for the fields resumption may overwrite."""
-    from .run_storage import _StorageSQL
-    syntax = _StorageSQL(engine.dialect.name)
     run = tables(engine.dialect.name)["pipeline_run"].alias("p")
     statement = select(run.c.run_id, run.c.state, case((run.c.compacted_at.is_not(None), True), else_=False).label("compacted"),
-        literal_column(syntax.text_value("p.checks"), UnicodeText()).label("checks_token"),
-        literal_column(syntax.stamp_token("p.completed_at"), UnicodeText()).label("completion_token")
+        literal_column("CAST(p.checks AS text)", UnicodeText()).label("checks_token"),
+        # An opaque exact address of the stored time, including its sub-microsecond bits.
+        literal_column("COALESCE(encode(timestamptz_send(p.completed_at),'hex'),'')", UnicodeText()).label("completion_token")
     ).select_from(run).where(run.c.run_id == run_id)
     with engine.connect() as conn:
         found = conn.execute(statement).mappings().first()
@@ -261,7 +199,7 @@ def targets(engine, run_ids):
     found, wanted = {}, sorted(run_ids)
     with engine.connect() as conn:
         for start in range(0, len(wanted), 400):
-            held = rows(conn, select(table.c.run_id, json_text(engine, table.c.submission, "target").label("target")
+            held = rows(conn, select(table.c.run_id, table.c.submission["target"].as_string().label("target")
                                      ).where(table.c.run_id.in_(wanted[start:start + 400])))
             found.update((str(UUID(str(row["run_id"]))), row["target"]) for row in held)
     return found
@@ -271,7 +209,7 @@ def runs(engine, limit, *, state=None):
     table = tables(engine.dialect.name)["pipeline_run"]
     statement = select(*(table.c[key] for key in
         ("run_id", "state", "created_at", "completed_at", "expected_count", "summary")),
-        *(json_text(engine, table.c.submission, key).label(key) for key in ("kind", "name", "target")))
+        *(table.c.submission[key].as_string().label(key) for key in ("kind", "name", "target")))
     if state is not None:
         statement = statement.where(table.c.state.in_([state] if isinstance(state, str) else state))
     statement = statement.order_by(table.c.created_at.desc(), table.c.run_id).limit(limit)
@@ -284,7 +222,7 @@ def runs(engine, limit, *, state=None):
 def journal_steps(engine, run_id):
     """(step, events, first, last) of one run's journal, in the order the steps began."""
     outbox = tables(engine.dialect.name)["journal_outbox"]
-    query = select(outbox.c.step, count(engine), func.min(outbox.c.created_at), func.max(outbox.c.created_at)).where(
+    query = select(outbox.c.step, func.count(), func.min(outbox.c.created_at), func.max(outbox.c.created_at)).where(
         outbox.c.run_id == run_id).group_by(outbox.c.step).order_by(func.min(outbox.c.created_at))
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(query)]
@@ -303,7 +241,7 @@ def running_since(engine, run_id=None):
     run = tables(engine.dialect.name)["pipeline_run"]
     wanted = run.c.state == "running" if run_id is None else run.c.run_id == run_id
     with engine.connect() as conn:
-        runs, since = conn.execute(select(count(engine), func.min(run.c.created_at)).where(wanted)).one()
+        runs, since = conn.execute(select(func.count(), func.min(run.c.created_at)).where(wanted)).one()
         return runs, since, conn.execute(select(func.now())).scalar()
 
 
@@ -316,7 +254,7 @@ def _units(engine, run_id, columns, *wanted):
 
 def unit_states(engine, run_id=None):
     """(step, first position, state, units) of every running run, or the one named."""
-    work, query = _units(engine, run_id, lambda w: (w.c.step, func.min(w.c.ordinal), w.c.state, count(engine)))
+    work, query = _units(engine, run_id, lambda w: (w.c.step, func.min(w.c.ordinal), w.c.state, func.count()))
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(query.group_by(work.c.step, work.c.state))]
 
@@ -324,7 +262,7 @@ def unit_states(engine, run_id=None):
 def unit_errors(engine, run_id=None):
     """(step, state, error, units) of the units that hold an error."""
     work = tables(engine.dialect.name)["work_item"]
-    work, query = _units(engine, run_id, lambda w: (w.c.step, w.c.state, w.c.error, count(engine)),
+    work, query = _units(engine, run_id, lambda w: (w.c.step, w.c.state, w.c.error, func.count()),
                          work.c.error.is_not(None))
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(query.group_by(work.c.step, work.c.state, work.c.error))]

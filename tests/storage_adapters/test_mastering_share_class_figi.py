@@ -1,4 +1,4 @@
-"""A share class FIGI finds its Security unless the Security holds another CUSIP or ISIN (step 3), on each engine under the
+"""A share class FIGI finds its Security unless the Security holds another CUSIP or ISIN (step 3) under the
 real rules. Invented records."""
 
 from bezalel.mastering import merge

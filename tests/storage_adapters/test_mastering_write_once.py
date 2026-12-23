@@ -18,8 +18,6 @@ ONE, TWO, THREE = figi("00WNC001"), figi("00WNC002"), figi("00WNC003")
 @contextmanager
 def opened(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         opened_stores = []
 
