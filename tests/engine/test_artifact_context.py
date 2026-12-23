@@ -8,7 +8,6 @@ from pathlib import Path
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.workers import mdm_prepare, source_read
-from tests.support.sec_rows import filing_row
 
 CONTRACT = Path(__file__).parent / 'fixtures/filing-complete.yaml'
 PAYLOAD = {'cik': 7, 'filings': {'recent': {
@@ -17,15 +16,6 @@ PAYLOAD = {'cik': 7, 'filings': {'recent': {
     'size': [9007199254740993, 'invalid'], 'isXBRL': [0.9, True],
     'isInlineXBRL': ['０', ' +１ '], 'primaryDocument': [' a.htm ', 'b.htm']}}}
 VALUES = {'cik': 320193, 'sync_run_id': 'capture', 'raw_object_id': 'raw-id', 'load_mode': 'default', 'recent_limit': None}
-
-
-# The 18 columns of each filing, as the old filing loader wrote them: the
-# caller's CIK and run facts (not the document's), dates on the calendar, a
-# size that is not an integer dropped, and a flag that is not one false.
-ONE = filing_row('one', VALUES, form='10-K', filing_date='2024-02-29', report_date='2023-12-31',
-                 size=9007199254740993, primary_document=' a.htm ')
-TWO = filing_row('two', VALUES, form='8-K', is_xbrl=True, is_inline_xbrl=True,
-                 primary_document='b.htm')
 
 
 def task(tmp_path, values=VALUES):

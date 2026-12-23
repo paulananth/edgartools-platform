@@ -30,11 +30,6 @@ def retained(payload):
     }
 
 
-def configured(engine, payload):
-    rows = engine.read(json.dumps(payload).encode()).tables['addresses']
-    return rows[0]['business_address'] if rows else None
-
-
 def test_address_worker_verifier_and_preparation_preserve_exact_nested_record(tmp_path):
     store = Artifacts()
     payload = {'addresses': {'business': {'stateOrCountry': ' de ', 'street1': '  x  ', 'zipCode': '12345'}}}

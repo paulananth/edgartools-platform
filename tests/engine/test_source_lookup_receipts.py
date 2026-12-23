@@ -72,32 +72,3 @@ def test_combined_scope_keeps_distinct_lookup_receipts_in_mdm_publication_identi
         assert mdm_prepare.check({**prep,'candidate':prepared}, store) == ({'mdm.prepared':True}, [])
         publications.append(store.json(prepared)['batches'][0]['input']['publication']['publication_key'])
     assert len(set(scopes)) == len(set(publications)) == 2
-
-
-def _pair_task(tmp_path, store, ids, *, value_column="isin"):
-    """Ticket 91: a streamed TSV of holdings takes each holding's ISIN from a pair set
-    derived from another verified reading (the holdings' identifier rows)."""
-    from bezalel.control_contract import canonical
-    from tests.support.stream_task import delimited_contract, zipped
-    rules = delimited_contract(member="A.tsv")
-    rules["read"]["tables"]["rows"]["columns"] = {
-        "n": {"text": {"path": "n"}},
-        "isin": {"member_value": {"lookup": "isin", "key": {"text": {"path": "n"}}, "on_many": "null"}}}
-    rules["read"]["lookup_sets"] = {"isin": {"max_values": 10, "max_bytes": 256, "max_value_bytes": 12, "pairs": True}}
-    envelope = task(tmp_path, store, [zipped({"A.tsv": "n\tname\n1\tx\n2\ty\n3\tz\n"})], rules)
-    manifest = store.json(envelope["input"])
-    ref = manifest["artifacts"][0]
-    chunk = {"version": 1, "tables": {"ids": ids}, "deferred": []}
-    part = {"receipt": store.put(tmp_path.as_uri(), chunk), "bytes": len(canonical(chunk).encode()),
-            "first_ordinal": 1, "record_count": len(ids)}
-    reading = store.put(tmp_path.as_uri(), {"version": 2, "contract": envelope["input"], "artifacts": [{
-        "input": store.put(tmp_path.as_uri(), {"captured": "identifiers"}), "record_count": len(ids),
-        "expanded_bytes": 100, "table_names": ["ids"], "partitions": [part]}]})
-    spec = {"readings": [reading], "table": "ids", "column": "holding", "max_input_bytes": 1024**2, "max_input_rows": 100}
-    if value_column:
-        spec["value_column"] = value_column
-    context = store.put(tmp_path.as_uri(), {"version": 1, "input": ref, "values": {}})
-    lookups = store.put(tmp_path.as_uri(), {"version": 2, "input": ref, "sets": {"isin": spec}})
-    manifest.update(version=3, artifacts=[{"input": ref, "context": context, "lookups": lookups}])
-    envelope["input"] = store.put(tmp_path.as_uri(), manifest)
-    return envelope

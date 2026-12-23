@@ -5,22 +5,12 @@ import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceEngine
 from bezalel.workers import source_read, source_combine, mdm_prepare
 from tests.support.exact import require_tables
-from tests.engine.test_company_preparation import filing_row
 from tests.engine.test_source_combine import envelope, group, join, plan, table
 
 CONTRACT = files.load(files.sources_root() / 'sec.company' / 'pagination.yaml')
 CONTEXT = {'cik': 1, 'sync_run_id': 'capture', 'raw_object_id': '0' * 64, 'load_mode': 'default'}
-
-
-def configured(page):
-    return SourceEngine(CONTRACT).read(json.dumps(page).encode(), context=CONTEXT).tables['filings']
-
-
-def row(accession, **filed):
-    return filing_row(accession, CONTEXT, **filed)
 
 
 def read(store, root, name, body, payload, context):

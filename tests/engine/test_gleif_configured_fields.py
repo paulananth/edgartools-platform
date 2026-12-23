@@ -10,6 +10,7 @@ from bezalel.control_contract import digest
 from bezalel.mdm import adapters
 from bezalel.rules import files, source_engine
 from tests.support import recorded
+from tests.support.gleif_record import raw
 
 
 ANSWERS=Path(__file__).with_name('mapper_outcomes.json')
@@ -35,18 +36,6 @@ def project(member, row):
     assert not result.deferred
     assert len(result.tables['mapped'])==1
     return result.tables['mapped'][0]
-
-
-def raw():
-    return {'LEI':{'$':'HWUPKR0MPOU8FGXBT394'},'Entity':{
-        'EntityCategory':{'$':'GENERAL'},'LegalName':{'$':' Example '},
-        'LegalAddress':{'FirstAddressLine':{'$':' \x1cMain\x1f '},
-            'AdditionalAddressLine':[{'$':' Suite '},{'$':'\x1c'},{'$':'Wing'}],
-            'City':{'$':' City '},'Country':{'$':'US'}},
-        'HeadquartersAddress':{'FirstAddressLine':{'$':' Headquarters '},
-            'AdditionalAddressLine':[{'$':'1'},{'$':'2'}],
-            'Country':{'$':'US'},'PostalCode':{'$':'123'}},'LegalJurisdiction':{'$':'US-DE'}},
-        'Registration':{'RegistrationStatus':{'$':'ISSUED'}}}
 
 
 @pytest.mark.parametrize('value',[False,0,{},[{'$':'valid'},{'$':None}],[{'$':False}],[{'$':1}],['text'],[None]])

@@ -6,10 +6,11 @@ Operator, 2026-12-23: "remove all tautological tests for database only keep func
 for merging remove tests for source extracts". For the database tests the operator chose "Tautological only":
 delete only those that cannot fail when behaviour breaks.
 
-One rule for a source extract: a test whose assertion stops at the tables taken from one captured file goes.
-A test that goes on to combine, preparation, the Merge Stage, silver or Bookkeeping stays.
+One rule: a test whose assertion stops at a Source Extract (the tables of one captured file and their receipt,
+with its bounds, checks and publication) goes. A test that goes on to combine, preparation, the Merge Stage,
+silver or Bookkeeping, or reads an earlier step's output, stays.
 
-Removed: 231 Python tests (226 in tests/engine, 4 in tests/integration, 1 in tests/silver_storage) and
+Removed: 222 Python tests (217 in tests/engine, 4 in tests/integration, 1 in tests/silver_storage) and
 219 Rust tests of the source engine (302 before, 83 after).
 
 Tautological database tests removed, three: a landing test that compared two fakes' output; a migration list
