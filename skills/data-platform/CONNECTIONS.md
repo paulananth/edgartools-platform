@@ -56,7 +56,8 @@ environment's ownership checks; do not adopt another workstream's databases.
 Missing store configuration never falls back to another
 store's URL, or a guessed database name.
 
-Six stores live in three databases, each store in its own schema: the **data database** holds `mdm`, `rdm` and `silver` (what
+The stores live in databases by what they hold, each store in its own schema
+(`bezalel/database_connections.py`): the **data database** holds `mdm`, `rdm` and `silver` (what
 consumers read and one mirror carries), the **control database** holds `bookkeeping` and `change_journal` (what runs the
 platform: runs, leases, receipts), and the **config database** holds `rules` (what says how data is processed). A duty is one
 login and one file in the stores folder, and every file holds one URL a database and no more: `DATA_URL`, `CONTROL_URL` and

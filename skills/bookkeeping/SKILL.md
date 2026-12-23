@@ -331,7 +331,7 @@ Select the migration-owner connection through
 and pass an existing restricted runtime role. Never use the runtime login as
 the migration owner. Check the configured database, selected engine/version
 and role before executing; do not print connection secrets. Then run the
-selected command and verify the returned migration checksums, five control
+selected command and verify the returned migration checksums, control
 tables, runtime privileges and zero imported run/work rows:
 
 ```bash

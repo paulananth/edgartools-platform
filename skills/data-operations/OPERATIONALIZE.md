@@ -83,12 +83,12 @@ procedure; a pending publication does not reopen the load.
 
 ## Operationalize every domain
 
-Do this after the five schemas are current, for every domain. A domain is one
+Do this after the store schemas are current, for every domain. A domain is one
 source directory under `sources` together with every entity kind that
 source's merge policy names. Walk all of them. Two named kinds are not
 the whole list.
 
-1. **Stores.** Confirm the five schemas in **Apply store DDL** and Rules are
+1. **Stores.** Confirm the store schemas in **Apply store DDL** and Rules are
    current on the selected engine. Route a dialect refusal as missing engine
    support; retain that target's blocker while independent targets proceed.
 2. **MDM, per domain.** Use authorized configuration promotion and

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give a fresh hosted PostgreSQL instance the stores' logins and three databases, from the stores folder's duty files.
+"""Give a fresh hosted PostgreSQL instance the stores' logins and databases, from the stores folder's duty files.
 
     python <this skill>/scripts/provision_hosted_store.py --service <pg service>            # lists what it would do
     python <this skill>/scripts/provision_hosted_store.py --service <pg service> --confirm  # does it

@@ -43,7 +43,7 @@ substituting PostgreSQL.
 
 A hosted instance is initialized in the order of the Edgar Intelligence initialize runbook; its schema and silver-table steps are this skill's.
 
-Apply these six schemas into the databases [Setup](SKILL.md#0-setup) created: `mdm`, `rdm` and `silver` in the data
+Apply these schemas into the databases [Setup](SKILL.md#0-setup) created: `mdm`, `rdm` and `silver` in the data
 database, `bookkeeping` and `change_journal` in the control database, and `rules` in the config database. Read each command's `--help` before the
 first use. The required initialization path uses the same logical schema
 and supported command interface with a storage adapter for the selected

@@ -18,7 +18,7 @@ restored. This is local testing, not a production deployment.
   remove it and do not remove its volume. `local-test-stores.py` is only for
   a worktree-owned test copy. Another agent's files and that copy are never
   an automatic cleanup target.
-- Keep the six stores together for a test copy: MDM, RDM, silver, Rules,
+- Keep the stores together for a test copy: MDM, RDM, silver, Rules,
   Bookkeeping and Change Journal. Reuse their existing migrations and
   restricted runtime roles. Use the Docker runtime already configured.
 - Create and check a candidate baseline using the task's pinned captures
@@ -44,7 +44,7 @@ install on another host is unproven until it is run there.
 
 ## The local test server
 
-One store holds every source's loads on a machine: the six databases above. It is the
+One store holds every source's loads on a machine: the stores above. It is the
 `local-test-server`, and its name is configuration, never built into a command: set
 `BEZALEL_LOCAL_TEST_SERVER` to use another name; with it unset the name is `local-test-server`.
 The setup step (data-platform, "0. Setup", step 4) initializes it:

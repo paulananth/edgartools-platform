@@ -88,8 +88,8 @@ send authorizes another write.
   is often absent from `nodes`. Resolve both ends of an edge through a global
   id-to-FQN map built from the `/tables` and `/pipelines` lists rather than
   from that response's `nodes` alone.
-- **The server quotes a FQN whose name contains a dot.** `silver."iapd.adv"`
-  and `silver.iapd.adv` are the same schema under two spellings. Compare on
+- **The server quotes a FQN whose name contains a dot.** `silver."a.b"`
+  and `silver.a.b` are the same schema under two spellings. Compare on
   the unquoted dotted path, or quote the way the publisher's `fqn` helper does,
   or a set comparison reports every such object as both missing and extra.
 - **A data product's assets can exceed the plan.** The server rolls a

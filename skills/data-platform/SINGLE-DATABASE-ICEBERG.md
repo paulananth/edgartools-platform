@@ -189,7 +189,7 @@ Passing the synthetic proof establishes the one-source/one-target Iceberg
 capability only. Before production consolidation, separately qualify callers,
 schema isolation, restricted roles, migrations, stored history, recovery and
 rollback for the real application stores. Do not consolidate them as a side
-effect of this test or replace the required Iceberg target with three databases.
+effect of this test or replace the required Iceberg target with the stores' separate databases.
 
 ## Examples
 

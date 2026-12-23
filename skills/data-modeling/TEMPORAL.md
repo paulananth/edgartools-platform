@@ -123,5 +123,5 @@ entity. Gold's wide reads therefore stay a mart of the star, and a narrow-table 
 - A row-store and a massively parallel column store: one benchmark each; the parallel store segmented every attribute of an
   anchor by its identity, duplicated a tie once per role and replicated each knot, and beat a spilled third-normal-form
   join but not an in-memory one.
-- The author's anchor modeling skill (an installable agent skill with generators for six databases) is the tool if an
+- The author's anchor modeling skill (an installable agent skill with generators for several databases) is the tool if an
   anchor model is ever chosen: github.com/paulananth/anchor-modeling-skill. Nothing here depends on it.

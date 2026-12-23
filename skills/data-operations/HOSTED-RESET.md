@@ -4,12 +4,12 @@ Use this page to empty the hosted MDM, RDM, Silver, Bookkeeping and Change
 Journal stores and rebuild them from source before a full load. It never
 touches the instance, the `data`, `control` and `config` databases, Rules,
 roles, captures, local run files, or the Snowflake mirror and its target.
-"Clear hosted Postgres" means exactly this: the five schemas, never the
-databases or the instance.
+"Clear hosted Postgres" means exactly this: the store schemas that
+`infra/scripts/reset-hosted-tables.py` lists, never the databases or the instance.
 
 | | Items |
 | --- | --- |
-| Dropped | The five store schemas and their objects, one reviewed checklist each |
+| Dropped | The store schemas it lists and their objects, one reviewed checklist per store |
 | Rebuilt from source | The same schemas and tables, grants, Silver outputs, published RDM codes |
 | Kept; never renamed, retired or replaced | Instance, the `data`, `control` and `config` databases, Rules, roles and logins, captures, local run files, mirror `edgartools_mirror`, its target, its CDC slot and publication |
 
@@ -19,7 +19,7 @@ Reset drops. Initialization creates. Neither starts a load.
 
 | Action | Needs the operator's words |
 | --- | --- |
-| Dropping the five schemas | Yes: the exact words in step 3, for the checklists and digests shown |
+| Dropping those schemas | Yes: the exact words in step 3, for the checklists and digests shown |
 | Waiving MDM, Silver or RDM backups, or the rehearsal | Yes: written, stated in the report with the approval |
 | Applying the add-only rebind, or adding mirror tables | Yes: the checklist shown (with its digest, for the rebind) |
 | Suspend, resume, restart and refresh inside an approved reset | No |
@@ -89,10 +89,10 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
 2. **Prepare.** `RUN_ID=$($CLEAR start --stores-folder "$STORES_DIR")` (it prints the ID).
    - Preflight: `uv run --no-sync python "$OPS/readiness.py" --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step preflight`; require `CLEAR PREFLIGHT READY` (it defers only `MIRRORED`).
    - Backups: `$CLEAR verify-backups --run-id "$RUN_ID" --stores-folder "$STORES_DIR" --mdm-dump <f> --silver-dump <f> --rdm-dump <f>`, or `$CLEAR waive-backups --run-id "$RUN_ID" --stores-folder "$STORES_DIR" --store mdm --store silver --store rdm --words "<operator's waiver>"`.
-   - Checklists, for each of `mdm`, `rdm`, `silver`, `bookkeeping`, `change_journal`: `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --progress-run-id "$RUN_ID"`. It reads the live inventory, prints the checklist and digest, and refuses dependents outside the schema.
+   - Checklists, for each store the script's `--store` takes (`--help`): `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --progress-run-id "$RUN_ID"`. It reads the live inventory, prints the checklist and digest, and refuses dependents outside the schema.
    - Record suspension: `$MS status | $MR --progress-run-id "$RUN_ID" --progress-unit suspended --stores-folder "$STORES_DIR"`.
-3. **Ask.** Show target, the five checklists and digests, the backup decision, and
-   the rehearsal result or waiver. Ask: **"Do you approve dropping these five
+3. **Ask.** Show target, the checklists and digests, the backup decision, and
+   the rehearsal result or waiver. Ask: **"Do you approve dropping these
    store schemas and their objects using the checklists shown, keeping the
    PostgreSQL databases, Rules and the existing Snowflake mirror? The reset does
    not recreate tables."** Record the operator's exact words.
@@ -100,7 +100,7 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --apply --with-suspended-mirror --progress-run-id "$RUN_ID" --checklist-sha256 <that store's digest> --words "<exact approval>"`.
    Stop each blocking client at its source.
 5. **Initialize from source.** `bash infra/scripts/reinitialize-hosted-stores.sh "$STORES_DIR" "$RUN_ID"`. Then hand the new schemas to the deployment group, with no load running: the data-platform skill's `provision_hosted_store.py --service <pg service>` (lists), then `--confirm`.
-   It requires five verified drops, recreates the schemas and tables, reapplies
+   It requires every one of those drops verified, recreates the schemas and tables, reapplies
    Bookkeeping worker grants, deploys Silver, and restores and verifies the
    published RDM codes. It leaves Rules and the mirror unchanged.
 6. **Rebind the same mirror.** Recreated tables get new PostgreSQL identities,
