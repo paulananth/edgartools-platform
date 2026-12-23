@@ -4,7 +4,7 @@
 Run from a checkout, in its environment, with AUTO_ONTOLOGY_URL set (or --url):
   PYTHONPATH=. uv run python <this file> --ask "<question>" [--ask "<question>" ...]    prints each answer, its query and its rows
   PYTHONPATH=. uv run python <this file> --out <a private folder> [--only <words>]      asks the declared questions and grades each
-  PYTHONPATH=. uv run python <this file> --out <a private folder> --probe [--start N] [--limit N] [--skip <words>]
+  PYTHONPATH=. uv run python <this file> --out <a private folder> --probe [--start N] [--limit N] [--skip <words>] [--joins]
                                                                     asks data quality questions made from the stores' tables and grades each
 
 Grading needs the rules assembled and a sourced read-only login to the data store: the declared questions are `ontology_questions` in
@@ -168,6 +168,56 @@ def countable(kind):
         return False
 
 
+def text_columns(held, store, table):
+    """The table's text columns: in one, empty text is empty as much as no value is."""
+    return {column["name"] for column in held.get_columns(table, schema=store) if isinstance(column["type"], sa.String)}
+
+
+def orphans(quote, child, parent, pairs, text):
+    """(question, SQL) for the child rows whose filled join columns match no parent row. `child` and `parent` are (store, table),
+    `pairs` the (child column, parent column) of the join, `text` the child's text columns."""
+    (store, table), (held, name) = child, parent
+    filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" + (f" AND c.{quote(mine)} <> ''" if mine in text else "")
+                          for mine, _ in pairs)
+    found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
+    columns = ", ".join(f'the column "{mine}"' for mine, _ in pairs)
+    return (f"How many rows of the {table.replace('_', ' ')} table in {store} have a value in {columns} that matches "
+            f"no row of the {name.replace('_', ' ')} table in {held}?",
+            f"SELECT COUNT(*) FROM {quote(store)}.{quote(table)} c WHERE {filled} AND NOT EXISTS "
+            f"(SELECT 1 FROM {quote(held)}.{quote(name)} p WHERE {found})")
+
+
+def join_probes(engine, joins):
+    """Data model questions: each join (store, child, parent, column) asked from both sides, a child with no parent and a parent with
+    no child."""
+    held, quote = sa.inspect(engine), engine.dialect.identifier_preparer.quote
+    made = []
+    for store, child, parent, column in joins:
+        lone, sql = orphans(quote, (store, child), (store, parent), [(column, column)], text_columns(held, store, child))
+        childless = (f"How many rows of the {parent.replace('_', ' ')} table in {store} have no row in the {child.replace('_', ' ')} "
+                     f'table in {store} with the same value in the column "{column}"?')
+        missing = (f"SELECT COUNT(*) FROM {quote(store)}.{quote(parent)} p WHERE NOT EXISTS "
+                   f"(SELECT 1 FROM {quote(store)}.{quote(child)} c WHERE c.{quote(column)} = p.{quote(column)})")
+        made += [{"kind": "no parent", "view": f"{store}.{child}", "question": lone, "sql": sql},
+                 {"kind": "no child", "view": f"{store}.{parent}", "question": childless, "sql": missing}]
+    return made
+
+
+def model_joins(engine, store="silver"):
+    """The semantic model's joins the data bears out, as the semantic-views skill declares and measures them."""
+    from bezalel.rules import files, inventory
+
+    path = SKILLS / "semantic-views/scripts/semantic_views.py"
+    spec = importlib.util.spec_from_file_location("semantic_views", path)
+    views = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(views)
+    model = views.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+    pairs = views.declared_joins(inventory.build()["datasets"], model["semantic_joins"])
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        columns = list(pool.map(lambda each: views.measure(engine, store, *each)[0], pairs))
+    return [(store, child, parent, column) for (child, parent, _), column in zip(pairs, columns) if column]
+
+
 def probes(engine, stores, skip=()):
     """Data quality questions made from the names of the stores' tables, columns and foreign keys, each with the SQL whose rows answer
     it: a table's rows, the rows a foreign key finds no parent for, and each column's empty rows and different values. Made at run
@@ -182,13 +232,9 @@ def probes(engine, stores, skip=()):
             named, words = f"{quote(store)}.{quote(table)}", f"the {table.replace('_', ' ')} table in {store}"
             asks = [("rows", f"How many rows does {words} hold?", f"SELECT COUNT(*) FROM {named}")]
             for key in held.get_foreign_keys(table, schema=store):
-                parent = f"{quote(key['referred_schema'] or store)}.{quote(key['referred_table'])}"
                 pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
-                filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
-                found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
-                asks.append(("no parent", f"How many rows of {words} have a value in {', '.join(f'the column \"{c}\"' for c, _ in pairs)} that matches "
-                             f"no row of the {key['referred_table'].replace('_', ' ')} table in {key['referred_schema'] or store}?",
-                             f"SELECT COUNT(*) FROM {named} c WHERE {filled} AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {found})"))
+                asks.append(("no parent", *orphans(quote, (store, table), (key["referred_schema"] or store, key["referred_table"]),
+                                                   pairs, text_columns(held, store, table))))
             for column in held.get_columns(table, schema=store):
                 if countable(column["type"]):
                     name, said = quote(column["name"]), f'the column "{column["name"]}"'  # a column named row is not "no row"
@@ -244,6 +290,7 @@ def main(argv=None):
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
     parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
+    parser.add_argument("--joins", action="store_true", help="With --probe: ask about the semantic model's joins instead")
     parser.add_argument("--stores", default="mdm,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
     parser.add_argument("--start", type=int, default=0, help="With --probe: the first question, counted from 0")
     parser.add_argument("--limit", type=int, default=50, help="With --probe: how many questions")
@@ -285,7 +332,8 @@ def grades(site, feed, args):
     try:
         engine = store_engine("silver")
         if args.probe:
-            made = probes(engine, args.stores.split(","), [word for word in args.skip.split(",") if word])
+            made = (join_probes(engine, model_joins(engine)) if args.joins else
+                    probes(engine, args.stores.split(","), [word for word in args.skip.split(",") if word]))
             questions = made[args.start:args.start + args.limit]
             print(f"questions {args.start} to {args.start + len(questions) - 1} of the {len(made)} made from the stores")
         else:
@@ -297,7 +345,7 @@ def grades(site, feed, args):
             results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
-    run = f"probe-{args.start}" if args.probe else "answers"
+    run = f"probe-{'joins-' if args.joins else ''}{args.start}" if args.probe else "answers"
     feed.private(args.out / f"{run}-{datetime.now():%Y%m%d%H%M%S}.json", json.dumps(results, indent=1, default=str))
     for each in results:
         print(f"{each['verdict']:<20} {each.get('seconds', 0):>4} s  {each['view']}: {each['question']}")
