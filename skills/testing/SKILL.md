@@ -86,6 +86,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
 A test earns its place by failing when behaviour breaks and by passing when only the internals change. Before writing
 one, say what a user of the code would see go wrong; if nothing, write no test.
 
+0. **A test's name is the same in every worker.** A parametrized value built when tests are collected (an archive's bytes hold
+   the clock, a random id) gets fixed `ids`; without them parallel workers collect different tests and the run stops with an error.
 0. **A recorded answer never holds a fingerprint of the rules.** A digest of the merge policy changes with every rule edit, so a stored one
    fails CI until someone re-records it. Assert its shape (a 64-character hex value) and record only what the data answers.
 1. **Assert behaviour, never a file's text.** Do not read a script, Terraform or YAML file and assert that a string is in
