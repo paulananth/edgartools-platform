@@ -50,7 +50,7 @@ def sources_root(root: Path | None = None) -> Path:
 
 
 def kinds(root: Path | None = None) -> list[dict]:
-    """The codes of RDM code set mdm-kinds, at the version the engine catalog pins; none when no ark gives kinds."""
+    """The codes of RDM code set entity-types, at the version the engine catalog pins; none when no ark gives kinds."""
     pin = combined((root or ROOT) / "mastering" / "engine-v1.yaml").get("kinds")
     if pin is None:
         return []

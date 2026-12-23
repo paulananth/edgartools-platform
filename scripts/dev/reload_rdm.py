@@ -162,19 +162,19 @@ WORDS = {
                            "and a global service (800, 808, 870 to 883, 888, 979, 991) names none."),
                ("avoid_when", "Taking a calling code to name one country: four codes are shared. Spare and reserved codes are not held.")],
         versions={"1": ("claude (universal-codes skill)", "Approved don't ask permission for reference data load")}),
-    "mdm-kinds": dict(
-        name="MDM kinds",
-        definition="The kinds of entity MDM knows. A kind that holds golden records has its merge rules; the "
-                   "others label held-back records with the kind they probably are.",
+    "entity-types": dict(
+        name="Entity types",
+        definition="The types of entity MDM knows. An entity type that holds golden records has its merge rules; the "
+                   "others label held-back records with the entity type they probably are.",
         authority="internal", ticket="hosted-mirroring 09",
         usage=[("mdm", "master", "kind", "exact")],
-        hints=[("meaning", "A kind's property golden_records says whether MDM holds golden records of it.")],
+        hints=[("meaning", "An entity type's property golden_records says whether MDM holds golden records of it.")],
         versions={"1": ("claude (hosted-mirroring ticket 09)", "RDM code set (Recommended)")}),
 }
 # Crosswalk targets must be held before the set that points at them.
 ORDER = ["sec-place-types", "sec-place-codes", "sec-ownership-transaction-codes", "openfigi-country-composite",
          "iso-10383-mic", "iso-4217-currencies", "iso-3166-countries", "itu-e164-calling-codes", "sec-cover-exchange", "sec-sic-codes", "financial-line-items", "corporate-tax-rates",
-         "mdm-kinds", "mdm-relationship-types"]
+         "entity-types", "mdm-relationship-types"]
 CODE_KEYS = ("code", "label", "definition", "parent_code", "valid_from", "valid_to", "status", "invalid_reason",
              "value", "unit", "properties")
 

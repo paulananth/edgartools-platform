@@ -82,7 +82,7 @@ A declared domain with a kind file is qualified and receives the mastered kind,
 the datasets whose records become that kind or fill its fields, and the
 registered silver tables whose links name that kind. A declared domain with no
 kind file is created from its definition and receives no kind table and no
-dataset. Use the kind code of RDM code set `mdm-kinds` as the native name
+dataset. Use the kind code of RDM code set `entity-types` as the native name
 (`branch`, `government`, `international_organization`).
 
 MDM, RDM and silver are processing layers, not subject domains ([data-catalog](../data-catalog/SKILL.md)): do not create a

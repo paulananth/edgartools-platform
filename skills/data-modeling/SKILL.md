@@ -19,7 +19,7 @@ anything: it proposes, and the operator rules.
 |---|---|---|
 | Approved findings (`approval.status: approved` in `findings.yaml`): class tests, new-kind tests, keys, `identifiers.pairs`, links, hierarchies, time roles, the silver spec | [Data Profiling](../data-profiling/SKILL.md#decisions-artifacts-and-handoffs) | The input. None approved, or a count the decision needs is missing: hand back to profiling; this skill does not scan the files again |
 | The part's class; its kind or a proposed new kind; which identifiers match and which are lookup only; the code set and where each code field goes; a relationship's type, ends, capacity, hierarchy rules and dates; a transaction or child part's grain, key and links; business and recorded time; the final outputs and their current/history scope; a Gold fact and its dimensions | Data Modeling: the written decision (Workflow step 5) and the proof report (section 9) | A new kind, a new identity namespace, a second type for one fact, or which field is the identity: one question to the operator |
-| `source.yaml`, a new kind's rules file and `mdm-kinds` code, a code set version drafted in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md), the plan of parts, silver tables, the approved exposure selection | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They write configuration from the accepted decision; this skill does not restate their steps |
+| `source.yaml`, a new kind's rules file and `entity-types` code, a code set version drafted in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md), the plan of parts, silver tables, the approved exposure selection | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They write configuration from the accepted decision; this skill does not restate their steps |
 | A check or a fix for a defect the decision exposes (a clash on a lookup-only identifier, a provisional start date) | [Data Quality](../data-quality/SKILL.md) | It reads the decision, the findings' `quality` items and `invalid_rows.jsonl` |
 | The data class tag, relationship assets and catalog words | [Data Catalog](../data-catalog/SKILL.md) | It projects the decision and never decides a class |
 | The proof level a merge change needs | [MDM Engineering](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) | Section 9's archetypes and population counts |
@@ -51,7 +51,7 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 Use this for each part whose class, identity, relationship or destination needs mapping. Start only from approved `findings.yaml` and `REPORT.md`. Read `CONTEXT.md`. Do not rescan the files.
 
 1. Require `approval.status: approved` and the class tests, new-kind tests, key and identifiers. Missing approval or a needed measurement goes back to [Data Profiling](../data-profiling/SKILL.md#decisions-artifacts-and-handoffs).
-2. Read held kinds with `bezalel context mdm-kinds` and the kind's Identifier Contract in `rules/merge/kinds/<kind>.yaml`. A proposed kind needs all three new-kind tests; otherwise use the existing kind or leave it unknown. An identifier pair or a profile is not a kind.
+2. Read held kinds with `bezalel context entity-types` and the kind's Identifier Contract in `rules/merge/kinds/<kind>.yaml`. A proposed kind needs all three new-kind tests; otherwise use the existing kind or leave it unknown. An identifier pair or a profile is not a kind.
 3. For a reference code set or relationship type, run `bezalel rdm list`, then `bezalel rdm describe <code set>`. Compare the part with the published rows. An absent or uncertain meaning stops under the hard stops.
 4. Write one decision: class and destination, kind or code set, matching identity versus lookup-only identifiers, and why. Carry an unknown with the finding that failed to settle it.
 5. Hand the decision and the approved findings to Data Onboarding for a new feed, or Refining Rules for a live one. A change to joins or row grain also completes [Prove the model](#9-prove-the-model-on-the-data-before-building) first.
@@ -71,7 +71,7 @@ Read these before deciding, and use their words:
   a table and not a member of every permitted endpoint domain. For actual facts and their
   evidence layers, follow data-catalog's **Confirm relationships before showing
   them**. Metadata lineage describes data flow, not a link between masters.
-- RDM code set `mdm-kinds`: the master kinds, one code each with its definition
+- RDM code set `entity-types`: the master kinds, one code each with its definition
   ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
 - `bezalel/mdm/evidence.py`: `PROFILE_KINDS` (a profile and the kinds it may hang on).
 - `rules/merge/kinds/<kind>.yaml`, `identifiers`: the kind's Identifier
@@ -170,14 +170,14 @@ master file is reference data plus a master attribute that holds its codes.
 
 ### 2. A master part: its kind
 
-- The kind is a code of the RDM code set `mdm-kinds`, the one list of kinds (the engine reads its pinned
+- The kind is a code of the RDM code set `entity-types`, the one list of kinds (the engine reads its pinned
   version as `KINDS`). A role a thing plays (an adviser, an auditor) is
   a profile on a kind (`PROFILE_KINDS`), never a kind. A fund is a collection of securities, never a profile.
 - **A new kind only when all three hold,** each read from the findings'
   new-kind tests ([data-profiling](../data-profiling/SKILL.md), "Identify an
   MDM kind"): other records or another source point to the part's key; it
   carries its own identifier, or a designed key that persists from one
-  delivery to the next; and no code of `mdm-kinds` names it (its names find no
+  delivery to the next; and no code of `entity-types` names it (its names find no
   golden record of an existing kind, and its identifiers are no existing
   kind's namespace). A part that fails one is a role an existing kind plays, a
   detail of one, or silver; a value list that names no entity (a trading

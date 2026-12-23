@@ -5,7 +5,7 @@ MDM's context through read-only connections and answers in JSON of at most
 8 KB: names first, what the thing is, where each value came from, and what an
 agent can ask next. It names no identifier or relationship type, and no kind
 beyond MDM's own storage (companies keep their own versioned table): the kinds
-come from MDM, their meanings from RDM code set `mdm-kinds`.
+come from MDM, their meanings from RDM code set `entity-types`.
 
 A subject that is no master kind and not `relationship` is a code set: it is
 read from RDM (`bezalel/rdm/context.py`, the rdm schema of the data database). The
@@ -152,7 +152,7 @@ def _engine(store: Store = STORES["MDM"], subject: str | None = None):
 
 
 def definitions() -> dict:
-    """Each kind's plain words: its code's definition in RDM code set mdm-kinds."""
+    """Each kind's plain words: its code's definition in RDM code set entity-types."""
     from bezalel.rules import files
 
     return {"kinds": {code["code"]: code["definition"] for code in files.kinds()}}
