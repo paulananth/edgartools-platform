@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Adjust a running AWS load's database worker limit from the database's and the task's CPU. Run outside the load.
+"""Scale a running AWS load, its database workers and its lanes, from the database's and the task's CPU. Run outside the load.
+A lane opens for each ready step that fits (`load_jobs.another_lane`), so more workers put more lanes to work, and fewer let fewer; a stated `lanes` ceiling that
+holds steps back is raised with them.
 Scaling up comes first: the limit is lowered only for a reason that holds, written with the change.
 
     load_scale.py <run>                            read once and say what it would change
@@ -7,7 +9,7 @@ Scaling up comes first: the limit is lowered only for a reason that holds, writt
 
 It reads the database's CPU and lock waiters (`database-monitoring` telemetry: set `MONITOR_SNOWFLAKE_CONNECTION` and source
 the reader's env file first), the load task's CPU and memory (Container Insights) and the load's store line (CloudWatch), and
-writes `store_workers` to the load's limits (`load_limits`). It runs outside the load: a change of its thresholds takes no
+writes `store_workers` and `lanes` to the load's limits (`load_limits`). It runs outside the load: a change of its thresholds takes no
 build or deploy.
 """
 import argparse
@@ -29,6 +31,7 @@ FAMILY = "edgartools-prod-load"
 LOG_GROUP = "/edgartools/prod/load"
 INSIGHTS = f"/aws/ecs/containerinsights/{CLUSTER}/performance"
 EXECUTION = f"arn:aws:states:{load_limits.REGION}:{{account}}:execution:{FAMILY}-run:{{run}}"
+NAMES = {"store_workers": "database workers", "lanes": "lanes"}
 LOW, HIGH, STEP = 2, 16, 2  # the store limit's floor and ceiling, and one change
 BUSY_IDLE, BUSY_WAIT, LOCKED = 15.0, 15.0, 3.0  # busy: CPU idle under, disk wait over (percent), or lock waiters at least
 ROOM_IDLE = 25.0  # raise it with at least this much CPU idle, so a raise does not itself make the database busy
@@ -44,9 +47,11 @@ def busy(row: dict) -> str | None:
     return f"{row['locks']:.1f} lock waiters" if row["locks"] >= LOCKED else None
 
 
-def suggest(database: list[dict] | None, task: dict | None, store: dict | None, limit: int | None) -> tuple[int | None, str]:
-    """The database worker limit to set, or None to leave it, and why. Raised whenever the limit holds steps back and
-    nothing shows the database or the task busy. Lowered only for a reason that holds: both of the last two readings busy,
+def suggest(database: list[dict] | None, task: dict | None, store: dict | None, limit: int | None,
+            ceiling: int | None = None) -> tuple[dict | None, str]:
+    """The limits to set (`store_workers`, and `lanes` where a `ceiling` is stated), or None to leave them, and why. Each is raised
+    whenever it holds steps back and nothing shows the database or the task busy. The workers are lowered, and the lanes with
+    them, only for a reason that holds: both of the last two readings busy,
     so one busy reading never takes workers away."""
     if not database or limit is None:
         return None, "the database or the limit could not be read"
@@ -56,17 +61,22 @@ def suggest(database: list[dict] | None, task: dict | None, store: dict | None, 
         why = f"database busy in two readings running: {found[0]}, then {found[1]}"
         if store and store["in_use"] > limit:  # steps under way keep their workers: lowering again adds nothing yet
             return None, f"{why}: the last lowering is not yet in effect"
-        return (max(LOW, limit - STEP) if limit > LOW else None), why
+        return ({"store_workers": max(LOW, limit - STEP)} if limit > LOW else None), why
     seen = f"database CPU {idle:.0f}% idle"
     if any(found):
         return None, f"{seen}: busy in one reading ({next(filter(None, found))}), no reason yet to lower"
     if idle < ROOM_IDLE:
         return None, f"{seen}: no room to add"
-    if store is None or store["limit"] != limit or store["in_use"] < limit:  # a line of another limit shows nothing of this
-        return None, f"{seen}: the limit holds no step back"
+    raised = {}
+    if store and store["limit"] == limit and store["in_use"] >= limit and limit < HIGH:  # a line of another limit shows nothing of this
+        raised["store_workers"] = min(HIGH, limit + STEP)
+    if store and ceiling and store["lanes"] >= ceiling:
+        raised["lanes"] = ceiling + STEP
+    if not raised:
+        return None, f"{seen}: no limit to raise holds a step back"
     if task is None or task["cpu"] >= TASK_FULL or task["memory"] >= TASK_FULL:
         return None, f"{seen}: the task has no room or could not be read"
-    return (min(HIGH, limit + STEP) if limit < HIGH else None), f"{seen}: room, and {store['in_use']} workers in use"
+    return raised, f"{seen}: room, and {store['in_use']} workers in use by {store['lanes']} lanes"
 
 
 def telemetry_reading(text: str) -> list[dict] | None:
@@ -102,8 +112,8 @@ def read_task(logs) -> dict | None:
 def read_store(logs, run: str) -> dict | None:
     found = events(logs, LOG_GROUP, 21, logStreamNamePrefix="keep/", filterPattern=f'"chain-{run}.log: " "store "')
     for event in reversed(found):
-        if line := re.search(r"store \S+: (\d+) of (\d+) workers in use", event["message"]):
-            return {"in_use": int(line[1]), "limit": int(line[2])}
+        if line := re.search(r"store \S+: (\d+) of (\d+) workers in use; (\d+) lanes at work", event["message"]):
+            return {"in_use": int(line[1]), "limit": int(line[2]), "lanes": int(line[3])}
     return None
 
 
@@ -114,21 +124,23 @@ def once(run: str, apply: bool, clients: dict, database=read_database, say=print
     found = load_limits.read(f"ssm:{load_limits.PARAMETER}", lambda: clients["ssm"])
     limits = load_limits.parse(found[0], load_limits.jobs()) if found else None
     limit = (limits or {}).get("store_workers") or (store or {}).get("limit")
-    new, why = suggest(rows if limits is not None else None, task, store, limit)
+    now = {"store_workers": limit, "lanes": (limits or {}).get("lanes")}
+    new, why = suggest(rows if limits is not None else None, task, store, limit, now["lanes"])
+    change = ", ".join(f"{NAMES[key]} from {now[key]} to {value}" for key, value in (new or {}).items())
     at = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M ET")
     if new is None:
-        say(f"{at} database limit stays {limit}: {why}")
+        say(f"{at} database workers stay {limit}: {why}")
     elif not apply:
-        say(f"{at} database limit would go from {limit} to {new}: {why}")
+        say(f"{at} would set {change}: {why}")
     else:
-        version = load_limits.store(lambda: clients["ssm"], {**limits, "store_workers": new, "reason": why[:load_limits.REASON_CHARS]},
+        version = load_limits.store(lambda: clients["ssm"], {**limits, **new, "reason": why[:load_limits.REASON_CHARS]},
                                     f"ssm:{load_limits.PARAMETER}")
         raced = "" if int(version) == int(found[1]) + 1 else "; a change made meanwhile was overwritten: set it again"
-        say(f"{at} database limit from {limit} to {new} (version {version}): {why}{raced}")
+        say(f"{at} set {change} (version {version}): {why}{raced}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="load_scale.py", description="Adjust a running load's database worker limit.")
+    parser = argparse.ArgumentParser(prog="load_scale.py", description="Scale a running load's database workers and lanes.")
     parser.add_argument("run")
     parser.add_argument("--apply", action="store_true", help="write the change; without it, only say it")
     parser.add_argument("--every", type=float, default=10, help="minutes between readings: the database's telemetry lags")

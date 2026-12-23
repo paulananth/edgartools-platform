@@ -117,6 +117,7 @@ decorated, and a number is never rounded to look calm.
 | Interaction | What carries it in Grafana |
 |---|---|
 | A subpipeline starts, works, stalls or ends | The lane board: one bar a subpipeline, coloured by state, grouped by source (the Running now table names the lane that took each running subpipeline) |
+| "Nothing is done yet: is it moving?" | Done % in Running now: how far each running subpipeline is through all its deliveries. The Done tile counts whole subpipelines, so it stays 0 until the first one ends |
 | "Show me only the subpipelines in one state" | A click on the Done, Running, Stalled-or-locked or Failed tile keeps only those subpipelines on the lane board, by their state at the end of the time range; the Subpipelines list at the top picks any filter, All shows every subpipeline. A tile counts with the same states it filters (`FILTERS` in `scripts/design.py`) |
 | "Why is it not running?" | The Waiting-for table lists unassigned subpipelines and their declared dependencies. Lanes in use now lists the running subpipelines with their lanes. |
 | A restart | An annotation on the timelines at the moment an attempt count rises, and an amber Attempt cell |

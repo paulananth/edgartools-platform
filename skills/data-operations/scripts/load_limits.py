@@ -11,7 +11,7 @@ Scaling up comes first. A change that scales anything down (fewer workers, a lan
 Limits are one JSON object, every key optional; `{}` is the load jobs file's own limits:
     {"store_workers": 8, "lanes": 16, "steps": {"<subpipeline>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
 
-`lanes` is the lanes a load starts with (the lane count is fixed when it starts; a change reaches the next load).
+`lanes` caps the lanes at work. A load opens its own lanes for as long as it runs, so none is stated to get more.
 
 A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter) or a file. This command reads and writes the same
 place: `LOAD_LIMITS` when set, else the AWS parameter `PARAMETER`, so it needs an AWS login only for the parameter. A load on this Mac
@@ -34,7 +34,7 @@ REGION = "us-east-1"
 STORE = "hosted"  # the load jobs file's store a hosted load writes to
 REASON_CHARS = 200
 # The limits that are one whole number: what lowering one takes away, and how a load's state line names it.
-SCALARS = {"store_workers": ("the database's workers", "store {}"), "lanes": ("the lanes a load starts with", "{} lanes")}
+SCALARS = {"store_workers": ("the database's workers", "store {}"), "lanes": ("the most lanes at work", "at most {} lanes")}
 
 
 def parse(text: str, steps: list[dict]) -> dict:
@@ -112,17 +112,6 @@ def read(source: str, client=parameters) -> tuple[str, str] | None:
         return None
 
 
-def stated_lanes(source: str | None, steps: list[dict]) -> int | None:
-    """The lanes a load is to start with, as its limits state them; None when none are stated or the limits cannot be read."""
-    found = read(source) if source else None
-    if found is None:
-        return None
-    try:
-        return parse(found[0], steps).get("lanes")
-    except ValueError:
-        return None
-
-
 def applied_path(state: Path) -> Path:
     return state.with_name(state.name + ".limits")
 
@@ -173,7 +162,8 @@ def changed(limits: dict, args) -> dict:
 
 def scales_down(old: dict, new: dict, store_rule: int, step_rules: dict[str, int]) -> list[str]:
     """What a change takes away from the load, against the limits before it and, where none was stated, the rules'."""
-    taken = [what for key, (what, _) in SCALARS.items() if new.get(key, store_rule) < old.get(key, store_rule)]
+    rule = {"store_workers": store_rule, "lanes": float("inf")}  # with none stated, no number holds the lanes
+    taken = [what for key, (what, _) in SCALARS.items() if new.get(key, rule[key]) < old.get(key, rule[key])]
     for name in sorted(set(old.get("steps", {})) | set(new.get("steps", {}))):
         if new.get("steps", {}).get(name, step_rules[name]) < old.get("steps", {}).get(name, step_rules[name]):
             taken.append(f"the workers of {name}")

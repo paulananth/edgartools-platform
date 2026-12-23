@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Start a load on the pipeline: the loader image the build published for the newest main commit runs readiness, then the load.
 #
-#   infra/load-pipeline/load.sh [--prerequisites|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
+#   infra/load-pipeline/load.sh [--prerequisites|--force]                every subpipeline of the load jobs file, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
-#   infra/load-pipeline/load.sh [--prerequisites] [--finish] [--force] <subpipeline>...   only those subpipelines, taken by the lanes at once
+#   infra/load-pipeline/load.sh [--prerequisites] [--finish] [--force] <subpipeline>...   only those subpipelines
 #
-# The subpipelines and their waits come from the load jobs file in the image: every lane starts and takes the next subpipeline that is ready when
-# the container has the memory for it, with the workers that fit (up to the load jobs file's).
+# The subpipelines and their waits come from the load jobs file in the image: a lane opens and takes the next subpipeline that is ready when
+# the container has room for it, with the workers that fit (up to the load jobs file's).
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
@@ -76,11 +76,7 @@ while IFS= read -r old; do
 done < <(sfn list-activities | jq -r '.activities[] | select(.name | startswith("edgartools-load")) | .activityArn')
 ACTIVITY_ARN="$(sfn create-activity --name "edgartools-load-$(date +%Y%m%d%H%M%S)-$$" | jq -r .activityArn)"
 export ACTIVITY_ARN
-# Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
-# loader admits each subpipeline by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
-# The count reads no delivery, and its container has no network to list the captures place, so it is given an empty folder.
-at_once="$(docker run --rm --network none -e LOAD_STORE=hosted -e CAPTURES=/tmp --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
-definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
+definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json")"
 if [ -n "$machine" ]; then
   sfn update-state-machine --state-machine-arn "$machine" --definition "$definition" >/dev/null
 else
@@ -98,7 +94,7 @@ else
 fi
 input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
-echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, subpipelines ${subpipelines}, prerequisites ${prerequisites}, force ${force}, finish ${finish}, run ${RUN}"
+echo "started ${execution##*:} on commit ${commit:0:8}: subpipelines ${subpipelines}, prerequisites ${prerequisites}, force ${force}, finish ${finish}, run ${RUN}"
 printf 'Load chat execution: %s\n' "$execution"
 
 caffeinate -dimsu -w $$ 2>/dev/null &

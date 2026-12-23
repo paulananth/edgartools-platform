@@ -6,7 +6,7 @@
     python load_jobs.py                      all the load jobs, then the derived tables, the links tables and master_binding
     python load_jobs.py --from <subpipeline>        carry on from a subpipeline (a done subpipeline costs one call: nothing is loaded twice)
     python load_jobs.py --only <subpipeline>        one subpipeline
-    python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run `--lane-count` of them at once
+    python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run as many at once as the machine carries
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
     python load_jobs.py --finish             only what follows the loads, once every lane is done: the derived tables and the links tables
     python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
@@ -660,9 +660,9 @@ def session_charges(state: Path, subpipelines: list[dict], since: dict[str, date
 STORE_NOTE_SECONDS = 600  # a store line in the state file every ten minutes: rows commit late, so a short window reads none
 
 
-def store_note(memory: "Memory", reader_url: str | None, in_use: int, waiters: int | None, now: float,
+def store_note(memory: "Memory", reader_url: str | None, in_use: int, lanes: int, waiters: int | None, now: float,
                read=lambda url: database_writes(url)) -> str | None:
-    """The store's line, every STORE_NOTE_SECONDS: the workers in use against the limit, the rows written a minute over the
+    """The store's line, every STORE_NOTE_SECONDS: the workers in use against the limit, the lanes at work, the rows written a minute over the
     window and the sessions waiting on locks (None when the database could not be read), so the limit is judged on what it
     yields. None between two lines, for the first reading (it has no window yet), for a store that could not be read (the
     window stays open from the last reading) and with no store declared."""
@@ -678,7 +678,7 @@ def store_note(memory: "Memory", reader_url: str | None, in_use: int, waiters: i
     rate = writes_per_minute(before[1], totals, now - before[0])
     rows = ", ".join(f"{name} {per_minute:,.0f}" for name, per_minute in sorted(rate.items()) if per_minute) or "none"
     locks = "lock waiters unknown" if waiters is None else f"{waiters} waiting on locks"
-    return f"store {os.environ.get(STORE)}: {in_use} of {limit} workers in use; rows written a minute: {rows}; {locks}"
+    return f"store {os.environ.get(STORE)}: {in_use} of {limit} workers in use; {lanes} lanes at work; rows written a minute: {rows}; {locks}"
 
 
 def capacity_profiles(path: Path = RULES / "load-jobs.yaml") -> dict[str, dict]:
@@ -1010,7 +1010,7 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
     measure_store(state, reader_url, starts)
     held = session_charges(state, subpipelines, starts, readings=1)
     reading = database_load(reader_url)
-    if said := store_note(memory, reader_url, workers_in_use(listing, held), (reading or {}).get("lock_waiters"), time.monotonic()):
+    if said := store_note(memory, reader_url, workers_in_use(listing, held), len(running), (reading or {}).get("lock_waiters"), time.monotonic()):
         note(said, state)
     moved = False
     for name, (subpipeline, count) in running.items():
@@ -1145,6 +1145,18 @@ def bundle_progress(text: str) -> tuple[int, int] | None:
     found = re.findall(r"^Bundle \d+/(\d+):", text, re.M)
     finished = len(re.findall(r"^\s+run \S+ complete in", text, re.M)) + len(re.findall(r"^Bundle \d+/\d+: all \d+ documents already loaded", text, re.M))
     return (finished, int(found[-1])) if found else None
+
+
+def percent_done(text: str) -> float | None:
+    """How far a subpipeline is through all its deliveries, from its log: those finished and the share of the bundles of the one it is at,
+    each delivery counted alike. None when the log names neither."""
+    inputs, progress = re.findall(r"^Input (\d+)/(\d+): ", text, re.M), bundle_progress(text)
+    if not inputs and not progress:
+        return None
+    at, total = map(int, inputs[-1]) if inputs else (1, 1)
+    over = re.search(r"^Done: ", re.split(r"^Input \d+/\d+: .*$", text, flags=re.M)[-1], re.M)
+    within = 1.0 if over else min(1.0, progress[0] / progress[1]) if progress else 0.0  # a run finished first also counts its bundle
+    return 100 * (at - 1 + within) / total
 
 
 def subpipeline_log_text(name: str) -> str:
@@ -1556,6 +1568,7 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
             "workers": load_workers(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
                        or subpipeline.get("workers", 2),
             "elapsed": elapsed, "bound": subpipeline["minutes"], "bundles": progress, "left": left,
+            "percent_done": percent_done(log.read_text()) if log.exists() else None,
             "processes": len(seconds), "cpu": cpu, "memory_mb": memory, "store": store, "rows_per_min": mine,
             "shared_with": sharing, "log_age": age, "kind": kind, "evidence": evidence,
             "why": five_whys(subpipeline["name"], kind, elapsed, subpipeline["minutes"], age, cpu, evidence),
@@ -1586,6 +1599,8 @@ def status_lines(snapshot: dict) -> list[str]:
             f" shared with {', '.join(row['shared_with'])}" if row["shared_with"] else "")
         shown = (f"bundles {progress[0]} of {progress[1]}" + (f", about {left:.0f} min left" if left else "")
                  if progress and progress[1] > 1 else "one document, so its log shows no progress; the database does")
+        if row["percent_done"] is not None:
+            shown = f"{row['percent_done']:.0f}% of its deliveries done" + (f", at {shown}" if progress and progress[1] > 1 else "")
         use = f"{row['processes']} processes, {row['cpu']:.0f}% CPU, {row['memory_mb']:,.0f} MB"
         lines.append(f"  {row['name']} (lane {row['lane']}, attempt {row['attempt']}, {row['workers']} workers): {row['elapsed']:.0f} min of {row['bound']}; "
                      f"{shown}; {use}; wrote {wrote}; log {row['log_age']:.0f} min old; "
@@ -1922,25 +1937,30 @@ def begin_load(state: Path, named: list[str] | None = None) -> None:
     note(f"{LOAD_BEGINS}: {','.join(named)}" if named else LOAD_BEGINS, state)
 
 
-def lane_count(subpipelines: list[dict], capacity: str = "local", stated: int | None = None) -> int:
-    """A lane is a slot that takes the next ready subpipeline: the load has as many as its limits state (`lanes`), else as many
-    as the workers it carries, so each can hold one."""
-    return max(1, min(stated or carried(subpipelines, capacity)[0], len(subpipelines)))
+LANE_SLOTS = 40  # the iterations a Step Functions inline map runs at once: the most lanes a load can open
 
 
-STARTED_LANES: dict[str | None, int | None] = {}  # the lanes each limits source stated, read once: a load keeps the lanes it started with
+def lane_names(subpipelines: list[dict], named: list[str] | None = None, prerequisites: bool = False) -> list[str]:
+    """The slots of a load, by number: one for each subpipeline it names (else for every one), up to `LANE_SLOTS`. A slot costs nothing
+    until its lane opens (`another_lane`). A prerequisite check takes nothing from a queue: it has as many as the machine has cores."""
+    slots = min(LANE_SLOTS, len(set(named)) if named else len(subpipelines))
+    return [str(number) for number in range(1, (min(slots, os.cpu_count() or 1) if prerequisites else slots) + 1)]
 
 
-def load_lanes(subpipelines: list[dict], capacity: str = "local") -> int:
-    """The lanes this load has: as many as its limits state (`LOAD_LIMITS`, read once), else as many as the workers it carries."""
-    source = os.environ.get("LOAD_LIMITS")
-    if source not in STARTED_LANES:
-        STARTED_LANES[source] = load_limits.stated_lanes(source, subpipelines)
-    return lane_count(subpipelines, capacity, STARTED_LANES[source])
-
-
-def lane_names(count: int) -> list[str]:
-    return [str(number) for number in range(1, count + 1)]
+def another_lane(subpipelines: list[dict], state: Path, opened: set[str], lane: str) -> bool | None:
+    """Whether this slot opens its lane now, beside those `opened`: True when a ready subpipeline waits and no open lane is idle, None
+    when no subpipeline is left to take. An idle lane is one whose subpipeline the machine or the store has no room for yet (`admit`), so
+    the lanes follow the room as it is, all through the load, and at most one waits. A paused lane is not opened, nor counted idle.
+    With none open, one opens whatever is ready: a lane records what a drain or a failure leaves."""
+    pending, chosen, running, stuck = queue(subpipelines, state)
+    limits = load_limits.applied(state)
+    paused = set() if limits.get("drain") else set(limits.get("paused_lanes", ()))
+    if not pending and not stuck:
+        return None
+    if lane in paused:
+        return False
+    at_work = {holder for name, holder in taken_by(state).items() if name in running}
+    return not opened or bool(chosen) and not opened - paused - at_work
 
 
 def taken_by(state: Path, *, lines: list[str] | None = None) -> dict[str, str]:
@@ -1977,10 +1997,11 @@ def take(subpipelines: list[dict], state: Path, lane: str, admitted=None) -> tup
     With `admitted` (the workers a subpipeline is admitted with now, 0 when it cannot run), a lane takes the first ready subpipeline
     that runs at once, with those workers as `granted`; none behind a priority 1 subpipeline that cannot, so it gets the room first.
     Every subpipeline whose waits are done is ready, the file's `priority` first, then the longest chain (`ready`). A subpipeline that waits
-    on a failed one is recorded as stopped; a draining load records every subpipeline not taken; a paused lane takes nothing."""
+    on a failed one is recorded as stopped; a draining load records every subpipeline not taken; a paused lane takes nothing, and none does
+    while as many subpipelines run as a stated `lanes` allows."""
     with state.with_name(state.name + ".lanes.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        pending, chosen, _, stuck = queue(subpipelines, state)
+        pending, chosen, running, stuck = queue(subpipelines, state)
         failed = failed_subpipelines(state)
         for subpipeline in subpipelines:
             if subpipeline["name"] in stuck:
@@ -1991,7 +2012,7 @@ def take(subpipelines: list[dict], state: Path, lane: str, admitted=None) -> tup
             for name in pending:
                 note(f"{name} stopped: not started, the load is draining", state)
             return None, False
-        if lane in limits.get("paused_lanes", ()) or not chosen:
+        if lane in limits.get("paused_lanes", ()) or not chosen or len(running) >= limits.get("lanes", LANE_SLOTS):
             return None, bool(pending)
         for name in chosen:
             granted = admitted(pending[name]) if admitted else None
@@ -2008,7 +2029,7 @@ def lane_share(subpipelines: list[dict], state: Path) -> int:
     load carries over the lanes at work or with a ready subpipeline. As the ready subpipelines run out, a later start gets more, up to its
     own."""
     _, chosen, running, _ = queue(subpipelines, state)
-    at_work = min(load_lanes(subpipelines), len(running) + len(chosen))
+    at_work = min(load_limits.applied(state).get("lanes", LANE_SLOTS), len(running) + len(chosen))
     return max(1, carried(subpipelines)[0] // max(1, at_work))
 
 
@@ -2683,7 +2704,6 @@ def main() -> int:
         parser.add_argument(f"--{flag}", action="store_true")
     parser.add_argument("--from", dest="start")
     parser.add_argument("--only")
-    parser.add_argument("--lane-count", action="store_true", help="print how many lanes this load has")
     parser.add_argument("--force", action="store_true",
                         help="force publish: every load of this run ignores the Change Journal and processes every document of its source again")
     parser.add_argument("--lane")
@@ -2724,7 +2744,7 @@ def main() -> int:
         if args.finish or args.list or args.status or args.begin or args.prerequisites:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)
             return 2
-        os.environ[FORCE] = forced_at()
+        os.environ.setdefault(FORCE, forced_at())  # a lane is given its load's time by the worker
     if args.closure:  # a configuration check: the file alone, never the capture storage that resolving the inputs lists
         if not args.subpipelines:
             print("--closure names its subpipelines with --subpipelines", file=sys.stderr)
@@ -2750,13 +2770,10 @@ def main() -> int:
         if chosen and chosen not in names:
             print(f"No subpipeline named {chosen}", file=sys.stderr)
             return 2
-    lanes = lane_names(load_lanes(subpipelines, args.capacity))
-    if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
+    named = args.subpipelines.split(",") if args.subpipelines else None
+    if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):
         print(f"No lane named {args.lane}", file=sys.stderr)
         return 2
-    if args.lane_count:
-        print(len(lanes))
-        return 0
     if args.list:
         for subpipeline in subpipelines:
             print(f"p{subpipeline.get('priority', 3)} {subpipeline['name']:30} {subpipeline['source']} {subpipeline['target']} {' '.join(one['capture'] for one in loads(subpipeline))}")
@@ -2807,18 +2824,15 @@ def main() -> int:
         elif outcome == "adopted":
             print(f"{state.name} adopted as this store's, on your word", flush=True)
     if args.begin:  # once, before the first subpipeline: every wait can end, and a failure before this line is an earlier load's
-        return begin(subpipelines, state, args.subpipelines.split(",") if args.subpipelines else None, prerequisites=args.prerequisites)
+        return begin(subpipelines, state, named, prerequisites=args.prerequisites)
     if args.mark_stopped:  # the worker, after a lane's process ended without success
         mark_lane_stopped(subpipelines, state, args.lane)
         return 0
     if args.prerequisites:
-        # a lane checks its share of the subpipelines, so the lanes together check every one
-        shared = subpipelines[int(args.lane) - 1::len(lanes)] if args.lane else subpipelines
-        named = args.subpipelines.split(",") if args.subpipelines else None
-        for subpipeline in shared:
+        # a lane checks its share of the subpipelines asked for, so the lanes together check every one
+        asked = [subpipeline for subpipeline in subpipelines if not named or subpipeline["name"] in named]
+        for subpipeline in asked[int(args.lane) - 1::len(lane_names(subpipelines, named, True))] if args.lane else asked:
             if args.only and subpipeline["name"] != args.only:
-                continue
-            if named and subpipeline["name"] not in named:
                 continue
             print(f"{subpipeline['name']:30} {prerequisites(subpipeline, env)}", flush=True)
         return 0

@@ -5,10 +5,10 @@
 
 A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named subpipelines: refuse the
 load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every subpipeline, then the load's
-lanes as the task's output), `{"action": "lane", "lane": "<number>", "prerequisites": false}`, `{"action": "step", "step": "<name>", "prerequisites": false}`,
+slots as the task's output), `{"action": "lane", "lane": "<number>", "prerequisites": false}`, `{"action": "step", "step": "<name>", "prerequisites": false}`,
 `{"action": "finish"}` (what follows the loads: the derived tables and the links), or `{"action": "refresh"}` (the mirror applies the load's
-writes now). The worker runs one task per lane at once; each lane
-takes the next subpipeline whose waits are done, until none is left. It
+writes now). The worker holds every slot of the load at once; a slot's lane
+opens when a ready subpipeline waits and no open lane is idle, and takes the next subpipeline whose waits are done, until none is left. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this
 container's log; the run's own logs stay in `LOGS`. Beside the tasks, the controller (`load_jobs.control`) follows the limits
 stated outside the load (`load_limits`, from `LOAD_LIMITS`): it moves a running subpipeline only to the workers stated for it.
@@ -84,34 +84,88 @@ def mark_stopped(task: dict, code: int, start) -> None:
         start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
 
 
-def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS) -> int:
-    """Run one task to its end and report it. Returns the exit code (-1 when the input was refused)."""
+def begin_as_one(task: dict, slots: Slots | None) -> None:
+    """What every lane of the load this task begins shares: its slots ask again, and a forced load has one time, whenever a lane opens."""
+    import load_jobs
+
+    if slots:
+        slots.over = False
+    os.environ.pop(load_jobs.FORCE, None)
+    if forced(task):
+        os.environ[load_jobs.FORCE] = load_jobs.forced_at()
+
+
+def beat(client, token: str) -> bool:
+    """Tell the execution that a task is alive; False when it gave up on the task. A heartbeat that fails is sent again at the next one."""
+    try:
+        client.send_task_heartbeat(taskToken=token)
+    except client.exceptions.TaskTimedOut:
+        return False
+    except Exception as error:  # noqa: BLE001  the execution waits through several missed ones
+        print(f"heartbeat failed: {type(error).__name__}", flush=True)
+    return True
+
+
+def wait_to_open(client, token: str, lane: str, slots: Slots, every: float) -> bool | None:
+    """Hold a lane's task, with its heartbeat, until its lane opens (True) or the load has nothing left to take (None); False when the
+    execution gave up on the task."""
+    last = time.monotonic()
+    while (opens := slots.opens(lane)) is False:
+        if time.monotonic() - last >= every:
+            last = time.monotonic()
+            if not beat(client, token):
+                return False
+        time.sleep(slots.every)
+    return opens
+
+
+def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS, slots: Slots | None = None) -> int:
+    """Run one task to its end and report it. Returns the exit code (-1 when the input was refused). A load's lane waits in its slot
+    until it opens; a prerequisite check's starts at once."""
     if task.get("action") == "lanes":  # read from the load jobs file in this image: the state machine names no lane
         try:
             argv = begin_command(task)
         except ValueError as refused:
             client.send_task_failure(taskToken=token, error="BadInput", cause=str(refused))
             return -1
+        begin_as_one(task, slots)
         code = start(argv).wait()
         if code:
             client.send_task_failure(taskToken=token, error=f"Exit{code}", cause="load_jobs.py --begin refused or failed: read the worker's log")
         else:
-            client.send_task_success(taskToken=token, output=json.dumps({"lanes": lanes(), "steps": task.get("steps") or []}))
+            client.send_task_success(taskToken=token, output=json.dumps({"lanes": lanes(task), "steps": task.get("steps") or []}))
         return code
     try:
         argv = command(task)
     except ValueError as refused:
         client.send_task_failure(taskToken=token, error="BadInput", cause=str(refused))
         return -1
+    if task.get("action") == "begin":
+        begin_as_one(task, slots)
+    slot = slots if task.get("action") == "lane" and not task.get("prerequisites") else None
+    if slot:
+        opens = wait_to_open(client, token, task["lane"], slot, every)
+        if opens is False:
+            return -1
+        if opens is None:
+            client.send_task_success(taskToken=token, output=json.dumps({"exit": 0, **task}))
+            return 0
+    try:
+        return run_process(client, token, task, argv, start, every)
+    finally:
+        if slot:
+            slot.closed(task["lane"])
+
+
+def run_process(client, token: str, task: dict, argv: list[str], start, every: float) -> int:
+    """Run a task's command to its end, with its heartbeat, and report it. Returns its exit code."""
     process = start(argv)
     while True:
         try:
             code = process.wait(timeout=every)
             break
         except subprocess.TimeoutExpired:
-            try:
-                client.send_task_heartbeat(taskToken=token)
-            except client.exceptions.TaskTimedOut:  # the execution gave up on this task: stop the work it no longer waits for
+            if not beat(client, token):  # the execution gave up on this task: stop the work it no longer waits for
                 process.terminate()
                 code = process.wait()
                 mark_stopped(task, code, start)
@@ -125,14 +179,48 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
     return code
 
 
-def lanes() -> list[str]:
-    """This load's lanes, by number: each takes ready subpipeline after ready subpipeline (`load_jobs.run_lane`)."""
+def lanes(task: dict) -> list[str]:
+    """The slots of the load a `lanes` task begins, by number."""
     import load_jobs
 
-    return load_jobs.lane_names(load_jobs.load_lanes(load_jobs.load_jobs()))
+    return load_jobs.lane_names(load_jobs.load_jobs(), task.get("steps"), bool(task.get("prerequisites")))
 
 
-def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None) -> None:
+class Slots:
+    """The lanes this worker has open, and the one question the waiting slots share: does another open now (`asks`, given the open lanes
+    and the slot)? It is asked at most once in `every` seconds however many slots wait, since each asking reads the load's state."""
+
+    def __init__(self, asks, every: float = 1.0):
+        self.asks, self.every, self.lock, self.opened, self.asked, self.over = asks, every, threading.Lock(), set(), 0.0, False
+
+    def opens(self, lane: str) -> bool | None:
+        """Whether the lane opens now (it is then counted open); None once the load has no subpipeline left to take."""
+        with self.lock:
+            if self.over:
+                return None
+            if time.monotonic() - self.asked < self.every:
+                return False
+            self.asked = time.monotonic()
+            answer = self.asks(set(self.opened), lane)
+            self.over = answer is None
+            if answer:
+                self.opened.add(lane)
+            return answer
+
+    def closed(self, lane: str) -> None:
+        with self.lock:
+            self.opened.discard(lane)
+
+
+def load_slots() -> Slots:
+    """The slots of the load this worker runs."""
+    import load_jobs
+
+    subpipelines, state = load_jobs.load_jobs(), load_jobs.LOGS / f"chain-{load_jobs.RUN}.log"
+    return Slots(lambda opened, lane: load_jobs.another_lane(subpipelines, state, opened, lane))
+
+
+def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None, slots: Slots | None = None) -> None:
     """Take tasks until stopped (or `tasks` of them, for a test), one at a time. A poll that finds none returns empty and
     polls again."""
     name = f"{socket.gethostname()}-{threading.get_ident()}"
@@ -149,7 +237,7 @@ def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None
         taken += 1
         print(f"task: {task['input']}", flush=True)
         try:
-            run_task(client, task["taskToken"], json.loads(task["input"]), start)
+            run_task(client, task["taskToken"], json.loads(task["input"]), start, slots=slots)
         except Exception as error:  # noqa: BLE001  the task fails, the poller stays
             print(f"task failed in the worker: {type(error).__name__}", flush=True)
             try:
@@ -158,9 +246,9 @@ def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None
                 pass
 
 
-def work_at_once(clients: list, activity: str, start=subprocess.Popen, tasks: int | None = None) -> None:
+def work_at_once(clients: list, activity: str, start=subprocess.Popen, tasks: int | None = None, slots: Slots | None = None) -> None:
     """One poller per client, each taking one task at a time: as many tasks run at once as there are clients."""
-    pollers = [threading.Thread(target=work, args=(client, activity, start, tasks), daemon=True) for client in clients]
+    pollers = [threading.Thread(target=work, args=(client, activity, start, tasks, slots), daemon=True) for client in clients]
     for poller in pollers:
         poller.start()
     for poller in pollers:
@@ -169,12 +257,14 @@ def work_at_once(clients: list, activity: str, start=subprocess.Popen, tasks: in
 
 def main() -> int:
     import boto3
+    from botocore.config import Config
 
     import load_jobs
 
     threading.Thread(target=load_jobs.control, daemon=True).start()
-    # One poller per lane: every lane runs at once.
-    work_at_once([boto3.client("stepfunctions") for _ in lanes()], os.environ["ACTIVITY_ARN"])
+    # One poller for each slot a load can have: a slot with no poller would miss its heartbeat. They share one client.
+    client = boto3.client("stepfunctions", config=Config(max_pool_connections=load_jobs.LANE_SLOTS))
+    work_at_once([client] * load_jobs.LANE_SLOTS, os.environ["ACTIVITY_ARN"], slots=load_slots())
     return 0
 
 

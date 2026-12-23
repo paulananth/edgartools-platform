@@ -86,10 +86,9 @@ locals {
 
   home = "/data/home"
 
-  # The load's one state machine definition, with every lane running at once.
+  # The load's one state machine definition.
   machine = jsondecode(templatefile("${path.module}/../../load-pipeline/state-machine.asl.json",
   { activity = aws_sfn_activity.load.id }))
-  run_lanes = merge(local.machine.States["Run lanes"], { MaxConcurrency = 0 }) # every lane at once
 
   logs_dir = "/data/load-logs"
   errors   = "${local.home}/.config/bezalel/hosted/load-errors.log"
@@ -176,7 +175,7 @@ resource "aws_iam_role" "machine" {
 resource "aws_sfn_state_machine" "load" {
   name       = local.name
   role_arn   = aws_iam_role.machine.arn
-  definition = jsonencode(merge(local.machine, { States = merge(local.machine.States, { "Run lanes" = local.run_lanes }) }))
+  definition = jsonencode(local.machine)
 }
 
 resource "aws_iam_role" "execution" {

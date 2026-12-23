@@ -13,7 +13,6 @@ STUBS = {
     "caffeinate": ":",
     "docker": '''echo "docker $* bundles=$(find "$MANIFESTS_AT" -name "bundle-*" | wc -l | tr -d ' ')" >> "$CALLS"
 case "$*" in
-  *--lane-count*) echo 1 ;;
   "image ls"*) echo old:loader-sha-1; echo new:loader-sha-2 ;;
   "image rm new:loader-sha-2") echo "in use" >&2; exit 1 ;;
   *--clean-stopped*) exit "$STOPPED" ;;
