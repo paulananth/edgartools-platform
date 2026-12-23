@@ -81,7 +81,8 @@ Declared questions grade what matters; probe questions find where AutoOntology's
 alone. `scripts/ask_questions.py --out <private folder> --probe [--start N] [--limit N] [--skip <words>]` makes them at run time
 from the tables of the stores it is given (`--stores`), never written down: a table's rows, each column's empty rows and its
 different values, the rows a foreign key finds no parent for. The right answer is the same question's SQL run as the reader,
-read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store.
+read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store. A question
+quotes a column's name: a column named `row` or `position` reads as a plain word otherwise.
 
 1. **Probe only the context layer.** Ask about what AutoOntology should hold ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync));
    leave out, with `--skip`, a table a running load writes.

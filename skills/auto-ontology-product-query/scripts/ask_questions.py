@@ -186,14 +186,14 @@ def probes(engine, stores, skip=()):
                 pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
                 filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
                 found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
-                asks.append(("no parent", f"How many rows of {words} have a {', '.join(c.replace('_', ' ') for c, _ in pairs)} that matches "
+                asks.append(("no parent", f"How many rows of {words} have a value in {', '.join(f'the column \"{c}\"' for c, _ in pairs)} that matches "
                              f"no row of the {key['referred_table'].replace('_', ' ')} table in {key['referred_schema'] or store}?",
                              f"SELECT COUNT(*) FROM {named} c WHERE {filled} AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {found})"))
             for column in held.get_columns(table, schema=store):
                 if countable(column["type"]):
-                    name, said = quote(column["name"]), column["name"].replace("_", " ")
-                    asks.append(("empty", f"How many rows of {words} have no {said}?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL"))
-                    asks.append(("different", f"How many different {said} values does {words} hold?", f"SELECT COUNT(DISTINCT {name}) FROM {named}"))
+                    name, said = quote(column["name"]), f'the column "{column["name"]}"'  # a column named row is not "no row"
+                    asks.append(("empty", f"In how many rows of {words} is {said} empty?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL"))
+                    asks.append(("different", f"How many different values does {said} of {words} hold?", f"SELECT COUNT(DISTINCT {name}) FROM {named}"))
             every.append([{"kind": kind, "view": f"{store}.{table}", "question": asked, "sql": sql} for kind, asked, sql in asks])
     return [each for turn in itertools.zip_longest(*every) for each in turn if each]
 
