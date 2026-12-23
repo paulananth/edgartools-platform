@@ -39,9 +39,11 @@ def test_a_table_named_with_its_schema_a_count_and_a_source_are_found_and_plain_
             "Read `store.invented_key_set`.\n"               # a table that is also a column name, with its schema
             "The Five store schemas, 23 line items.\n"
             "Load acme.filings.\n"
+            "Read store.invented_view_of_set.\n"
             "Run `store.prepare` on two sources and two tables; a step takes 3 minutes.\n")
     for path, body in (("bezalel/database_connections.py", 'SCHEMA_STORES = {"store": "store"}\n'),
                        ("bezalel/store/set.sql", "CREATE TABLE store.invented_key_set (\n  invented_key_set text\n);\n"),
+                       ("bezalel/store/view.sql", "CREATE VIEW store.invented_view_of_set AS SELECT 1;\n"),
                        ("arks/a/sources/acme.filings/source.yaml", "source: acme.filings\n"),
                        ("skills/t/SKILL.md", text), ("arks/a/skills/u/SKILL.md", "Load acme.filings.\n")):
         target = tmp_path / path
@@ -51,7 +53,7 @@ def test_a_table_named_with_its_schema_a_count_and_a_source_are_found_and_plain_
     assert check.named([tmp_path / "skills/t/SKILL.md", tmp_path / "arks/a/skills/u/SKILL.md"], tmp_path) == [
         "skills/t/SKILL.md:2: store.invented_key_set",
         "skills/t/SKILL.md:3: Five store schemas", "skills/t/SKILL.md:3: 23 line items",
-        "skills/t/SKILL.md:4: acme.filings"]  # an ark's own skill states rules about its sources
+        "skills/t/SKILL.md:4: acme.filings", "skills/t/SKILL.md:5: store.invented_view_of_set"]  # an ark's own skill states rules about its sources
 
 
 def test_the_repo_hook_tells_the_agent_about_the_file_it_edited(tmp_path):

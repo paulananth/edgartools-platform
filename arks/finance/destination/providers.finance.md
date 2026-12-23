@@ -1,7 +1,7 @@
 # Provider registry: finance
 
 The rows of the finance ark's sources. How to read and keep them is the data-operations skill's
-[provider registry](../../../skills/data-operations/PROVIDERS.md).
+provider registry (`PROVIDERS.md`).
 
 - Sources with no provider (our own sets) say so: `financial-line-items`, `entity-types` and `mdm-relationship-types` are
   ours; `sec-place-types` is our grouping; `company-catalog-dictionary` has no recorded origin.

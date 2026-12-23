@@ -2,7 +2,7 @@
 """A skill hardcodes nothing the platform declares: it points at the file or command that holds it.
 
 Found: a declared table's name; a schema-qualified one (even where the name is also a column); a count of
-three or more schemas, stores, databases, line items or code sets; and, outside an ark's own skills, a source's name.
+three or more schemas, stores, databases, line items or code sets; and, outside an ark's own skills, a source's dotted name.
 A store's name alone (mdm, silver) is a business word. The names are read from the platform's own declarations,
 so this holds none.
 
@@ -29,7 +29,7 @@ SKILLS = ("skills/", "arks/*/skills/")
 KINDS = {".md", ".py", ".sh"}
 VIEWS = {"bezalel/**/*.sql": r"(?i)CREATE (?:OR REPLACE )?VIEW (?:\w+\.)?(\w+)"}
 SCHEMAS = "bezalel/database_connections.py"  # its SCHEMA_STORES line names the platform's schemas
-NUMBER = "three|four|five|six|seven|eight|nine|ten|eleven|twelve|nineteen|twenty|[3-9]|[1-9][0-9]+"
+NUMBER = "three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|[3-9]|[1-9][0-9]+"
 COUNT = re.compile(rf"(?i)(?<![\w.-])(?:{NUMBER}) (?:[a-z-]+ )?(?:schemas|stores|databases|line items|code sets)(?![\w-])")
 IMPORT = re.compile(r"\s*(from [\w.]+ )?import ")  # a Python name, never a table
 
@@ -65,7 +65,7 @@ def named(paths: list[Path], root: Path = ROOT) -> list[str]:
         raise RuntimeError("No table is declared under " + str(root))
     qualified = _declared(root, TABLES) | _declared(root, VIEWS)
     plain = re.compile(rf"(?<![\w-])(?:{_any(names)})(?![\w(])")
-    with_schema = re.compile(rf"(?<![\w.-])(?:{_any(_schemas(root))})\.(?:{_any(qualified)})(?![\w(.])")
+    with_schema = re.compile(rf"(?<![\w.-])(?:{_any(_schemas(root))})\.(?:{_any(qualified)})(?![\w(]|\.\w)")
     sources = {path.name for path in root.glob("arks/*/sources/*") if path.is_dir() and "." in path.name}
     source = re.compile(rf"(?<![\w-])(?:{_any(sources)})(?![\w-])")
     found = []

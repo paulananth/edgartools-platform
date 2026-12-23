@@ -1255,7 +1255,8 @@ The sources this repository reads today, and where each rule above is applied.
   `combine-name-count-captured.yaml`.
 - The installed object-records trial assembles the two raw Person fixture records
   and verifies them through preparation and the actual Person MDM contract.
-- Name Matching keys: each source's `name-key.yaml` (SEC company, GLEIF) keep legal forms and unify their spelling; the SEC recipe
+- Name Matching keys: each source's `name-key.yaml` (SEC company, GLEIF) keeps legal forms
+  and unifies their spelling; the SEC recipe
   removes the trailing state suffix before normalizing.
 - All 309 SEC place codes and their lowercase and whitespace variants are
   compared to the retained jurisdiction converter.

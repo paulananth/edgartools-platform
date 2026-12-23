@@ -27,8 +27,8 @@ what the consuming check or fix does. [Data Onboarding](../data-onboarding/SKILL
 
 3. Name the **authority** of the list: the body that maintains it (a maintenance agency, a union, a statistics division), not a
    site that copies it. A list copied from a data delivery is not a universal code (the RDM spec, `docs/specs/rdm/spec.md`: no value
-   from a data delivery). The authority and the provider's terms are one row in
-   The ark's rows of the [provider registry](../data-operations/PROVIDERS.md), "Reference sets of our own".
+   from a data delivery). The authority and the provider's terms are one row under
+   "Reference sets of our own" in the ark's rows of the [provider registry](../data-operations/PROVIDERS.md).
 4. **The file comes from the authority, with the operator's permission for each request** (`CLAUDE.md`, "Commits, PRs and
    secrets"). Look on the machine first; ask for one named request when nothing is there; record the permission in the
    operator's words and the request that was made. A page that refuses a script (a bot challenge) is not retried: say so and

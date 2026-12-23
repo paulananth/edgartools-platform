@@ -1,7 +1,7 @@
 # Provider registry
 
 Where each source's data comes from, and what its provider says about it. Read this before any research on a provider:
-the answer is here, and a fact marked unverified is the only thing left to look up. Research reads documentation pages,
+the answer is in each ark's provider rows, and a fact marked unverified is the only thing left to look up. Research reads documentation pages,
 never data files, and asks the operator before each request to a provider.
 
 ## How to use it
@@ -28,8 +28,7 @@ never data files, and asks the operator before each request to a provider.
   `docs/research/sec-file-lists.md`.
 - For a quarterly archive with selected or excluded members, follow [Quarterly archive deliveries](QUARTERLY-DELIVERIES.md).
 
-- A source with a row here may also have an entry in `sources/providers.yaml`: the catalog publish shows that entry on the
+- A source with a provider row may also have an entry in `sources/providers.yaml`: the catalog publish shows that entry on the
   source's pipeline service and its pipelines, so a steward sees the provider, authoritative page, cadence and access
   rules beside the lineage. The entry copies the row's settled facts and carries no unverified one; edit both together.
-  An entry holds no `<word>`: the catalog server reads it as a tag and drops it, so the published text reads back different and the publish stops. Adding a source to the file is a block of text and no code; a test fails when an entry has no row or names a page the
-  registry does not, and cannot compare their wording.
+  An entry holds no `<word>`: the catalog server reads it as a tag and drops it, so the published text reads back different and the publish stops. Adding a source to the file is a block of text and no code; nothing compares an entry with its row.
