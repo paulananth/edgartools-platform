@@ -78,7 +78,8 @@ faster. Two subpipelines of one pair run together only when each states `concurr
 their inputs) share none; a load running outside the scheduler always holds its pair, while a load of a subpipeline the scheduler runs is its own and holds nothing from its siblings; its processes, memory, errors and status are told
 apart by the `--capture-run` on the command lines of its driver and of each run's worker. A worker whose driver is gone still counts for its part.
 A process naming no capture run belongs to the part it descends from. Each outside load (one capture run of one pair) holds a lane. Write `concurrent: true` only with a test that two of them loading at once leave the same rows as
-loading in turn. Disjoint capture runs do not prove it: an upsert by key commutes only when no key is written by both, a derived
+loading in turn. Test what a load does before its first bundle too: it finishes open runs, prepares and cleans up, so start one while its sibling holds a running run
+and a blocked one, and see both left alone. Disjoint capture runs do not prove it: an upsert by key commutes only when no key is written by both, a derived
 table rebuilt for the companies a run's files changed may not, and a snapshot never does.
 
 ## Find the root cause, silently

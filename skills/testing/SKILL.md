@@ -35,6 +35,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
 
 - macOS has no `timeout` command (a watcher wrapped in it exits at once and does nothing): give the deadline with a
   background `sleep N; pkill -P <pid>; kill <pid>`.
+- Write a loop longer than one line to a script file and run the file: an old system shell refuses some inline forms. Read
+  a new watcher once after it starts: one that never ran says nothing about the run it watches.
 - Stop the job's children first: `kill <pid>` alone leaves a process pool's workers running.
 - Name each process by its id, never by a name pattern (`pkill -f`) or with job control (`set -m`): either can stop
   other runs and the container engine.
@@ -93,6 +95,9 @@ one, say what a user of the code would see go wrong; if nothing, write no test.
    tests the fake. Assert what the code did with the answer. A fake never re-implements the logic it stands in for (a
    diff of "already applied" pairs): it records what it was handed, and the real logic gets its own test on the real
    store.
+   **Fake the outside world only** (the network, a cloud, the clock). The test of a script that starts another starts the real
+   one, in the folder and environment the starter gives it (no package installed, another working folder), as far as `--help` when
+   its work needs a service: a fake in its place passes while the real one cannot import.
 3. **No copied counts.** `len(x) == 34` over repo content fails on every legitimate addition. Assert the property (`x` is
    not empty, each item has its field), or the one item the rule is about. A closed external code set (309 place codes)
    may keep its count.
