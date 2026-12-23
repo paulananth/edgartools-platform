@@ -31,6 +31,8 @@ changed: "skip and load only the new files 7 wastes analysis if design doesnt su
 - [x] Reviews (`reviewer`, three axes) answered (2026-12-22 18:41 ET): GoF leave it; Standards: nine more passages corrected (README, docs, four skills); Spec:
   a run's id is written one way on every store; the fingerprint does not name its target,
   so a test holds that no two targets of a source take the same steps (125 configured targets, none do); a fingerprint whose run is not held loads again
+- [x] `ncen-adviser` and `ncen-fund-adviser-silver`, the two the operator agreed to force, are loaded again (2026-12-23 06:28 ET): run
+  `local-20261223-ncen`, 4 documents each, `chain done`, mirror applied
 - [ ] The subpipelines whose rules changed since the last hosted load are listed with the time a forced load of them takes, and the
   operator names which to force
   - [ ] `ncen-adviser` and `ncen-fund-adviser-silver` forced after the main load: CRD numbers without leading zeros, 8 files, under 30 minutes
