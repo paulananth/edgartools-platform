@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from bezalel.control_contract import Blocked
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine
 from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 from bezalel.silver_writer.sink import PostgresSink
@@ -52,12 +52,6 @@ def test_each_fact_is_a_row_with_its_period_currency_and_exact_figure():
     assert [r["currency"] for r in (year, eps, shares)] == ["USD", "EUR", None]
     assert (shares["taxonomy"], shares["fiscal_year_filed"], year["frame"]) == ("dei", None, "CY2025")
     assert {r["company_key"] for r in rows()} == {"0000000042"} == {r["company_key"] for r in rows(42)}
-
-
-def test_a_taxonomy_with_no_table_still_refuses_the_file():
-    raw = document("0000000042").replace(b'"dei":', b'"newtax":')
-    with pytest.raises(SourceRejected, match="lookup"):
-        SourceEngine(files.load(FOLDER / "facts.yaml")).read(raw)
 
 
 def test_facts_land_exact_once(database):

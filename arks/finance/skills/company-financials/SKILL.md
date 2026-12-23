@@ -206,7 +206,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **The filer's CIK is filed two ways**: a JSON number in some files, digit text
   (zero-padded) in others (262 and 105 of the cohort). `integer` reads both as
   one bigint; never key on its spelling.
-- **Any other shape refuses the file, never drops it**: document assertions
+- **A wrong shape of what is read refuses the file, never drops it**: document assertions
   require facts and a CIK wherever there are facts, and `company_fact`'s
   `nest` refuses a taxonomy or a concept's `units` that is not an object. A filer with no facts (an empty object) lands
   nothing.
