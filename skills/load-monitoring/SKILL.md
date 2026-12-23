@@ -73,6 +73,9 @@ The project's settings (`.claude/settings.json`, tracked, so every session and a
 - `load.sh` on this machine: once the load's own exporter answers, it runs `up`, names that exporter to Prometheus and reads `status` back.
 - The AWS state machine: it runs the monitor keeper until the load task runs.
 
+Both run `monitoring.py` outside the package's environment, so it reads the standard library and its own checkout only; what it imports from the checkout is
+named in the keeper's copy step (`monitor_when_loading.sh`). Their log is `~/.local/state/edgartools/monitor-when-loading.log`: read it when the dashboard is not up after a start.
+
 The hook acts on the agent's own Bash command. A load started in a terminal, or by a runtime with no such hook, needs `up --run <label>` by hand;
 the load's start is reported with the dashboard's `status`, never assumed. The keeper itself is `scripts/monitor_when_loading.sh`; `scripts/install_keeper.sh` copies it
 outside any checkout and loads its launch agent (every 300 s), and the hook runs the installer when the installed keeper is missing or differs from the skill's.
