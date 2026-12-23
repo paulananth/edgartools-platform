@@ -855,6 +855,7 @@ class Memory:
     limits_version: str | None = None  # the version of the limits last read
     limits_said: str | None = None  # the line about them the state file has yet to hold
     writes: tuple[float, dict[str, int]] | None = None  # the stores' cumulative rows written, and when (monotonic) they were read
+    raised: set[str] = field(default_factory=set)  # raised with no limit stating it: once, since each move restarts the load
 
 
 def headroom(workers: int, span: tuple[int, int], free: float | None, worker_gb: float) -> tuple[int, int]:
@@ -1028,7 +1029,7 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
         automatic = want is None
         if boundary and not moved and (automatic or want > count):
             killed = killed_in(state.read_text(), name)  # a killed subpipeline is never moved up: its next attempt starts with fewer
-            if killed:
+            if killed or automatic and name in memory.raised:
                 continue
             if automatic:  # no limit names it: it asks for more only while the machine has room
                 idle_lane = not queue(subpipelines, state)[1]  # only what this load runs could want the lane
@@ -1052,6 +1053,8 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
         if ask_move(subpipeline, want, state):
             note(f"controller moves {name} from {count} to {want} workers ({'a lane stands idle and memory is free' if automatic else 'stated limit'})", state)
             memory.finished.pop(name, None)
+            if automatic:
+                memory.raised.add(name)
             moved = True
 
 
