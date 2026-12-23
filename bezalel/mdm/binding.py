@@ -106,7 +106,7 @@ def survivors(conn, entity_ids: set[str]) -> dict[str, str]:
 
 
 def in_review(conn, entity_ids: set[str]) -> set[str]:
-    """The Companies in review for an authoritative identifier or kind conflict.
+    """The Companies in review for an authoritative identifier or entity type conflict.
 
     The Merge Stage gives a Company status `review` for those conflicts only.
     Q9: such a contradiction suspends the affected link, so its identifiers
@@ -145,10 +145,10 @@ def _merged(automatic: dict) -> set[str]:
 
 
 def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
-    """Every kind's Identifier Contract for the namespace, with its kind block.
+    """Every entity type's Identifier Contract for the namespace, with its entity type block.
 
-    One authority issues each value once, whichever kind reads it: a value
-    issued to one kind is never issued to another.
+    One authority issues each value once, whichever entity type reads it: a value
+    issued to one entity type is never issued to another.
     `check_policy` refuses contracts that disagree on authority or normalizer.
     """
     return [
@@ -159,8 +159,8 @@ def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
 
 
 def _issuers(policy: dict, namespace: str) -> list[str]:
-    """The sources whose records hold the namespace, across every kind. A value
-    one kind holds therefore sends another kind's record to review
+    """The sources whose records hold the namespace, across every entity type. A value
+    one entity type holds therefore sends another entity type's record to review
     (`incompatible_identifier_kind`) instead of creating a second entity."""
     return sorted({s for contract, _ in _contracts(policy, namespace) for s in contract["sources"]})
 
@@ -169,7 +169,7 @@ def _normal(policy: dict, namespace: str, value: str) -> str:
     declared = _contracts(policy, namespace)
     if not declared:
         return value
-    # Any kind's contract will do: `check_policy` holds them to one normalizer.
+    # Any entity type's contract will do: `check_policy` holds them to one normalizer.
     contract, block = declared[0]
     return normalizer(contract["normalizer"], block)(value)
 
@@ -246,7 +246,7 @@ def proposal_is_stale(
       or re-delivers with a value no master held) is now held by another;
     - an identifier a join rested on is no longer held by exactly that
       Company (another Company acquired it, or the Company was merged away);
-    - an identity of a new Company's kind has since been published at or
+    - an identity of a new Company's entity type has since been published at or
       after the new Company's publish time (`publish_floor`).
     - a Company a join rests on has since gone into review.
     A join to a Company this batch's own caller binds is not in `joins`: it
@@ -289,7 +289,7 @@ def proposal_is_stale(
         return True
     if in_review(conn, {j["entity_id"] for j in joins}):
         return True
-    # One read per kind: every new Company of a kind in a batch shares the
+    # One read per entity type: every new Company of an entity type in a batch shares the
     # earliest publish time among them.
     earliest: dict[str, str] = {}
     for i in automatic.get("identities") or []:

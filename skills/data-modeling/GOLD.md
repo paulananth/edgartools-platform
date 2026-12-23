@@ -2,15 +2,15 @@
 
 Read this when the question is how approved final tables become a
 business-facing warehouse: the technique, one fact grain, the conformed
-dimensions, and the time scope. The class, kind, identifier, code set,
+dimensions, and the time scope. The class, entity type, identifier, code set,
 relationship and silver decisions stay in [SKILL.md](SKILL.md). This file
 does not write a dbt model, deploy a database, or approve an exposure list.
 
 A silver column marked `personal` or `sensitive_personal`, and an identifier namespace listed in `masked_identifiers` (an ark's
 part of `destination/gold/gold.yaml`), are shown as the configured mask in every Gold view; marking the spec is all a new column needs. A
-column that holds a masked identifier is marked so, whatever its name. A row's source key is masked where its master's kind is listed
-in `masked_source_keys` (a kind whose keys are masked identifiers, or embed one), and an identifier's value where its
-namespace is masked (`masked_identifier_values`); a row with no kind or namespace shows the mask.
+column that holds a masked identifier is marked so, whatever its name. A row's source key is masked where its master's entity type is listed
+in `masked_source_keys` (an entity type whose keys are masked identifiers, or embed one), and an identifier's value where its
+namespace is masked (`masked_identifier_values`); a row with no entity type or namespace shows the mask.
 
 Approved mirror tables can be queried directly without dbt or a Gold build.
 Use Gold when a consumption requirement needs a modeled transformation;
@@ -202,7 +202,7 @@ database only (operator, 2026-12-21: "you cannot build anything for a particular
 only classifies the engine's records, such as the kinds of master, has no view for such a reader: the master views are named
 by it already. Settle these before writing one:
 
-- **Count how many identifiers of each kind a master holds.** Where one holds several, a column with one of them (the smallest) loses every
+- **Count how many identifiers of each entity type a master holds.** Where one holds several, a column with one of them (the smallest) loses every
   fact filed under the others, with no error. Such an identifier needs a row for each value.
 - **Find a master through its surviving id**, or the identifiers of a merged record are lost.
 - **Read one kind of identifier by a filter, never by grouping them all**: a grouped view is worked out whole for every question.
@@ -210,7 +210,7 @@ by it already. Settle these before writing one:
 - **Leave out the unknown and not-applicable members**: a reader that writes its own queries counts them as real.
 
 **KISS in shapes:** the fewest objects that answer the questions. One fact view per silver grain; one base view of the
-masters with a thin view per kind on it; one view per published code set; one date dimension. No surrogate keys (the
+masters with a thin view per entity type on it; one view per published code set; one date dimension. No surrogate keys (the
 master id is the key), no history dimension until a named business date needs it, no bridge until its rows are counted
 and a question needs it, no junk or outrigger dimension, no wide table, no aggregate, no snapshot copy. A new object is a
 decision recorded against a requirement, never a default.
@@ -219,8 +219,8 @@ decision recorded against a requirement, never a default.
 applicable* (the role does not apply to this row, such as a person owner on a row whose owner is an organization).
 Never one member for both.
 
-**A relationship joins masters of any kind.** Its two ends are master ids, not one kind, so it joins a base view of
-all masters (id, kind, canonical, name, status) and each kind view is a thin filter on that base: the unpacking of the
+**A relationship joins masters of any entity type.** Its two ends are master ids, not one entity type, so it joins a base view of
+all masters (id, entity type, canonical, name, status) and each entity type view is a thin filter on that base: the unpacking of the
 master's structured body is written once.
 
 ## One grain
@@ -259,10 +259,10 @@ rows the key would drop or multiply (zero, or the operator decides).
 
 ## Dimensions, types and time
 
-- **One conformed dimension per master kind**, keyed by the master id. Every
-  fact that links to that kind uses that dimension. A role (holder, issuer,
+- **One conformed dimension per master entity type**, keyed by the master id. Every
+  fact that links to that entity type uses that dimension. A role (holder, issuer,
   custodian) is a second join to the same dimension view, not a second copy of
-  it. Expose each kind as a separate Gold view over approved mirror inputs;
+  it. Expose each entity type as a separate Gold view over approved mirror inputs;
   the view is a consumer projection and does not master the entity again.
 - **A key no master has joins an unknown member.** A fact whose silver link found no master keeps its source key, and in
   Gold its dimension key is the dimension's one "unknown" member, never null and never dropped. The build reports
@@ -274,8 +274,8 @@ rows the key would drop or multiply (zero, or the operator decides).
   several rows per the join key (a record listed by two parties), reduce it to one row per the fact's key first, and
   count the rows before and after.
 - **A dimension view unpacks the master's declared fields.** The master keeps its fields in one structured body for
-  every kind; the view filters one kind, drops rows that are aliases of another record, and takes its typed columns
-  from the kind's declared fields, so a new field is a declaration.
+  every entity type; the view filters one entity type, drops rows that are aliases of another record, and takes its typed columns
+  from the entity type's declared fields, so a new field is a declaration.
 - **The fact holds its own measures and the master-id links.** Master
   attributes stay on the dimension. The row's own unit stays beside the
   amount it measures (one system of record, in the skill).
@@ -343,7 +343,7 @@ recorded as two roles), and the code sets a fact actually uses
 (`financial-line-items`, `mdm-relationship-types`, and a measure's own code
 when the measure list is a code set). A fact joins a dimension through
 the master binding on the row's source key (an identifier link: the one
-canonical master of its kinds holding the value; with a `venue`, of several,
+canonical master of its entity types holding the value; with a `venue`, of several,
 the one listed on the row's Trading Venue at the operating MIC, then the one
 holding the home identifier); no master id is stored on a silver row. A link's
 test leaves out a row whose identifier the Set Aside table holds and no master holds

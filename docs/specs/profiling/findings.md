@@ -167,7 +167,7 @@ new sample that is new), `delivery` (`snapshot` from 98% kept; `changes` under
 section 5; keeping none cannot tell new records only from a renumbered key)
 and `refresh` (days between the two deliveries' latest record or event time:
 one gap; more deliveries give the usual one). The new findings carry them;
-once approved findings carry a measured kind, a later change of kind is a
+once approved findings carry a measured entity type, a later change of entity type is a
 drift item. `versions_per_key` counts rows per business key when the record
 key holds the recording, valid-from or event time.
 
@@ -391,6 +391,6 @@ names the skill that handles it: data-quality, refining-rules or RDM.
 ## 9. Approval
 
 Data-onboarding refuses a `findings.yaml` whose `approval.status` is not
-`approved`. Approval covers the classes, kinds, designed keys and hierarchies.
-A proposed new domain or kind needs its own separate approval, recorded on
+`approved`. Approval covers the classes, entity types, designed keys and hierarchies.
+A proposed new domain or entity type needs its own separate approval, recorded on
 its question.

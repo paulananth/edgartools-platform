@@ -2,7 +2,7 @@
 ticket 11).
 
 One workbook per source that feeds MDM (`sources/<source>/MAPPING.xlsx`)
-and one per kind (`rules/merge/entity_types/<kind>.xlsx`). Every sheet but Notes is
+and one per entity type (`rules/merge/entity_types/<kind>.xlsx`). Every sheet but Notes is
 generated from the rules; stewards change it, `diff` prints what they
 changed, cell by cell, and Claude turns that into the rules. The Notes sheet
 is the stewards' own and is kept as written when the workbook is regenerated.
@@ -158,11 +158,11 @@ def _entity_type_of(adapter: dict) -> str:
 
 
 def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -> dict[str, dict[str, tuple[list[str], list[str]]]]:
-    """kind -> MDM field -> (the datasets that fill it, first wins; the sheet
+    """entity type -> MDM field -> (the datasets that fill it, first wins; the sheet
     row: those datasets, the winner, which rule orders them, its path), as
     the merge engine picks a winner
     (`survivorship._select_values`): a field with its own rule
-    (`fields.<name>`) takes the kind's `defaults` and changes any part of
+    (`fields.<name>`) takes the entity type's `defaults` and changes any part of
     it, its source order included; every other field takes the default."""
     if sources is None:
         sources = {path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}
@@ -181,12 +181,12 @@ def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -
             order = rule.get("sources") or []
             sources = [c for c in order if c in filled.get(field, set())]
             if not sources and field not in own:
-                continue  # no source of this kind fills it
+                continue  # no source of this entity type fills it
             if field in own:
                 extra = {k: v for k, v in own[field].items() if k != "sources"}
                 which = "Its own rule" + (f" ({_text(extra)})" if extra else "")
                 at = f"merge/entity_types/{entity_type}.yaml fields.{field}"
-                if "sources" not in own[field]:  # its order is still the kind's
+                if "sources" not in own[field]:  # its order is still the entity type's
                     which += ", order from the sources' rank"
                     at += f"; each source's merge.yaml {entity_type}.rank"
             else:
@@ -244,7 +244,7 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
         at = f"mdm.{code}.contract"
         about += [
             [f"{code}: provider", _text(contract.get("provider"))],
-            [f"{code}: kind", _entity_type_of(adapter)],
+            [f"{code}: entity type", _entity_type_of(adapter)],
             [f"{code}: one record is", _text(contract.get("record_key"))],
             [f"{code}: one publication is", _text(contract.get("publication_key"))],
             [f"{code}: a file covers", _text(contract.get("completeness") or contract.get("semantics"))],
@@ -303,7 +303,7 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
             "Critical data elements": critical, "Data quality": quality, "Who wins": wins}
 
 
-# --- a kind's workbook --------------------------------------------------------------
+# --- an entity type's workbook --------------------------------------------------------------
 
 def _compare(parts: list | None) -> str:
     """A waterfall pass's address parts in words: none listed is the country
@@ -436,7 +436,7 @@ def relationship_rows(root: Path, policy: dict) -> list[dict]:
 
 
 def relationship_sheets(rows: list[dict]) -> dict[str, list[list[str]]]:
-    types = [["Type", "Meaning", "From kinds", "To kinds", "Properties"]]
+    types = [["Type", "Meaning", "From entity types", "To entity types", "Properties"]]
     capacities = [["Capacity", "Relationship type", "Meaning", "Properties"]]
     for row in sorted(rows, key=lambda r: r["code"]):
         props = row.get("properties") or {}
@@ -450,7 +450,7 @@ def relationship_sheets(rows: list[dict]) -> dict[str, list[list[str]]]:
 
 def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[list[str]]], list[Path]]]:
     """Every Mapping Document the rules under `root` generate, by path: the
-    source or kind it describes, its sheets, and the rules files behind it."""
+    source or entity type it describes, its sheets, and the rules files behind it."""
     root = root or files.ROOT
     policy = files.policy(root)
     sources = {path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}

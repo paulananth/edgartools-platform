@@ -198,7 +198,7 @@ Before a change to a target merges, run each source's end-to-end tests on
 local PostgreSQL (`scripts/dev/adapter_test.sh`), one result per source.
 
 To trace a source into a domain, read its `dataset_contracts` and follow
-their declared kinds to the merge rules. Then follow the source's
+their declared entity types to the merge rules. Then follow the source's
 `bookkeeping.targets` steps, inputs, operations and prerequisites to their
 outputs. Trace any RDM code sets and Silver table specs as separate configured
 paths; neither store is an automatic stage in every target. Confirm each

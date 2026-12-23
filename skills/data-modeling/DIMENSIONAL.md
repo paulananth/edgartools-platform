@@ -58,12 +58,12 @@ source named. A year-to-date measure is a query over the period fact, not a stor
 
 | Technique | Use here when | Rule |
 |---|---|---|
-| Conformed | Two facts link to the same kind | One view, one key (the master id), one definition of each attribute |
-| Role-playing | One kind appears twice in a fact (holder and issuer, two dates) | A second join to the same view, aliased by role; never a copy |
+| Conformed | Two facts link to the same entity type | One view, one key (the master id), one definition of each attribute |
+| Role-playing | One entity type appears twice in a fact (holder and issuer, two dates) | A second join to the same view, aliased by role; never a copy |
 | Degenerate | A report key with no attributes (a report number, a line number) | Stays on the fact |
-| Junk | Several low-cardinality flags no kind owns | One small dimension of the combinations that occur, only after the flags are counted; else leave them on the fact |
-| Outrigger | An attribute set that belongs to another kind (a security's issuer) | Join the second conformed dimension through the master relationship; do not copy its attributes into the first |
-| Mini-dimension | Attributes of one kind that change fast and are queried as a group | Only on a named requirement; the fact then holds both keys |
+| Junk | Several low-cardinality flags no entity type owns | One small dimension of the combinations that occur, only after the flags are counted; else leave them on the fact |
+| Outrigger | An attribute set that belongs to another entity type (a security's issuer) | Join the second conformed dimension through the master relationship; do not copy its attributes into the first |
+| Mini-dimension | Attributes of one entity type that change fast and are queried as a group | Only on a named requirement; the fact then holds both keys |
 | Multivalued with a bridge | A fact row has several values of a dimension (a report naming several owners, a security with several identifiers) | A bridge at its own grain with a weight only if the requirement allocates; joining it multiplies the fact, so count |
 | Hierarchy | A parent chain (corporate parent, a code set's tree) | Fixed depth: columns on the dimension. Ragged: the relationship bridge, never a recursive column |
 | Snowflaked | Normalising one dimension into several tables | Not by default; a star is easier to query and to certify |

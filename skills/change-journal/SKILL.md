@@ -82,7 +82,7 @@ those files under, and nothing else.
 | The target's steps and the contracts they read with | Another target, dataset or table of the source; how a unit is held, its slice size, a bound on its work |
 | The Dataset Contract it prepares, with its quality rules | The contract's words; the owner and the certification |
 | The shape, key, load mode and checks of each table it lands | A table's words, sensitivity, links and indexes; a derived table (registering its build names what it rebuilds) |
-| Its dataset's matching rules, and the sources ranked above it | A source ranked below it; a kind's version label |
+| Its dataset's matching rules, and the sources ranked above it | A source ranked below it; an entity type's version label |
 | For a target that merges: the engine settings a merge reads | Those settings, for a target that only lands; the fields a shown name is read from |
 | Each reference pin and identifier type those name; run facts and files | A pin or a type none of them names |
 

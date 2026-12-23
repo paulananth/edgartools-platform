@@ -36,9 +36,9 @@ Two different ids, never confused:
   column beside the source code, `source_key`, so a join needs no digest. The `subject` digest of source code and key is the engine's
   internal index, never a join key.
 
-Silver and Gold read the master by a join, never by a copy written onto the row: the finish builds the master binding (source code, source key, kind, master id)
+Silver and Gold read the master by a join, never by a copy written onto the row: the finish builds the master binding (source code, source key, entity type, master id)
 by statements inside the data database, writing only what changed (never a row through the client: `links.bind`), the mirror carries it as a table (a mirror copies tables, not views), and a
-silver row joins it on its own source key. An identifier link joins the one canonical master of its kinds that holds the value, whichever
+silver row joins it on its own source key. An identifier link joins the one canonical master of its entity types that holds the value, whichever
 feed mastered it. No id is stored
 on a silver row, so a merge never leaves a stale id behind and no load step fills one in. Every silver table reaches its master one way:
 `links`, `master_columns` (its columns hold master ids) or `master_through` (the table whose key it carries); the spec checker refuses
@@ -63,7 +63,7 @@ operator ruling, so cite it as one, not as the standard.
   known value; a general identifier veto is this platform's rule.) A conflict is two different non-null values of an authoritative
   identifier, and it applies to the whole group a match would form, not to one pair: a bridge whose middle record lacks the
   identifier still conflicts at its ends. A changed constraint can force a split and review proposals. An exact shared identifier does
-  not bypass a contradicting authoritative identifier, a kind check, a temporal scope or a uniqueness rule.
+  not bypass a contradicting authoritative identifier, an entity type check, a temporal scope or a uniqueness rule.
 - **A review proposal's confidence orders the queue; it never decides automatic grouping.** No numeric cutoff is portable: set one
   from a labelled corpus and a stated false-merge tolerance, never from a vendor's default.
 
@@ -71,7 +71,7 @@ operator ruling, so cite it as one, not as the standard.
 
 | Found | Industry | Here |
 |---|---|---|
-| None | create a golden record for singletons, or only for duplicates (a setting); a below-threshold score is a non-match | the kind's creation rule creates, or the record waits |
+| None | create a golden record for singletons, or only for duplicates (a setting); a below-threshold score is a non-match | the entity type's creation rule creates, or the record waits |
 | One | link or merge; a suspect rule queues for review; a rejected pair becomes "not a match" | the record joins it |
 | Several | products differ: some merge (transitive groups), some never merge established identities and raise a proposal for a steward, some pick the strongest candidate while a steward decides | see the next section; the platform has not ruled between waiting and joining the strongest |
 
@@ -107,11 +107,11 @@ different business actions.
 
 ## One Merge Stage; configuration before code
 
-- One Merge Stage serves every kind over one assertion shape (kind, evidence, identifiers, fields, relationships, source
+- One Merge Stage serves every entity type over one assertion shape (entity type, evidence, identifiers, fields, relationships, source
   time). The algorithm and its operations (batch and transaction boundaries, idempotency, same-kind joins, conflict
   checks, waiting and release, review, aliasing and reversal, rule families) are code. Entity, source and policy values
-  are configuration. It is not arbitrary behaviour expressible in YAML alone, and not a merge class per kind.
-- For each kind and source route, write the matrix first: identifiers and their authority; identifier versus lookup-only;
+  are configuration. It is not arbitrary behaviour expressible in YAML alone, and not a merge class per entity type.
+- For each entity type and source route, write the matrix first: identifiers and their authority; identifier versus lookup-only;
   candidate selectors; conflict checks; missing and multiple-match outcomes; consolidation permission; field source order;
   freshness; clear and retract handling. Mark each cell supported, configuration, or needing a shared primitive. Add
   engine code only for the last.
@@ -158,7 +158,7 @@ different business actions.
 Explicit expected answers for create, join, review, wait and release, field conflicts, correction, unchanged replay, split
 exclusion and failure rollback, for each source route, not one generic happy path. Required counterexamples: similar
 names with contradictory authoritative identifiers do not consolidate; two people with one name stay separate; an organization
-and a person sharing an identifier never join across kinds; a shared symbol or class does not consolidate distinct
+and a person sharing an identifier never join across entity types; a shared symbol or class does not consolidate distinct
 instruments; **a bridge (A matches B, B matches C, A conflicts with C) does not bypass the conflict**. Broad fuzzy or
 machine-learned automatic merging waits for a measured use case with labelled difficult negatives and a stated false-merge
 tolerance; never copy a vendor's accuracy claim.

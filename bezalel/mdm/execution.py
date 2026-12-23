@@ -101,7 +101,7 @@ def batch_input(
     # record says which reading produced it (ticket 01, decision 4).
     mapping_version, contract = reading
     # The pinned policy is read only when the contract names a classification
-    # rule: every other contract states its kind and needs no policy to read.
+    # rule: every other contract states its entity type and needs no policy to read.
     policy = None
     if contract["adapter"].get("classification"):
         from bezalel.rules import registry
@@ -115,7 +115,7 @@ def batch_input(
                 f"its pinned policy {policy_digest!r} is not deployed: deploy the rules first (`rules deploy`)"
             )
         # Checked here too, not only per batch: an activation decides a
-        # record's kind at read time, before the Merge Stage sees the batch.
+        # record's entity type at read time, before the Merge Stage sees the batch.
         check_policy(policy)
     result: list[dict] = []
     deferred: list[dict] = []

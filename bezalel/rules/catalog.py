@@ -10,10 +10,10 @@ The catalog is one OpenMetadata database service, `edgartools-rules`:
 - database `sources`: a schema per source; in it a table per feed (the files
   it captures) and a table per dataset (a Dataset Contract), whose columns are
   the source paths the dataset reads;
-- database `mdm`, schema `clean`: a table per kind, whose columns are its MDM
+- database `mdm`, schema `clean`: a table per entity type, whose columns are its MDM
   fields, each naming the datasets that fill it in order (the first with a
   value wins);
-- lineage: feed to the datasets it captures, and dataset to kind, column by
+- lineage: feed to the datasets it captures, and dataset to entity type, column by
   column (the source paths that fill each MDM field); no link between this
   service and a pipeline service (the server derives them; a publish removes them);
 - from a source's approved profile (`profile.yaml`, written by data-profiling's
@@ -24,10 +24,10 @@ The catalog is one OpenMetadata database service, `edgartools-rules`:
   database `rdm`, schema `code_sets`: a
   table per code set the data needs, with lineage from each silver table that
   uses it;
-- one subject domain per mastered kind and per relationship endpoint, the
+- one subject domain per mastered entity type and per relationship endpoint, the
   glossaries for those domains, and Gold on the master store and Silver on
   the prepared store. A relationship type is one vocabulary term, not a table: it
-  is a value of the silver relationship table. Its allowed endpoint kinds describe the type, not observed links:
+  is a value of the silver relationship table. Its allowed endpoint entity types describe the type, not observed links:
   configuration alone supplies no domain or glossary relationship edges.
 
 `plan` is pure: the rules in, the catalog as data out. `publish` sends it.
@@ -135,7 +135,7 @@ FIELDS = "catalog-fields.yaml"
 
 
 def _field_words(root: Path) -> dict[str, dict[str, str]]:
-    """`sources/catalog-fields.yaml`: what each master field is, by kind then field, in the words of its source or
+    """`sources/catalog-fields.yaml`: what each master field is, by entity type then field, in the words of its source or
     standard. Catalog-only: no merge rule reads it. No file, no words."""
     path = files.sources_root(root) / FIELDS
     try:
@@ -153,8 +153,8 @@ def _field_words(root: Path) -> dict[str, dict[str, str]]:
 def _dataset(source: str, code: str, contract: dict, entity_types: list[str], fills: dict[str, set],
              classified: set[str], identifier_words: dict[str, str] | None = None,
              field_words: dict[str, dict[str, str]] | None = None) -> tuple[dict, list[dict]]:
-    """A dataset's table, and its lineage to each kind it fills. `fills`:
-    kind -> the fields the merge takes from this dataset (`winners`)."""
+    """A dataset's table, and its lineage to each entity type it fills. `fills`:
+    entity type -> the fields the merge takes from this dataset (`winners`)."""
     adapter = contract.get("adapter") or {}
     uses: dict[str, list[str]] = defaultdict(list)  # source path -> what it is used for
     to_field: dict[str, list[str]] = defaultdict(list)  # MDM field -> source paths
@@ -171,7 +171,7 @@ def _dataset(source: str, code: str, contract: dict, entity_types: list[str], fi
                 if section == "fields":
                     to_field[field].append(path)
     if adapter.get("kind_field"):
-        uses[adapter["kind_field"]].append("Decides the kind")
+        uses[adapter["kind_field"]].append("Decides the entity type")
     for path in classified:
         uses[path].append("Read by the classification rule")
     critical = [f"`{field}`: {test}" for _, field, test in critical_elements(contract.get("quality") or {})]
@@ -222,7 +222,7 @@ def _profile(source: str, profile: dict) -> tuple[list[dict], dict[str, set]]:
         about = [f"Part `{part['part']}` of `{profile['dataset']}`: {part['class']} data, {part['rows']} rows when "
                  f"profiled.", f"Key: {', '.join(silver['key']) or 'none found'}; load mode {silver['load_mode']}."]
         if part.get("kind"):
-            about.append(f"MDM kind `{part['kind']}`.")
+            about.append(f"MDM entity type `{part['kind']}`.")
         about += [f"`{link['source_key']}` finds the master of `{link['to_part']}`."
                   for link in silver.get("links") or []]
         about += [f"Data quality: {r}." for r in rules.get(None, [])]
@@ -762,7 +762,7 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
 
 
 def _type_text(row: dict, rows: list[dict]) -> str:
-    """A relationship type's meaning: its definition, the kinds it may join and its capacities. A type is a value of
+    """A relationship type's meaning: its definition, the entity types it may join and its capacities. A type is a value of
     the relationship table, so it has a vocabulary term and no table of its own."""
     props = row.get("properties") or {}
     roles = ", ".join(r["label"] for r in rows if r.get("parent_code") == row["code"] and r.get("label"))
@@ -1017,7 +1017,7 @@ INGESTION_BOT = "ingestion-bot"
 
 def _quality(root: Path, tables: list[dict], sources: dict[Path, dict]) -> dict:
     """Configured checks and fixes. A profile proposal is not a case, and a
-    case has no pass or fail result. A kind's identifier limits are not cases: the merge enforces them and no load
+    case has no pass or fail result. An entity type's identifier limits are not cases: the merge enforces them and no load
     reports a result for them."""
     by_name = {_table_name(table): table for table in tables}
     cases = []
@@ -1073,7 +1073,7 @@ def plan(root: Path | None = None) -> dict:
     tables += profiled
     lineage += profiled_lineage
     # A feed captures one bronze family; a source that declares no feed of its own
-    # reads the files of each feed that captures its family (a second kind from
+    # reads the files of each feed that captures its family (a second entity type from
     # another source's files).
     captured: dict[str, list[tuple[str, str]]] = {}
     for path, body in bodies.items():
@@ -1144,7 +1144,7 @@ def plan(root: Path | None = None) -> dict:
                                    f"not this catalog. Rules digest: `{rules_digest(root)}`."},
         "databases": [
             {"name": SOURCES, "service": SERVICE, "description": "Every source: its feeds and datasets."},
-            {"name": MDM, "service": SERVICE, "description": "MDM: every kind and its fields."},
+            {"name": MDM, "service": SERVICE, "description": "MDM: every entity type and its fields."},
             {"name": CONTROL, "displayName": "Pipeline Control and Metadata Database", "service": SERVICE,
              "description": "The database that manages and tracks the pipelines: their rules and configuration, run status, "
                             "timestamps, row counts and errors, checkpoints, and the audit log."},
@@ -1153,7 +1153,7 @@ def plan(root: Path | None = None) -> dict:
                {"name": RDM, "service": SERVICE, "description": "RDM: the code sets the profiled data needs."}]
               if silver_schemas else [])],
         "schemas": _owned(schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
-                               "description": "The kinds MDM masters."}]
+                               "description": "The entity types MDM masters."}]
                    + CONTROL_SCHEMAS
                    + silver_schemas
                    + ([{"name": CODE_SETS, "database": fqn(SERVICE, RDM), "description": "Code sets, by name."}]

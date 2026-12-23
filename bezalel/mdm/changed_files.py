@@ -50,7 +50,7 @@ PAIRING = frozenset({"pair_passes", "pair_comparisons", "default_pair_comparison
 
 def _settings(catalog: dict, entity_types: dict) -> dict:
     """The engine's settings a merge into `kinds` reads; those that pair records by name, only where a comparison
-    applies to one of the kinds."""
+    applies to one of the entity types."""
     paired = any(comparison.get("eligibility_kind") in entity_types for comparison in (catalog.get("pair_comparisons") or {}).values())
     return {name: value for name, value in catalog.items()
             if name not in NOT_MERGED and (paired or name not in PAIRING)}

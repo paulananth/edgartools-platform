@@ -33,7 +33,7 @@ is not evidence: select representations by measured parity, including numeric an
 
 ## Qualify each engine
 
-Run the shared behaviour checks on real databases with restricted runtime roles for every affected kind and source
+Run the shared behaviour checks on real databases with restricted runtime roles for every affected entity type and source
 (`scripts/dev/adapter_test.sh`, the CI matrix): identity decisions, field winners, links and their history, waiting and
 rejected outcomes, grants, concurrent writes, rollback, interrupted recovery and unchanged replay. A passing type or lock
 check alone does not qualify an engine. Report each engine separately: init state, the rules registered, the proof's

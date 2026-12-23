@@ -14,10 +14,12 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 ## Checklist
 
 - [x] The glossary says Entity Type (`CONTEXT.md`) (2026-12-23 08:02 ET)
-- [ ] The name map: each name that means an entity type, and each kept, reviewed before any file changes
-- [ ] Skills and docs say entity type
-- [ ] The code set, the view, the columns, the merge rule files and the code renamed in one change, stored source records keeping their word
-- [ ] `claude/hundred-questions` merged first (it changes the same semantic views file)
+- [x] [The name map](../entity-type-name-map.md) reviewed before any file changes (operator, on the list with rule-file keys kept as "kind": "Yes for now") (2026-12-23 16:24 ET)
+- [x] Skills and docs say entity type where the word means one; every changed line read, contract and architecture tests pass (2026-12-23 16:24 ET)
+- [ ] ~~The same in `skills/data-governance/SKILL.md` and `skills/data-platform/OWNERSHIP.md`, one line each~~ deferred to this ticket's next change: a Codex worktree was editing both
+- [ ] ~~Comments in scripts and engine modules the name map did not list, and test names~~ deferred: they change no behaviour and no reader of the data sees them
+- [x] The code set, the view, the columns, the merge rule files and the code renamed, stored source records keeping their word; record ids and all 24 rule digests unchanged (`test_record_ids_are_stable.py`); contract, PostgreSQL and MySQL storage, integration, installed-bundle and Rust tests pass (2026-12-23 16:24 ET)
+- [x] `claude/hundred-questions` merged first (#2992) (2026-12-23 16:24 ET)
 - [ ] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; row counts per entity type equal before and after
 - [ ] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked
 - [x] The code list `mdm-kinds` is `entity-types` and its view `ref_entity_types` (operator's choice, "ref_entity_types (Recommended)"); contract and architecture tests pass (2026-12-23 10:32 ET)
@@ -56,7 +58,8 @@ in place by the owner, so nothing is loaded again. Loading a renamed `company_fi
 since the Change Journal already holds its files. The mirror list changes under the standing rule (operator,
 2026-10-17: "auto merge and not ask for approval"): the same rows under new names.
 
-- [ ] 1. Count rows of every table to be renamed or moved; back up; mirror: remove the old names
+- [ ] 1. Count rows of every table to be renamed or moved, or with a renamed column; back up; mirror: remove the old
+  names, and `master_binding` and the other tables whose columns change
 - [ ] 2. As owner, silver: create `config` and `silver_change_journal`; move `table_spec`, drop `silver.table_context`;
   rename `company_split`, `set_aside`, `report_filing`, `ncen_fund_security_item`, `fund_adviser_listed_17b` and `18b`
   in place, with their indexes and constraints, their `table_spec` row (`table_name` and `spec->>'table'` together)
@@ -71,6 +74,9 @@ since the Change Journal already holds its files. The mirror list changes under 
   Bookkeeping function that names a renamed table (`authority`, `claim_unit`, `finish`, `finish_expand`,
   `finish_resource`, `release_unit`, `renew_unit`, `start_run`). Record the new checksum of each changed SQL file,
   both of the Change Journal's. Read each table's row count before and after its store's init
+- [ ] 3a. As owner, rename the columns: `golden_record.kind` and `kind_version` to `entity_type` and
+  `entity_type_version` with the MDM schema's checksum; `master_binding.kind` to `entity_type` and
+  `held_back_identifier.probable_kind` to `probable_entity_type`, each with its `table_spec` row
 - [ ] 4b. As owner, silver: `adv_custody`, `ncen_fund_master` and `ncen_fund_feeder` in place, as in step 2
 - [ ] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install
 - [ ] 6. Deploy the image; register every silver spec that changed

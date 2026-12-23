@@ -29,7 +29,7 @@ to accommodate a source mapping.
 | Decision or artifact | Owner | Handoff |
 |---|---|---|
 | Source mapping, matching policy or quality rule when the existing engine can express it | [Data Onboarding](../data-onboarding/SKILL.md) for new configuration; MDM Engineering's [Refining Rules](REFINING-RULES.md) for a live feed | Use the refinement procedure for supported configuration; change engine code only for a demonstrated gap. |
-| A part's class, kind, identifiers, relationship meaning and time model | [Data Modeling](../data-modeling/SKILL.md) | The approved model and contract become MDM Engineering inputs when they require reusable engine behavior or storage. |
+| A part's class, entity type, identifiers, relationship meaning and time model | [Data Modeling](../data-modeling/SKILL.md) | The approved model and contract become MDM Engineering inputs when they require reusable engine behavior or storage. |
 | Merge decisions, identity replay, relationship computation, persistence, adapter parity, migrations and their qualification | MDM Engineering | Return the supported behavior, migration requirements and proof evidence to the caller. |
 | Load, monitoring or operational recovery of a configured feed | [Data Operations](../data-operations/SKILL.md); [Bookkeeping](../bookkeeping/SKILL.md) owns run control | Supply the MDM behavior and store contract. For Silver registration or shared DDL, follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl). |
 | A failed or slow production run without a demonstrated code gap | [Production Support](../production-support/SKILL.md) | Bring back a reproducible engine or storage gap before requesting an MDM change. |
@@ -99,7 +99,7 @@ implement the adapter.
 ### Prove the same behavior on every engine
 
 For database-support work, run the same pinned fixtures, contracts and policies
-for every affected kind and source through real PostgreSQL, MySQL and SQL
+for every affected entity type and source through real PostgreSQL, MySQL and SQL
 Server test instances with restricted runtime roles. Compare identity decisions, field
 and profile winners, relationship history, waiting/rejected outcomes and
 publication content; normalize independently allocated IDs only through a
@@ -151,7 +151,7 @@ configuration.
 Use this for a claim about MDM behaviour, storage or an engine. A rule the configuration already expresses stays in [REFINING-RULES.md](REFINING-RULES.md); a new feed starts with [Data Onboarding](../data-onboarding/SKILL.md).
 For interrupted qualification, [resume the proof](#resume-a-proof) before selecting a new cohort.
 
-Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
+Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the entity type's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
 
 1. **Check the rules.** Read the current answer with `bezalel context <kind or code set> [entity id or namespace:value]` and check the rules offline with `bezalel rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
 2. **Demonstrate the gap.** A gap is a reproducible case the configuration cannot express and the engine gets wrong or refuses. Write the case and the assertion it breaks. Without one, stop and make no code change. A gap this change does not fix becomes its own capability-gap ticket with that case.
@@ -195,7 +195,7 @@ to review). A split merge is refused a second time; `context` shows a master's s
    and the source records their stored links cite. A plain link's far end is
    read as it is stored, never replayed.
 3. **The links into a master whose identity changed** (new, merged, or a
-   changed status, kind or profiles): every source record that links to its
+   changed status, entity type or profiles): every source record that links to its
    records. A new record for an existing master changes none of these, so the
    links of its other masters are never read.
 4. **A hierarchy whole:** a parent-type link walks its stored chain up and
@@ -341,21 +341,21 @@ location: `Path(__file__).parents[N]` and `.parent`. Before the move, grep `pare
 - A store call that takes the lock does not commit. A step that must be all or nothing (a split, a reversal)
   is one function that takes the lock first, then does every write, then commits once, and rolls back on any
   error. Ordering separate calls cannot make it atomic.
-- A merge takes the lock of its own kind only (`Store.take_lock(kind)`), so merges of two kinds run together.
-  Of one kind, a merge runs beside the others under the kind's shared lock, and that includes creating a golden
+- A merge takes the lock of its own entity type only (`Store.take_lock(kind)`), so merges of two entity types run together.
+  Of one entity type, a merge runs beside the others under the entity type's shared lock, and that includes creating a golden
   record for an identifier no one holds: the identifier values it newly gives are locked, one lock a value, then read
   again, so a merge that gives a value another golden record took meanwhile is sent to join it. A batch that holds more
   identifier values than one merge may claim beside others (the cap) is cut, before its first attempt, into parts that each hold
   at most the cap, in order, so the cut is a pure function of the records and a rerun finds each part's file done: each part
-  is a file and a transaction of its own, and only a part that needs a merge alone holds the kind's lock, for its own short time,
-  never the whole piece's. A kind lock
+  is a file and a transaction of its own, and only a part that needs a merge alone holds the entity type's lock, for its own short time,
+  never the whole piece's. An entity type lock
   serializes what a key lock allows: the batches of one source file carry disjoint keys. What only a merge alone may
   do (merge golden records, create by exact name, which no lock covers, or survive a deadlock) rolls it back, and it
   merges again holding the lock alone. Beside others it locks the golden records it rewrites (not one it created)
-  before reading their members, and after its commit it looks once for a wait neither merge could see. MySQL merges one kind at a
+  before reading their members, and after its commit it looks once for a wait neither merge could see. MySQL merges one entity type at a
   time. The locks are database locks (advisory and row), not tables. Its file stays in memory:
   a shared working table would force one lock for the whole store. Only a whole-store change (`clear`) takes
-  the store's lock, with no kind, and it refuses while any merge is open (`NotQuiet`).
+  the store's lock, with no entity type, and it refuses while any merge is open (`NotQuiet`).
 - When a ruling changes what a load does (it joined, now it creates), re-check every lock rule that assumed the old
   behaviour, and time one batch alone, then the same batches beside each other, in a transaction rolled back, before
   the first full run. A load far slower than its batches alone is contention.
@@ -393,7 +393,7 @@ Hand supported configuration to [Data Onboarding](../data-onboarding/SKILL.md) o
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
 assertion id and publication key. Silver rows: column by column, without the load time; the master binding by
 how many keys find a master. Links: each master and assertion id mapped to the records it holds, and each evidence
-list sorted, since it keeps store order. Build the links (`silver links`) after the kinds they point to are mastered. Two full loads side by side on one laptop share its memory, so
+list sorted, since it keeps store order. Build the links (`silver links`) after the entity types they point to are mastered. Two full loads side by side on one laptop share its memory, so
 each runs slower than alone; say the pair's time.
 
 Stop the containers when the reading ends, whatever the outcome.
@@ -427,14 +427,14 @@ from the installed bundle.
   then run it.
   A shared namespace ships only the files its owning wheel lists: add a new runtime module to that wheel's
   inclusion table and prove its installed import; a checkout import cannot establish package completeness.
-- **A policy or kind change moves the whole-policy digest** pinned in a test fixture
+- **A policy or entity type change moves the whole-policy digest** pinned in a test fixture
   (`tests/integration/fixtures/`, the mastering records file); the failing test prints the new value.
 - **A single-valued identifier that fails its shape refuses the whole record**, its other identifiers too (a list
   of values sets only the bad value aside). Where a field is sometimes no identifier (a description
   written in a symbol field), the source rule empties it, so the record stays.
 - **An Identifier Contract a binding rule uses needs a forward claim of at least 1** (the most
   records one value may reach before a review of its own; measure it, a reused symbol was at most 3),
-  and the kind's source priority list names every source whose rule binds, even one that states no field.
+  and the entity type's source priority list names every source whose rule binds, even one that states no field.
 - **A target prepares one publication**: a second dataset from the same files is a second target
   with a lighter reading of only the fields it needs.
 
@@ -453,9 +453,9 @@ Exercise destination commit checks as well as application validation.
 
 Keep private diagnostics and per-case outcomes in a session-owned directory
 outside automatically rotated test temporary roots. Record engine, configured
-kind, case, revision, configuration pin, elapsed time and verified cleanup.
+entity type, case, revision, configuration pin, elapsed time and verified cleanup.
 Publish counts and outcomes only. A family closes only when every required case
-passes for each selected engine and configured kind on the final revision.
+passes for each selected engine and configured entity type on the final revision.
 Exclude temporary-directory symlink aliases from artifact uploads; count each
 expected engine/kind/case once and refuse missing or contradictory outcomes.
 
@@ -475,4 +475,4 @@ failed.
   1 MiB a batch); the migrations are registered in `bezalel/mdm/store.py` (`MIGRATIONS`).
 - `tests/contracts/test_prepared_batch.py` verifies worker batches and rejects altered members.
 - Database portability runs the same pinned Company and Person fixtures and policies on every engine, plus every
-  other affected kind and source. They are test cohorts, not limits on the shared merge algorithm.
+  other affected entity type and source. They are test cohorts, not limits on the shared merge algorithm.

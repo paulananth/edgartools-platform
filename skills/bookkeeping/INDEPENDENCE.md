@@ -32,7 +32,7 @@ reports (`bookkeeping claim`, `renew`, `report`, `fail`, `finalize`); workers ru
 | 3. PostgreSQL restricted roles: issuer authorization, wrong bindings, forged checks, conflicting reports | Wrong bindings, an output outside its intended place, forged or missing checks, a conflicting report and stale or missing fencing are refused (`test_a_report_that_names_other_work_*`, `test_a_candidate_must_be_*`, `test_restricted_functions_*`, `test_renewal_takeover_*`). A run freezes each step's profile; only a login of that profile's worker role claims and completes its units (`test_only_a_profiles_worker_*`) |
 | 4. Recovery: lost acknowledgement, crash after commit, lease expiry, changed runtime, Journal outage | Lost acknowledgement, crash after commit, Journal outage, a changed runtime and resource checkpoints across runs are covered. A lease lapsing before the report refuses it, and the next attempt completes the unit (`test_a_lease_lapsing_*`) |
 
-A kind or source whose step has no worker profile yet (no key in `PROFILES`,
+An entity type or source whose step has no worker profile yet (no key in `PROFILES`,
 `bezalel/workers/__init__.py`) is reported unsupported, naming the
 ticket that builds it; never add a callback back into control.
 

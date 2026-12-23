@@ -25,13 +25,13 @@ version 2.0.2):
   from uploaded files, not Articles or hand-written Memories.
 
 Associate a glossary term with a table only when the term is one relationship
-type and the table is that type. Do not tag the kind table with every term
-whose heading starts with the domain name. A domain with no kind table but with
-a rules file still has its glossary. A proposed table is not a kind table.
+type and the table is that type. Do not tag the entity type table with every term
+whose heading starts with the domain name. A domain with no entity type table but with
+a rules file still has its glossary. A proposed table is not an entity type table.
 
 A domain has no `relationsGraph` endpoint. Its graph is lineage. Read it with
 `GET /api/v1/lineage/domain/name/{domain}?upstreamDepth=1&downstreamDepth=1`.
-The current publisher's domain-to-type edges describe permitted endpoint kinds.
+The current publisher's domain-to-type edges describe permitted endpoint entity types.
 They do not prove any relationship. Do not add them. Use the confirmed evidence
 gate and scoped repair above; retain type definitions as vocabulary.
 
@@ -44,7 +44,7 @@ To read a term's own relations rather than the graph, request
 `/glossaryTerms` list response carries no relations at all.
 A term that mentions another term is not a relation. Do not add an edge
 from a definition, a display name, or an Avoid line.
-The current publisher also derives identity-to-type edges from permitted kinds;
+The current publisher also derives identity-to-type edges from permitted entity types;
 these are not real relationships. Do not run that path as confirmation. For a
 scoped repair, remove only the exact catalog-owned unsupported pair with
 `DELETE /glossaryTerms/{id}/relations/{toTermId}?relationType=<that type>`.
@@ -67,7 +67,7 @@ tag. `check`
 reports a table whose class tag or certification is missing.
 
 - `data_class`. One tag for each class the data-modeling skill names and this
-  catalog can hold: master data on a kind table, reference data on a code-set
+  catalog can hold: master data on an entity type table, reference data on a code-set
   table, relationship on a relationship-type table, transaction data on a
   registered prepared-store table. Copy the class sentence from `CONTEXT.md`
   where it has one, and from data-modeling where it does not. A proposed table

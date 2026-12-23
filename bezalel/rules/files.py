@@ -55,7 +55,7 @@ def entity_types(root: Path | None = None) -> list[dict]:
     if pin is None:
         return []
     if not isinstance(pin, dict):
-        raise RulesFileError("The engine catalog pins its kinds as an RDM code set")
+        raise RulesFileError("The engine catalog pins its entity types as an RDM code set")
     return published_reference(pin, root)
 
 
@@ -208,7 +208,7 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
     """A source's Rules document. The feed's quality rule (company mastering
     ticket 22) is its own file and version label, and rides in each Dataset
     Contract it names as `quality`, so one approval and one digest cover the
-    mapping and the checks that run with it, as `policy()` does for kinds."""
+    mapping and the checks that run with it, as `policy()` does for entity types."""
     from .shape import expand_source
     body = load(path)
     _name_providers(body, path.parent.parent / PROVIDERS)
@@ -366,7 +366,7 @@ POLICY_FILES = {
     # The reference data the rules read, pinned by RDM version and sha256
     # (profiling ticket 02).
     "reference_pins": "reference-pins.yaml",
-    # Word lists more than one kind's rules read, kept once (`_share_lists`).
+    # Word lists more than one entity type's rules read, kept once (`_share_lists`).
     "lists": "lists.yaml",
     # The relationship types MDM masters: the RDM code set pinned under this name. None pinned masters no link.
     "relationships": "relationships.yaml",
@@ -387,22 +387,22 @@ def _named(value) -> set[str]:
 
 
 def _share_lists(body: dict) -> None:
-    """Each kind takes the shared lists its rules name, into its own `lists` (the engine reads a kind's lists only).
-    A kind that declares a list of a shared name is refused: two lists of one name drift apart."""
+    """Each entity type takes the shared lists its rules name, into its own `lists` (the engine reads an entity type's lists only).
+    An entity type that declares a list of a shared name is refused: two lists of one name drift apart."""
     shared = body.get("lists") or {}
     for name, entity_type in body["kinds"].items():
         own = entity_type.get("lists") or {}
         if clash := sorted(set(own) & set(shared)):
-            raise RulesFileError(f"Kind {name} declares the shared lists {clash}; take them from merge/lists.yaml")
+            raise RulesFileError(f"Entity type {name} declares the shared lists {clash}; take them from merge/lists.yaml")
         if taken := sorted(set(shared) & _named(entity_type.get("rules"))):
             entity_type["lists"] = own | {list_name: shared[list_name] for list_name in taken}
 
 
-# A source's part of the Mastering Policy, kept in its own folder (`sources/<source>/merge.yaml`), by kind: its rank
-# for each dataset it fills the kind with, the identifier contracts its datasets state, its rules and their activations.
+# A source's part of the Mastering Policy, kept in its own folder (`sources/<source>/merge.yaml`), by entity type: its rank
+# for each dataset it fills the entity type with, the identifier contracts its datasets state, its rules and their activations.
 SOURCE_POLICY = "merge.yaml"
 SOURCE_PARTS = {"rank", "identifiers", "rules", "automatic"}
-RANKING = "ranking.yaml"  # the install's own overrides of a rank: {kind: {dataset: rank}}
+RANKING = "ranking.yaml"  # the install's own overrides of a rank: {entity type: {dataset: rank}}
 
 
 def dataset_folders(sources: Path | None = None) -> dict[str, str]:
@@ -416,9 +416,9 @@ def dataset_folders(sources: Path | None = None) -> dict[str, str]:
 
 
 def _assemble_sources(body: dict, root: Path) -> None:
-    """Fill each kind with its sources' parts: `defaults.sources` in rank order, each identifier contract's `sources`
+    """Fill each entity type with its sources' parts: `defaults.sources` in rank order, each identifier contract's `sources`
     in rank order, the rules and `automatic_rules` source by source in rank order, each source's own in its order.
-    Two datasets of one rank for a kind are refused: the rank decides which value a golden record keeps."""
+    Two datasets of one rank for an entity type are refused: the rank decides which value a golden record keeps."""
     sources = Path(root).parent / "sources"
     parts = {path.parent.name: load(path) for path in sorted(sources.glob(f"*/{SOURCE_POLICY}"))} if sources.is_dir() else {}
     if not parts:
@@ -444,7 +444,7 @@ def _assemble_sources(body: dict, root: Path) -> None:
                 ranks[dataset] = (overrides.get(entity_type_name) or {}).get(dataset, rank)
             held[folder] = section
         if len(set(ranks.values())) != len(ranks):
-            raise RulesFileError(f"Two datasets share a rank for kind {entity_type_name}: {sorted(ranks.items(), key=lambda r: r[1])}")
+            raise RulesFileError(f"Two datasets share a rank for entity type {entity_type_name}: {sorted(ranks.items(), key=lambda r: r[1])}")
         order = sorted(ranks, key=ranks.get)
         first = {folder: min(ranks[d] for d in section["rank"]) for folder, section in held.items()}
         entity_type.setdefault("defaults", {})["sources"] = order
@@ -491,17 +491,17 @@ def _split_sources(body: dict, root: Path) -> dict:
         for namespace, contract in (entity_type.get("identifiers") or {}).items():
             for dataset in contract.pop("sources", []):
                 if dataset not in order:
-                    raise RulesFileError(f"Kind {entity_type_name}: {namespace} names {dataset}, which the kind does not rank")
+                    raise RulesFileError(f"Entity type {entity_type_name}: {namespace} names {dataset}, which the entity type does not rank")
                 parts[folder(dataset)][entity_type_name].setdefault("identifiers", {}).setdefault(namespace, []).append(dataset)
         for rule in entity_type.pop("rules", []):
             if rule.get("source") not in order:
-                raise RulesFileError(f"Kind {entity_type_name}: rule {rule.get('rule_id')} is of a dataset the kind does not rank")
+                raise RulesFileError(f"Entity type {entity_type_name}: rule {rule.get('rule_id')} is of a dataset the entity type does not rank")
             parts[folder(rule["source"])][entity_type_name].setdefault("rules", []).append(rule)
         left[entity_type_name] = entity_type
     for entry in body.get("automatic_rules") or []:
         rule = next((r for r in (entity_types.get(entry.get("kind")) or {}).get("rules", []) if r["rule_id"] == entry.get("rule_id")), None)
         if rule is None:
-            raise RulesFileError(f"automatic_rules names {entry.get('rule_id')}, which no rule of kind {entry.get('kind')} is")
+            raise RulesFileError(f"automatic_rules names {entry.get('rule_id')}, which no rule of entity type {entry.get('kind')} is")
         section = parts[folder(rule["source"])][entry["kind"]]
         section.setdefault("automatic", []).append({k: v for k, v in entry.items() if k != "kind"})
     sources = Path(root).parent / "sources"
@@ -521,7 +521,7 @@ def _unshare_lists(body: dict) -> dict:
 
 
 def policy(root: Path | None = None) -> dict:
-    """The Mastering Policy: `merge/policy.yaml`, one file per kind, and the
+    """The Mastering Policy: `merge/policy.yaml`, one file per entity type, and the
     sections in POLICY_FILES: the relationship types and the pins of the
     reference data its rules read (each an RDM code set version and its
     sha256), so the policy's digest covers that data (a new version is a new
@@ -540,7 +540,7 @@ def policy(root: Path | None = None) -> dict:
 
 def write_policy(body: dict, root: Path) -> None:
     """Export the one stored policy into the existing authoring layout: the
-    reverse of `policy()`, so kinds and each POLICY_FILES section go back to
+    reverse of `policy()`, so entity types and each POLICY_FILES section go back to
     their own files. A policy stored before profiling ticket 02 embedded its
     reference tables (`reference`); those go back to `reference/<name>.yaml`,
     and only such a body checks that folder (today it also holds tables the
@@ -632,7 +632,7 @@ def _write_plain(body: dict, path: Path) -> None:
 # authoring files, given the path of its main file (`<source>/source.yaml`,
 # `<pipeline>/pipeline.yaml`, `merge/policy.yaml`). Every reader and writer
 # of documents uses this table, so a kind whose layout splits (merge into
-# kinds and reference tables; source into source and quality) changes here
+# entity types and reference tables; source into source and quality) changes here
 # only.
 LAYOUT = {
     "source": (load_source, lambda body, path: write_source(body, path.parent)),
@@ -643,7 +643,7 @@ LAYOUT = {
 
 def source_entity_types(body: dict) -> dict[str, dict]:
     """Where each Dataset Contract of a source gets its records' entity type (mastering step 1, settled as a record
-    arrives): `fixed` (the contract names one kind), `rule` (a classification rule decides) or `source_field` (the
+    arrives): `fixed` (the contract names one entity type), `rule` (a classification rule decides) or `source_field` (the
     source's own category field, mapped by `kind_values`). A contract that states none is refused: no record of it
     could be given its one entity type."""
     found = {}

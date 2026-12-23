@@ -124,7 +124,7 @@ send authorizes another write.
   or `/resume`; verify the resulting state separately from the term readback.
 - What the catalog holds for quality and mapping: a quality case sits on the table
   it checks (source datasets and silver tables from their quality rules; a master
-  kind table from its identifier limits: one case per `claim.forward` and
+  entity type table from its identifier limits: one case per `claim.forward` and
   `claim.reverse` of each identifier in `merge/entity_types/<kind>.yaml`, none where the
   limit is null). The complete per-source `MAPPING.xlsx` remains the
   integration specification in the rules repository. The operator deferred
@@ -165,7 +165,7 @@ send authorizes another write.
   `DELETE /api/v1/tables/{fqn}/table/{timestamp}/profile`. The publisher writes it for every
   silver table of a source that has a `profile.yaml`: the profile date is the timestamp, and
   the counts are the part's rows and the silver table's columns, counts only. The source
-  schema and each kind table say which profile feeds them, or "Not profiled yet". `catalog check`
+  schema and each entity type table say which profile feeds them, or "Not profiled yet". `catalog check`
   reads the latest profile back and reports "profile changed, publish again" for a table whose
   profile differs. Try the API on a throwaway table, never on a catalog table: a test value
   written to a real table must then be deleted by its timestamp.

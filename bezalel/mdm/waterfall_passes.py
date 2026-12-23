@@ -134,7 +134,7 @@ def record(key: str, fields: dict, matching: dict, quality: dict | None, identif
 
 
 def spec(policy: dict, entity_type: str = "company") -> dict:
-    """The passes, in the order the kind's rules declare them, with the one pair comparison, over-shared threshold,
+    """The passes, in the order the entity type's rules declare them, with the one pair comparison, over-shared threshold,
     pair of name normalizers and eligibility they all state."""
     from .catalog import CATALOG
 

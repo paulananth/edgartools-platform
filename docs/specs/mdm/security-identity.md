@@ -8,7 +8,7 @@ and the filed issuer name. It does not create the Security or `ISSUED_BY`.
 | Decision | Rule |
 | --- | --- |
 | Identity | One 13F CUSIP is one Security. Class A and Class C are two Securities. |
-| Title | The display title is the normalized class, such as Class A. `CAP STK CL A`, `CL A`, and `CLASS A` are that title. A CUSIP filed as `OPTIONS` is titled Option. A title that names neither a class nor a kind waits. |
+| Title | The display title is the normalized class, such as Class A. `CAP STK CL A`, `CL A`, and `CLASS A` are that title. A CUSIP filed as `OPTIONS` is titled Option. A title that names neither a class nor an entity type waits. |
 | Filed words | Each holding keeps the title and issuer name that manager wrote. |
 | Issuer | `ISSUED_BY` points at one mastered issuer. `GOOGLE INC` and `ALPHABET INC` are one Company. The Security can exist before that link is known. A 13F issuer string does not mint a Company. |
 | ETF share | The CUSIP is a Security issued by the Fund Company, the trust that files. The trust named on the filing (`EXAMPLE INDEX TR`, say) is that Fund Company. |

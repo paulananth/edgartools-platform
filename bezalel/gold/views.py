@@ -59,7 +59,7 @@ def load(path: Path = CONFIG) -> dict:
 
 def mark_masked(config: dict) -> None:
     """Name on each fact the carried columns its silver spec marks personal or sensitive personal: no view shows them; and
-    the source key column of a fact that holds a row's kind, shown masked on a row of a kind `masked_source_keys` names."""
+    the source key column of a fact that holds a row's entity type, shown masked on a row of an entity type `masked_source_keys` names."""
     rule = config.get("silver_facts")
     if not rule:
         return
@@ -146,7 +146,7 @@ class Context:
     def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False,
                by_entity_type: dict | None = None) -> str:
         """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value, and
-        so does `by_kind`'s column on a row whose kind (or namespace) it names, or names none."""
+        so does `by_kind`'s column on a row whose entity type (or namespace) it names, or names none."""
         written = f"{row}.{self.dialect['column'](name)}"
         called = renamed[name] if renamed and name in renamed else None
         if masked:
@@ -191,13 +191,13 @@ def literal(text: str) -> str:
 
 
 def render_base(item: dict, ctx: Context) -> str:
-    """Every master once: its kind, status and surviving id are columns; the name is read from the body here and nowhere
+    """Every master once: its entity type, status and surviving id are columns; the name is read from the body here and nowhere
     else; an alias row names the master it became."""
     master = ctx.config["master"]
     names = ", ".join(ctx.body(master["name_value_path"].format(field=f)) for f in master["name_fields"])
     name = f"COALESCE({names})"
     hidden = ctx.config.get("masked_in_names")
-    if hidden:  # a masked identifier written into a name of these kinds shows the mask there
+    if hidden:  # a masked identifier written into a name of these entity types shows the mask there
         from bezalel.mdm import identifier_types
 
         kinds = identifier_types.load()
@@ -256,14 +256,14 @@ def link_type(link: dict) -> str:
 
 def held_by(link: dict, ctx: Context, joins: str = "") -> str:
     """The identifier rows of the link's namespace, each joined to its master `k` when the master is of the link's
-    kinds, then to `joins`."""
+    entity types, then to `joins`."""
     entity_types = ", ".join(literal(k) for k in link["kinds"])
     return (f"{ctx.mirror('mdm.golden_record_identifier')} i JOIN {ctx.mirror(ctx.config['master']['source'])} k "
             f"ON k.entity_id = i.entity_id AND k.entity_type IN ({entity_types}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
 
 
 def holders(link: dict, ctx: Context, masters: str) -> str:
-    """The values of the link's identifier, each with its canonical master of the link's kinds; `masters` is the HAVING
+    """The values of the link's identifier, each with its canonical master of the link's entity types; `masters` is the HAVING
     test on how many canonical masters hold it (an alias and the master it became are one)."""
     return (f"SELECT i.value AS value, MIN(k.canonical_id) AS master_id FROM {held_by(link, ctx)} "
             f"GROUP BY i.value HAVING COUNT(DISTINCT k.canonical_id) {masters}")
@@ -280,7 +280,7 @@ def wordings(ctx: Context) -> str:
 
 
 def venue_holders(link: dict, ctx: Context) -> str:
-    """Each value of the link's identifier and operating MIC with the one master of the link's kinds listed there; of
+    """Each value of the link's identifier and operating MIC with the one master of the link's entity types listed there; of
     several there, the one holding a home identifier (the `US` ISIN)."""
     venues = ctx.config["venues"]
     home = venues["home"]
@@ -299,7 +299,7 @@ def venue_holders(link: dict, ctx: Context) -> str:
 
 def master_join(link: dict, ctx: Context, row: str, alias: str) -> tuple[str, str]:
     """How a silver row finds its master: (the joins, the column holding the master id). A source-code link joins
-    `master_binding` on the row's own source key; an identifier link joins the one master of its kinds holding the value;
+    `master_binding` on the row's own source key; an identifier link joins the one master of its entity types holding the value;
     a venue link, when several hold it, the one listed on the row's Trading Venue."""
     key = f"CAST({ctx.column(link['column'], row)} AS VARCHAR)"
     kind = link_type(link)
@@ -425,7 +425,7 @@ def quality_tests(config: dict | None = None, dialect: str = "snowflake", qualif
     """{test name: query}, each query returning rows only on a defect (a dbt singular test), so Gold never shows a link
     turned empty in silence. Every fact link resolves at least its declared share of its filled keys in scope (`in_scope`;
     `inclusion`, 1.0 when none is declared); an identifier link also holds each value it reads on one master of its
-    kinds; and `master_binding` gives each source key one master, so no join doubles a fact row."""
+    entity types; and `master_binding` gives each source key one master, so no join doubles a fact row."""
     config = config or load()
     ctx = Context(config, dialect, qualify, dbt)
     tests = {"master_binding_one_master_per_key": (

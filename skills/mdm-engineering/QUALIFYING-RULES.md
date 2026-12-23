@@ -16,7 +16,7 @@ draw, label and measure so the number means something. Terms follow `CONTEXT.md`
 - **A case no reading covers goes to the operator.** Labels are judgments from the retained evidence, not an adjudication by the registry.
 - **Add a separate adversarial fixture,** hand labelled, selected without reading names. It holds the cases the rule must refuse, and a
   single violation in it is a failure whatever the sample says.
-- **State the measure.** A one-sided lower confidence bound (Wilson) on precision against the policy's bar (for a kind, a stated precision
+- **State the measure.** A one-sided lower confidence bound (Wilson) on precision against the policy's bar (for an entity type, a stated precision
   target shown by a one-sided 95% lower bound). With zero errors the links needed grow with the target: about 52 for a 95% bar and about
   2,700 for 99.9%, so size the sample from the bar before drawing. A precision measure is not a recall measure; say which one it is. Pin the sample, the fixture and the
   classifier's hashes with the result.

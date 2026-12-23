@@ -13,10 +13,10 @@ from bezalel.control_contract import runs_on
 from . import master_row
 
 BLOCK = 2000
-LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's kind lock is LOCK_CLASS + 1
+LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's entity type lock is LOCK_CLASS + 1
 SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one streamed pass; fewer probe it by key (a probe is a
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
-CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
+CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its entity type; more merge alone
 WRITTEN = ("golden_record", "merged_file", "merged_file_source", "golden_record_identifier", "source_record",
            "record_name_key", "steward_review", "withheld_identifier", "deferred_record", "golden_record_role")
 
@@ -51,7 +51,7 @@ class Store:
     dialect = ""
     ignore = ""
     conflict_nothing = ""
-    can_share = False  # whether merges of one kind may run side by side on this engine
+    can_share = False  # whether merges of one entity type may run side by side on this engine
 
     def __init__(self, connection):
         self.connection = connection
@@ -59,7 +59,7 @@ class Store:
         self.staged: list[tuple] = []  # the file being merged: (assertion_id, subject, source_code, source_key, match_value, body)
         self.changed: set[str] = set()  # the golden records this transaction wrote
         self.number: int | None = None  # this transaction's change number, taken at its first write
-        self.shared: str | None = None  # the kind this transaction merges beside others of it, if it does
+        self.shared: str | None = None  # the entity type this transaction merges beside others of it, if it does
         self.minted: set[str] = set()  # the golden records this transaction created: no other merge can touch them
 
     def commit(self) -> None:
@@ -113,9 +113,9 @@ class Store:
                                 [value for row in block for value in row])
 
     def take_lock(self, entity_type: str | None = None, *, shared: bool = False) -> None:
-        """A merge takes its kind's lock only, so merges of two kinds run together. Of one kind, merges that only join
-        existing golden records share the kind's lock and run side by side (`shared`); one that creates or merges golden
-        records holds it alone. With no kind, the whole store (`clear`): it refuses while any merge is open and holds the
+        """A merge takes its entity type's lock only, so merges of two entity types run together. Of one entity type, merges that only join
+        existing golden records share the entity type's lock and run side by side (`shared`); one that creates or merges golden
+        records holds it alone. With no entity type, the whole store (`clear`): it refuses while any merge is open and holds the
         store lock against another clear. The database frees a lock when its holder commits or dies. There is no lock table."""
         if entity_type is None:
             if not self.quiet():
@@ -126,7 +126,7 @@ class Store:
         self.shared = entity_type if shared else None
 
     def lock_masters(self, entities) -> None:
-        """Beside other merges of its kind: hold these golden records until commit, so two merges that change one
+        """Beside other merges of its entity type: hold these golden records until commit, so two merges that change one
         read each other's members in turn. A golden record not stored yet is one only a merge alone creates."""
         if not self.shared:
             return
@@ -139,8 +139,8 @@ class Store:
             raise Contended("a golden record this merge would create")
 
     def claim_identifiers(self, rows: list) -> None:
-        """Beside other merges of its kind: the identifier values this merge gives a golden record that does not hold
-        them yet are locked until commit, then read again. One that another golden record of the kind holds is a
+        """Beside other merges of its entity type: the identifier values this merge gives a golden record that does not hold
+        them yet are locked until commit, then read again. One that another golden record of the entity type holds is a
         decision for a merge alone."""
         if not self.shared or not rows:
             return
@@ -160,7 +160,7 @@ class Store:
         others = {(n, v, e) for n, v, e in self.holders(wanted)} - set(new)
         entity_types = self.entity_types({e for _, _, e in others})
         if any(entity_types.get(e) == self.shared for _, _, e in others):
-            raise Contended("an identifier another golden record of this kind holds")
+            raise Contended("an identifier another golden record of this entity type holds")
 
     def lock_values(self, values: list[str]) -> None:
         raise NotImplementedError
@@ -266,7 +266,7 @@ class Store:
         return found
 
     def bindings(self) -> list[tuple]:
-        """(source code, source key, kind, master) of every source record that has its golden record now: what a
+        """(source code, source key, entity type, master) of every source record that has its golden record now: what a
         silver row joins to find its master. A merged-away master's records already point to its survivor."""
         return self.rows("select distinct r.source_code,r.source_key,m.entity_type,r.entity_id from source_record r "
                          "join golden_record m on m.entity_id=r.entity_id")
@@ -622,7 +622,7 @@ class Postgres(Store):
         self.cursor.execute("set transaction isolation level repeatable read read only")
 
     def held_back(self, paths) -> Iterator:
-        """Each held-back body cut in the database to its Probable Kind and the raw record's `paths`: a body's bulk (the
+        """Each held-back body cut in the database to its Probable Entity Type and the raw record's `paths`: a body's bulk (the
         whole filing as read) never crosses the network."""
         tree: dict = {}
         for path in paths:
@@ -728,7 +728,7 @@ class MySQL(Store):
 
     def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         if shared:
-            raise ValueError("MySQL merges one kind at a time")
+            raise ValueError("MySQL merges one entity type at a time")
         if not self._acquire(f"mastering-kind-{entity_type}", 86400):
             raise TimeoutError(f"Mastering lock for {entity_type} was not acquired")
 
@@ -738,7 +738,7 @@ class MySQL(Store):
         return self.rows("select last_insert_id()")[0][0]
 
     def quiet(self) -> bool:
-        """No other session holds the kind lock of any kind the policy names (`is_used_lock` is the holder's connection;
+        """No other session holds the entity type lock of any entity type the policy names (`is_used_lock` is the holder's connection;
         this session's own locks are left out)."""
         from bezalel.rules import files
 

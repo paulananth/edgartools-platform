@@ -69,7 +69,7 @@ def splits_of(store, entity: str) -> list[dict]:
 
 def explained(store, *, page: int = 20_000) -> dict:
     """Counts only (ticket 209): how each stored source record that has a golden record is explained, for every
-    source and kind at once. A record is explained by a bind decision (a name match, an exact-name creation, a
+    source and entity type at once. A record is explained by a bind decision (a name match, an exact-name creation, a
     steward), by being the one record of its golden record that joined nothing (it created it), or by an identifier it shares with
     another record of the same golden record (a plain identifier join writes no decision). The rest is
     `unexplained`, and its count per source is named: it must be none."""

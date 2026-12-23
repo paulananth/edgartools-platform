@@ -159,7 +159,7 @@ seconds.
   resolves. A link with no stated start, from a publication that states no effective time, goes to review.
 - **Configuration first.** Before proposing an engine change, find what the rules files already allow (a
   rule's `on_no_match`, a reading's `context`, a reduction's keys or `last`).
-- **A merge-rule change moves pinned digests.** Other tests pin a kind's policy digest, so run the whole MDM
+- **A merge-rule change moves pinned digests.** Other tests pin an entity type's policy digest, so run the whole MDM
   test folder (see Examples in SKILL.md), not only the tests that load the rules.
 - **If a run hangs or is killed,** its container stays up. Remove it with `local-test-stores.py stop <name>`.
   Remove only the store your run created; the shared store's container stays.
@@ -167,7 +167,7 @@ seconds.
 ## A new matching rule
 
 A matching rule declared in a source's `merge.yaml` fires and sends its result to a Steward. It acts alone once
-that file lists it under the kind's `automatic`:
+that file lists it under the entity type's `automatic`:
 
 ```yaml
 - kind: <kind>
@@ -179,7 +179,7 @@ that file lists it under the kind's `automatic`:
 
 Listed is on, and listing it is the operator's switch-on, given only when asked
 (`CONTEXT.md`, "Rule Activation Approval"): never list a rule for them. An edited rule gets a new version, and the entry names it. An identifier matching rule also
-needs its namespace's Identifier Contract in the kind's file (authority, sources, normalizer, claim,
+needs its namespace's Identifier Contract in the entity type's file (authority, sources, normalizer, claim,
 compatibility). `rules check` refuses an entry that does not hold, with the reason.
 
 A new domain's order: the classification rule, then the identifier matching rule, then the source.

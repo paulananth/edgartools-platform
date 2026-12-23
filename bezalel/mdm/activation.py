@@ -2,7 +2,7 @@
 
 A rule in a policy is **declared**: it fires and its result goes to a Steward.
 An `automatic_rules` entry switches one of its verdicts **on**: the Merge
-Stage acts on it alone. An entry names `(kind, family, rule_id, rule_version,
+Stage acts on it alone. An entry names `(entity type, family, rule_id, rule_version,
 verdict)` and nothing else: listed is on.
 
 `check_policy` refuses a body, by name and with its reason, unless every rule
@@ -49,7 +49,7 @@ def check_policy(body: dict) -> None:
         if key in seen:
             raise Conflict(
                 f"Rule {rule.get('rule_id')} version {rule.get('version')} "
-                f"appears twice in kind {entity_type}"
+                f"appears twice in entity type {entity_type}"
             )
         seen.add(key)
         family = rule.get("family")
@@ -82,11 +82,11 @@ def check_policy(body: dict) -> None:
 
 
 def _check_shared_namespaces(entity_types: dict) -> None:
-    """Kinds that each declare a namespace share its values: the Merge Stage
-    looks one up across every kind's issuers (platform validation 05a). So
+    """Entity types that each declare a namespace share its values: the Merge Stage
+    looks one up across every entity type's issuers (platform validation 05a). So
     their contracts must name one authority and one normalizer, or one value
-    could read as two. Each kind keeps its own sources, claim and compatibility:
-    those are checked per kind when its rule is on."""
+    could read as two. Each entity type keeps its own sources, claim and compatibility:
+    those are checked per entity type when its rule is on."""
     found: dict[str, tuple[str, tuple]] = {}
     for entity_type, block in sorted(entity_types.items()):
         for namespace, contract in sorted((block.get("identifiers") or {}).items()):
@@ -95,7 +95,7 @@ def _check_shared_namespaces(entity_types: dict) -> None:
             first_entity_type, first_terms = found.setdefault(namespace, (entity_type, terms))
             if first_terms != terms:
                 raise Conflict(
-                    f"Kinds {first_entity_type} and {entity_type} declare Identifier Contract {namespace} "
+                    f"Entity types {first_entity_type} and {entity_type} declare Identifier Contract {namespace} "
                     "with a different authority or normalizer"
                 )
 
@@ -128,7 +128,7 @@ def _resolve(entity_types: dict, entry: dict) -> tuple[dict, dict]:
         entry.get("verdict"),
     )
     if entity_type not in entity_types:
-        raise Conflict(f"automatic_rules names kind {entity_type}, which the policy does not hold")
+        raise Conflict(f"automatic_rules names entity type {entity_type}, which the policy does not hold")
     block = entity_types[entity_type]
     rules = [r for r in block.get("rules") or [] if r.get("rule_id") == rule_id]
     if not rules:
@@ -218,7 +218,7 @@ ON_SEVERAL = frozenset({"review", "merge"})
 # A2b): `review` (the default) or bind by `first`, this rule's master,
 # withholding the values the other masters hold.
 ON_CONFLICT = frozenset({"review", "first"})
-# Compatibility is kind equality only: a name change never revokes a binding,
+# Compatibility is entity type equality only: a name change never revokes a binding,
 # and a name-similarity test is fuzzy matching.
 COMPATIBILITY = frozenset({"kind_equal@1"})
 
@@ -242,7 +242,7 @@ def check_binding_rule(entity_type: str, rule: dict, entity_types: dict) -> None
     if rule.get("applies_to_verdict") != entity_type:
         raise Conflict(
             f"Binding rule {rule_id} applies to {rule.get('applies_to_verdict')}, "
-            f"but sits in kind {entity_type}"
+            f"but sits in entity type {entity_type}"
         )
     if rule.get("emits") != ["bind"]:
         raise Conflict(f"Binding rule {rule_id} must emit exactly bind")
@@ -312,12 +312,12 @@ def _check_minting_source(entity_type: str, rule: dict, namespace: str, entity_t
     source = rule.get("source")
     if not source:
         raise Conflict(f"Binding rule {rule_id} creates Companies but names no source")
-    # Fail closed: without its own kind's contract naming the issuer, a rule
+    # Fail closed: without its own entity type's contract naming the issuer, a rule
     # that creates Companies is refused even while it is inactive.
     issuers = _issuing_sources(entity_type, namespace, entity_types)
     if not issuers:
         raise Conflict(
-            f"Binding rule {rule_id} creates Companies, but kind {entity_type} has no "
+            f"Binding rule {rule_id} creates Companies, but entity type {entity_type} has no "
             f"Identifier Contract naming an issuing source for {namespace}"
         )
     if source not in issuers:
@@ -360,7 +360,7 @@ def _check_contract(namespace: str, contract: dict) -> None:
     compatibility = contract.get("compatibility") or {}
     if (
         not compatibility.get("field")
-        # A binding test (§5 has no family of its own for it); kind equality
+        # A binding test (§5 has no family of its own for it); entity type equality
         # is the only one this build holds.
         or compatibility.get("predicate") not in COMPATIBILITY
     ):
@@ -383,11 +383,11 @@ def check_name_binding_rule(entity_type: str, rule: dict, entity_types: dict) ->
     if not isinstance(profile, str) or profile not in CATALOG["pair_comparisons"]:
         raise Conflict(f"Name binding rule {rule_id} names an unknown pair comparison profile")
     if CATALOG["pair_comparisons"][profile]["eligibility_kind"] != entity_type:
-        raise Conflict(f"Name binding rule {rule_id} comparison profile applies to another kind")
+        raise Conflict(f"Name binding rule {rule_id} comparison profile applies to another entity type")
     if rule.get("applies_to_verdict") != entity_type:
         raise Conflict(
             f"Binding rule {rule_id} applies to {rule.get('applies_to_verdict')}, "
-            f"but sits in kind {entity_type}"
+            f"but sits in entity type {entity_type}"
         )
     if rule.get("emits") != ["bind"]:
         raise Conflict(f"Binding rule {rule_id} must emit exactly bind")
@@ -450,7 +450,7 @@ def check_exact_name_rule(entity_type: str, rule: dict, entity_types: dict) -> N
     ruled that the name makes the golden record, creates it (`mint`)."""
     rule_id = rule.get("rule_id")
     if rule.get("applies_to_verdict") != entity_type:
-        raise Conflict(f"Exact-name rule {rule_id} applies to {rule.get('applies_to_verdict')}, but sits in kind {entity_type}")
+        raise Conflict(f"Exact-name rule {rule_id} applies to {rule.get('applies_to_verdict')}, but sits in entity type {entity_type}")
     if rule.get("emits") != ["bind"]:
         raise Conflict(f"Exact-name rule {rule_id} must emit exactly bind")
     if rule.get("on_no_match") not in ("wait", "mint") or rule.get("on_several") != "review":

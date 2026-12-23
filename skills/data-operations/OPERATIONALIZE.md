@@ -84,8 +84,8 @@ procedure; a pending publication does not reopen the load.
 ## Operationalize every domain
 
 Do this after the store schemas are current, for every domain. A domain is one
-source directory under `sources` together with every entity kind that
-source's merge policy names. Walk all of them. Two named kinds are not
+source directory under `sources` together with every entity type that
+source's merge policy names. Walk all of them. Two named entity types are not
 the whole list.
 
 1. **Stores.** Confirm the store schemas in **Apply store DDL** and Rules are

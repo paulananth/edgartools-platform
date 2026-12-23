@@ -329,7 +329,7 @@ Use `record_column: record` in `mdm.prepare` to send the constructed object
 unchanged. This does not supply a source's catalog or Name Matching joins or qualify
 its full preparation; compare those operations and assertion identities before
 retiring a source's retained reader, where one exists. Prove it by assembling fixture records from
-explicit fields and verifying them through preparation and the kind's actual
+explicit fields and verifying them through preparation and the entity type's actual
 MDM contract.
 
 Optional `base` is an expression returning one JSON object. Its fields and
@@ -759,7 +759,7 @@ both text (a list in a JSON receipt; a tuple when Python supplies the set);
 `max_value_bytes` bounds each, `max_bytes` both together and `max_values`
 counts pairs. A contract whose `member` or `in_lookup` names a pair set, or
 whose `member_value` names a membership set, is refused when it loads, and a
-supplied set of the other kind is refused when it is read, so one is never
+supplied set of the other entity type is refused when it is read, so one is never
 read as the other. Derive the set
 from a verified source extract (version-2 receipt, below) with `value_column`
 beside `column`: the reading is streamed once, with no materialized join.

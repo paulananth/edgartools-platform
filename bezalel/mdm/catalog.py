@@ -22,11 +22,11 @@ def load(root=None):
 
 
 def _read(body, path):
-    """The catalog (the core's settings and each ark's part), its kinds read from the code set it pins, in the rules
+    """The catalog (the core's settings and each ark's part), its entity types read from the code set it pins, in the rules
     folder it came from."""
     if isinstance(body, dict) and "kinds" in body:
         if not isinstance(body["kinds"], dict):
-            raise ValueError("Mastering engine catalog pins its kinds as an RDM code set")
+            raise ValueError("Mastering engine catalog pins its entity types as an RDM code set")
         body["kinds"] = [code["code"] for code in files.published_reference(body["kinds"], path.parents[1])]
     return _validate(body)
 
@@ -49,12 +49,12 @@ def _validate(body):
     if "kinds" in body and (not isinstance(entity_types, list) or not entity_types
                             or not all(isinstance(k, str) and k.strip() == k and k for k in entity_types)
                             or len(set(entity_types)) != len(entity_types)):
-        raise ValueError("Mastering engine catalog names distinct kinds")
+        raise ValueError("Mastering engine catalog names distinct entity types")
     profiles = body.get("profiles", {})
     if (not isinstance(profiles, dict) or any(not isinstance(role, str) or not role or not isinstance(allowed, list)
         or not allowed or not all(isinstance(k, str) for k in allowed) or set(allowed) - set(entity_types)
         or len(set(allowed)) != len(allowed) for role, allowed in profiles.items())):
-        raise ValueError("Mastering profile eligibility names configured kinds")
+        raise ValueError("Mastering profile eligibility names configured entity types")
     references = body.get("reference_tables", {})
     if ({"reference_tables", "default_jurisdiction_table"} & set(body)) and (
         not isinstance(references, dict) or not references

@@ -27,8 +27,8 @@ class UnsupportedRecord(ValueError):
     ):
         self.reason = reason
         self.detail = detail or {}
-        # The kind the record probably is, when a rule step or the contract
-        # says (CONTEXT.md, Probable Kind); the deferred record keeps it.
+        # The entity type the record probably is, when a rule step or the contract
+        # says (CONTEXT.md, Probable Entity Type); the deferred record keeps it.
         self.probable_entity_type = probable_entity_type
         super().__init__(reason)
 
@@ -76,9 +76,9 @@ def value(row: dict, path: str):
 
 
 def category_entity_type(row: dict, mapping: dict) -> str | None:
-    """The kind a `kind_field` contract names for a record's category.
+    """The entity type a `kind_field` contract names for a record's category.
 
-    The kind it accepts, else the category's Probable Kind (CONTEXT.md), else
+    The entity type it accepts, else the category's Probable Entity Type (CONTEXT.md), else
     None: a category the contract does not name says nothing.
     """
     source_entity_type = value(row, mapping["kind_field"])
@@ -101,10 +101,10 @@ def classify_record(
 ) -> tuple[str, dict]:
     """Run the classification rule a Dataset Contract names, at read time.
 
-    The decided kind is hashed into the assertion id, so it is settled here and
+    The decided entity type is hashed into the assertion id, so it is settled here and
     never afterwards (company mastering ticket 03, decision 4). A verdict that
-    decides no kind, or one the policy has not activated, sets the record aside
-    for a Steward with the rule that decided it; it never becomes a kind by
+    decides no entity type, or one the policy has not activated, sets the record aside
+    for a Steward with the rule that decided it; it never becomes an entity type by
     default (`docs/engine-rules-primer.md` §9).
     """
     if policy is None:
@@ -182,7 +182,7 @@ def _matching_values(row: dict, mapping: dict) -> dict:
 
 def _refuse(row: dict, mapping: dict) -> None:
     """The contract's own record checks come first: a record they set aside
-    defers with their reason, before its kind, key or fields are read.
+    defers with their reason, before its entity type, key or fields are read.
 
     After the reading's checks, `every_in` rules test each value of a list
     (the engine's checks test one value): `{path, item, values, missing,
@@ -209,7 +209,7 @@ def _refuse(row: dict, mapping: dict) -> None:
 def mapped_values(row: dict, contract: dict) -> tuple[dict, dict, dict | None]:
     """A row's mapped fields and matching values, after the feed's data
     quality rule: what `normalize` puts on a record, read by the same parts,
-    and what the waterfall's name count reads for every record, of whatever kind, so the two cannot differ."""
+    and what the waterfall's name count reads for every record, of whatever entity type, so the two cannot differ."""
     _refuse(row, contract["adapter"])
     fields = _fields(row, contract["adapter"])
     matching = _matching_values(row, contract["adapter"])
@@ -289,12 +289,12 @@ def normalize(
 ) -> dict:
     """Consume approved mapping metadata and a pinned source publication.
 
-    No name-based kind inference, role creation from a stated status, or
+    No name-based entity type inference, role creation from a stated status, or
     automatic attachment to an existing master. Conditional domains retain
     their source artifact until a registered adapter contract supports them.
 
-    The kind comes from the contract when every record of the source is one
-    kind, and from the Mastering Policy rule the contract names when a record
+    The entity type comes from the contract when every record of the source is one
+    entity type, and from the Mastering Policy rule the contract names when a record
     may be one of several. `policy` is needed only for the second.
     """
     mapping = contract["adapter"]

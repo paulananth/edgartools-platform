@@ -8,7 +8,7 @@ store) and show the kind of effect to look for, never what this platform's datab
 
 ## Five kinds of time, and where each lives
 
-| Kind | Means | Here |
+| Entity type | Means | Here |
 |---|---|---|
 | Appearance time (valid, effective) | Since when a value or relationship holds in the domain | Business time: a master version's valid-from, a report's period |
 | Assertion time | When someone asserted or assessed a statement | A restated or amended report's own date |
@@ -18,7 +18,7 @@ store) and show the kind of effect to look for, never what this platform's datab
 
 - A column that holds a date is not automatically one of these: a happening date is an attribute. If it is itself
   corrected, that is a change of the attribute's value.
-- Keep the kinds apart; if one timestamp stands in for another, label the proxy and what it cannot say.
+- Keep the entity types apart; if one timestamp stands in for another, label the proxy and what it cannot say.
 - Store times that order things in UTC, never local time or a time of day alone; convert at the edge. Make the precision
   finer than the shortest gap between two events of one identity, and no finer than the source states: a date-only source
   needs a date column.

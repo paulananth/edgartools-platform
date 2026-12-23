@@ -29,7 +29,7 @@ Data Modeling decides; hand off once without rescanning, configuring or loading.
 | Inventory, column profiles and shapes, class tests, record keys, entities, links, identifiers and their pairs, hierarchies, time roles, sensitivity, code-set and quality proposals with their failing rows | Data Profiling: `findings.yaml`, `REPORT.md`, `invalid_rows.jsonl`, `fingerprints.json` | A new data set: [Data Onboarding](../data-onboarding/SKILL.md) reads the approved findings in its **discover** step |
 | The operator's approval of the findings | Data Profiling (`approve`), in the operator's exact words | Every later skill reads `approval.status: approved`; none approves for the operator |
 | A changed delivery's differences from approved findings | Data Profiling (`compare`): `drift.yaml` | [Refining Rules](../refining-rules/SKILL.md) decides each change; the approved findings stay as they are |
-| A part's class, master kind or code set, which identifiers decide identity, the final outputs and their current/history scope | [Data Modeling](../data-modeling/SKILL.md), from approved findings | The class tests, the new-kind tests ("Identify an MDM kind") and `identifiers.pairs` are its evidence; a proposed kind stays a draft until the operator rules |
+| A part's class, master entity type or code set, which identifiers decide identity, the final outputs and their current/history scope | [Data Modeling](../data-modeling/SKILL.md), from approved findings | The class tests, the new-kind tests ("Identify an MDM kind") and `identifiers.pairs` are its evidence; a proposed entity type stays a draft until the operator rules |
 | The mapping that converts each field's one declared shape, source and merge rules, the plan of parts, silver tables, the catalog summary and its timing, RDM code set versions | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live one | They run `catalog` and the RDM steps in [CODE-SETS.md](CODE-SETS.md) from the approved findings |
 | Engine checks, `on_fail`, and the fix or steward decision on an invalid row | [Data Quality](../data-quality/SKILL.md) | It reads the `quality` items and `invalid_rows.jsonl`; the profiler's proposed fix and its evidence are inputs, not a decision |
 | Exposure eligibility | [Final exposable tables](../data-platform/FINAL-TABLES.md): Data Modeling defines the outputs, Data Onboarding records the approved selection | The report's trace of each candidate ("Exposure tags follow requirements and mappings") |
@@ -103,7 +103,7 @@ Standing rule, worked [adaptively](../adaptive-profiling/SKILL.md) and lean agai
   one's count, and the rows that fit none.
 - **The mapping fixes it** (data-onboarding's **map**, or refining-rules for a
   live feed): one declared shape per field, converted once, to the
-  same calendar form wherever sources share a kind (a date is `YYYY-MM-DD`). A
+  same calendar form wherever sources share an entity type (a date is `YYYY-MM-DD`). A
   row that fits none becomes none and is counted, never guessed.
 - A profiled number is typed `BIGINT` (integer), or exact `BIGDECIMAL` in code and
   `NUMBER(precision, scale)` in a database (decimal), never a float; the profile
@@ -156,7 +156,7 @@ inventory: name every input and its local file, folder, archive or read-only
 database location; retain the capture hashes. Bring the existing `entity-types`,
 the declared identifier types (`rules/identifiers/*.yaml`, the only place an
 identifier's format is written) to check against measured identifier shapes, and the
-intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
+intended `--limit-gb`, `--sample` and `--seed` settings. Read the entity types with
 `bezalel context entity-types`. Hashes are recorded by `run` in
 `dataset.profiled_with`; do not substitute a provider lookup for a missing
 capture.
@@ -261,7 +261,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
 | catalog | From approved findings, the public summary the Data Catalog shows: every part's silver fields and quality rules, and the code sets; names and counts only. It declares every part as a silver table, landed or not, and two parts may name one table, which the catalog's profile check refuses; so data-onboarding writes it when a part lands in silver (its **plan-parts** step) | `sources/<source>/profile.yaml` |
 | report | `REPORT.md` and `findings.yaml` | files |
 | approve | Records the operator's approval in their exact words | `approval` |
-| rank sources | Several sources of one kind, joined on the identifier they share: per field, how much each fills, how often it states one value, how often each pair agrees; a recommended source order (`rank_sources.py`, below) | `ranking.yaml`, `RANKING.md` |
+| rank sources | Several sources of one entity type, joined on the identifier they share: per field, how much each fills, how often it states one value, how often each pair agrees; a recommended source order (`rank_sources.py`, below) | `ranking.yaml`, `RANKING.md` |
 
 - **Profile once.** The findings record what they were made from
   (`dataset.profiled_with`): the profiler's sha256 and its DuckDB and Python
@@ -299,7 +299,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
     tables are parts of their own (a table whose name an earlier input took
     gets its input's name in front), and keys and classes are counted per
     delivery, not over the data set;
-  - pass the existing kinds (`--entity-types`);
+  - pass the existing entity types (`--entity-types`);
   - check that no limit is below the inputs' sizes.
 
   A question the findings leave open goes to onboarding's one test or Proving
@@ -345,7 +345,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
 - **Size:** inputs up to `--limit-gb` (default 5) are read in full. A larger
   one is read once into a seeded sample, then read again in full for its key
   candidates. The run prints the estimate before it starts.
-- **Kinds:** pass the master kinds that already exist, read from the RDM code
+- **Entity types:** pass the master entity types that already exist, read from the RDM code
   set `entity-types` (`bezalel context entity-types`), and ask AutoOntology for a few of
   the part's names (the auto-ontology-product-query skill), so a
   matching part is not proposed as new. See "Identify an MDM kind" below.
@@ -354,28 +354,28 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
   `bezalel context <code set> --search "<a label>"` on a few of its
   values.
 
-## Identify an MDM kind
+## Identify an MDM entity type
 
-A kind is the category of a golden record. The list of kinds is
+An entity type is the category of a golden record. The list of entity types is
 reference data: it classifies the golden records (DAMA: reference data classifies other data; master
 data describes the entities), so it is the RDM code set `entity-types`, beside `mdm-relationship-types`,
-whose types name the kinds at each end. A kind is rules, one file per code (`rules/merge/entity_types/<kind>.yaml`);
+whose types name the entity types at each end. An entity type is rules, one file per code (`rules/merge/entity_types/<kind>.yaml`);
 how each source's records are matched to it is in that source's `merge.yaml`. MDM products keep the same split: an entity type is model
 configuration, and code lists live in reference data management (Reltio's entity types and lookup
-types). Nothing else holds a list of kinds.
+types). Nothing else holds a list of entity types.
 
 For each `master` part and each `silver` part whose `master` tests tie for the top score above 0.5, report an entity candidate and preserve `silver`.
-Record available evidence for Data Modeling's three new-kind tests: independent references; an own identifier or designed key persistent across deliveries; and no existing kind or identity namespace match.
+Record available evidence for Data Modeling's three new-kind tests: independent references; an own identifier or designed key persistent across deliveries; and no existing entity type or identity namespace match.
 A single `run` cannot prove persistence; absent tests or source evidence stays unknown. Widen only signals that can change the handoff and stop when a pass adds none.
 For the private aggregate review page, follow [VISUAL-REVIEW.md](VISUAL-REVIEW.md).
-The run may draft `proposed_kind` for a top-level `master` part with no matched kind; its generated question may recommend yes from class tests.
+The run may draft `proposed_kind` for a top-level `master` part with no matched entity type; its generated question may recommend yes from class tests.
 Treat both as provisional, not approval or proof of persistence.
-Hand approved findings to [Data Modeling](../data-modeling/SKILL.md#2-a-master-part-its-kind), which checks existing kinds and all three tests before proposing a code.
+Hand approved findings to [Data Modeling](../data-modeling/SKILL.md#2-a-master-part-its-entity-type), which checks existing entity types and all three tests before proposing a code.
 The operator decides; Data Onboarding publishes the approved mapping and rules.
 
 A code with `golden_records: false` has no rules file and no golden records: a classification rule labels
-held-back records with it as the kind they probably are, the evidence for onboarding it later. Before
-removing a kind, count the held-back records labelled with it and the rules that name it: it is unused only
+held-back records with it as the entity type they probably are, the evidence for onboarding it later. Before
+removing an entity type, count the held-back records labelled with it and the rules that name it: it is unused only
 when both are zero.
 
 ## An id from a name: only when no id exists
@@ -384,13 +384,13 @@ Ids and cross-reference ids always come first. Read [NAME-IDS.md](NAME-IDS.md) o
 
 ## Rank several sources: which one a field trusts first
 
-Read [SOURCE-RANKING.md](SOURCE-RANKING.md) when a kind has more than one source and a field's priority order must be set: measure the sources together, never rank by hand.
+Read [SOURCE-RANKING.md](SOURCE-RANKING.md) when an entity type has more than one source and a field's priority order must be set: measure the sources together, never rank by hand.
 
 ## How to work
 
 Follow [Run this phase](#run-this-phase) for capture, commands, approval and
 stop conditions. Read `REPORT.md` first, then inspect every silver field,
-designed key and proposed kind in `findings.yaml`. Ask each open question one
+designed key and proposed entity type in `findings.yaml`. Ask each open question one
 at a time with a recommendation; record the operator's answer in its `answer`
 field. Hand approved findings to the owner listed in
 [Decisions, artifacts and handoffs](#decisions-artifacts-and-handoffs). Data

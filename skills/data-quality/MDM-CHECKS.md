@@ -8,7 +8,7 @@ this file is how to measure a master field and what a change must carry.
 ## Measure a field where the defect is
 
 1. **Read the master and the source records.** A master field is the winner of several sources, so a defect on the master is
-   found in the record of one source. Count each field on a sample of the master kind (its fill rate, its distinct values, the
+   found in the record of one source. Count each field on a sample of the master entity type (its fill rate, its distinct values, the
    shapes of its values with letters as `A` and digits as `9`), then count the same field per source code in the records. A check
    is written on the source whose records carry the defect, never on every source that fills the field.
 2. **Count the defects a check could carry, one number each:** empty, padded, doubled spaces, markup, a stand-in word, no letter,

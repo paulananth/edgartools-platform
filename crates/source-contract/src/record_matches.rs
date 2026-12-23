@@ -133,14 +133,14 @@ fn read_rule_value(record: &Object, namespace: &str, filer: bool) -> Result<Opti
 }
 fn rule_is_approved_for_matching(
     policy: &Object,
-    kind: &str,
+    entity_type: &str,
     rule: &Object,
 ) -> Result<bool, String> {
     for raw in values::read_array(policy, "automatic_rules")? {
         let Ok(entry) = values::read_value::<Object>(&raw) else {
             continue;
         };
-        if read_rule_text(&entry, "kind").ok().as_deref() == Some(kind)
+        if read_rule_text(&entry, "kind").ok().as_deref() == Some(entity_type)
             && read_rule_text(&entry, "verdict").ok().as_deref() == Some("bind")
             && [
                 ("family", "family"),
@@ -227,10 +227,10 @@ pub fn plan_record_matches(raw: &str) -> Result<String, String> {
     let mut issuers: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let contracts = prepare_identifier_rules(&input.policy)?;
     let mut blocks = BTreeMap::new();
-    for (kind, raw) in values::read_object(&input.policy, "kinds")? {
-        blocks.insert(kind, values::read_value::<Object>(&raw)?);
+    for (entity_type, raw) in values::read_object(&input.policy, "kinds")? {
+        blocks.insert(entity_type, values::read_value::<Object>(&raw)?);
     }
-    for (kind, block) in blocks {
+    for (entity_type, block) in blocks {
         for (namespace, raw) in values::read_object(&block, "identifiers")? {
             let contract: Object = values::read_value(&raw)?;
             let sources: Vec<String> = values::read_array(&contract, "sources")?
@@ -242,7 +242,7 @@ pub fn plan_record_matches(raw: &str) -> Result<String, String> {
         for raw in values::read_array(&block, "rules")? {
             let rule: Object = values::read_value(&raw)?;
             if read_rule_text(&rule, "family")? == "binding"
-                && rule_is_approved_for_matching(&input.policy, &kind, &rule)?
+                && rule_is_approved_for_matching(&input.policy, &entity_type, &rule)?
             {
                 rules.push(rule);
             }
@@ -373,7 +373,7 @@ pub fn plan_record_matches(raw: &str) -> Result<String, String> {
             }
         }
     }
-    let kinds_by_id: BTreeMap<_, _> = input
+    let entity_types_by_id: BTreeMap<_, _> = input
         .identities
         .iter()
         .map(|record| {
@@ -409,7 +409,7 @@ pub fn plan_record_matches(raw: &str) -> Result<String, String> {
                     namespace: namespace.clone(),
                     records: IndexMap::from([(
                         entity.clone(),
-                        kinds_by_id
+                        entity_types_by_id
                             .get(entity)
                             .cloned()
                             .unwrap_or(read_rule_text(record, "kind")?),
@@ -606,7 +606,7 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
     subjects.sort_by_cached_key(|(subject, items)| (phase(&found, items), *subject));
     for (subject, items) in subjects {
         let record = &input.plan.records[subject];
-        let kind = read_rule_text(record, "kind")?;
+        let entity_type = read_rule_text(record, "kind")?;
         let mut matches: IndexMap<String, Vec<&Match>> = IndexMap::new();
         // The masters reached through a rule that merges what it reaches.
         let mut merging: BTreeSet<String> = BTreeSet::new();
@@ -616,7 +616,7 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
             if let Some(held) = found.get(&(item.namespace.clone(), item.value.clone())) {
                 let held: IndexMap<String, &String> = held
                     .iter()
-                    .map(|(entity, held_kind)| (resolve(&moved, entity), held_kind))
+                    .map(|(entity, held_entity_type)| (resolve(&moved, entity), held_entity_type))
                     .collect();
                 // A lookup-only value two masters hold reaches both, so a
                 // `first` rule's value still settles the conflict.
@@ -624,9 +624,9 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
                     problem = Some(("ambiguous_identifier", item.namespace.clone()));
                     break;
                 }
-                for (entity, held_kind) in &held {
-                    let held_kind = *held_kind;
-                    if held_kind != &kind {
+                for (entity, held_entity_type) in &held {
+                    let held_entity_type = *held_entity_type;
+                    if held_entity_type != &entity_type {
                         problem = Some(("incompatible_identifier_kind", item.namespace.clone()));
                         break;
                     }
@@ -729,10 +729,10 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
                 continue;
             }
             let entity = ids.next().ok_or("Not enough allocated record identities")?;
-            if !floors.contains_key(&kind) {
+            if !floors.contains_key(&entity_type) {
                 let at = values::read_time(&input.as_of)?;
                 let floor =
-                    if let Some(newest) = input.newest.get(&kind).and_then(Option::as_ref) {
+                    if let Some(newest) = input.newest.get(&entity_type).and_then(Option::as_ref) {
                         let newest = values::read_time(newest)?;
                         if at > newest {
                             input.as_of.clone()
@@ -747,12 +747,12 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
                     } else {
                         input.as_of.clone()
                     };
-                floors.insert(kind.clone(), floor);
+                floors.insert(entity_type.clone(), floor);
             }
             result.get_mut("identities").unwrap().push(Object::from([
                 ("entity_id".into(), values::write_value(&entity)?),
-                ("kind".into(), values::write_value(&kind)?),
-                ("published_at".into(), values::write_value(&floors[&kind])?),
+                ("kind".into(), values::write_value(&entity_type)?),
+                ("published_at".into(), values::write_value(&floors[&entity_type])?),
             ]));
             (entity, item.clone())
         };
@@ -802,7 +802,7 @@ pub fn link_matching_records(raw: &str) -> Result<String, String> {
             found
                 .entry(key)
                 .or_default()
-                .insert(entity.clone(), kind.clone());
+                .insert(entity.clone(), entity_type.clone());
             result.get_mut("mints").unwrap().push(Object::from([
                 ("entity_id".into(), values::write_value(&entity)?),
                 ("namespace".into(), values::write_value(&item.namespace)?),

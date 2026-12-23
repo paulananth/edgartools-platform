@@ -223,7 +223,7 @@ Examples only; nothing above depends on them.
   (`"25.000000"`) with its `unit` (`percent of taxable income`); a consumer takes
   the child whose period holds the date it needs.
 - Named properties: a relationship type is a code whose properties name the
-  kinds at each end (`from`, `to`: lists), whether it is a hierarchy (`true`)
+  entity types at each end (`from`, `to`: lists), whether it is a hierarchy (`true`)
   and what its cycles do (`invalid`); its capacities are its child codes.
 - The existing `rules/reference/sec-place-codes.yaml` becomes the first code set
   in plan row 2: `place` is the label; its ISO 3166 codes become `exact`

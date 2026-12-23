@@ -4,7 +4,7 @@ No file holds it and none is edited: `build` reads the rules, so a new source en
 the rules digest, which says that something changed, not which dataset. A destination adapter (the catalog plan is the
 first) reads this and never another destination.
 
-The `masters` are the mastered kinds: for each, its identifiers with their limits, the datasets that fill it and its
+The `masters` are the mastered entity types: for each, its identifiers with their limits, the datasets that fill it and its
 exposure. A dataset holds: its `owner` team and `certified` entry (or none); its `exposure` (the layer the ceiling lets leave the
 stores); its feeds and, for each silver table, the description, its domains (the configured data products naming it), the `parent`
 table whose key it carries (or none), columns with their sensitivity labels, the targets that

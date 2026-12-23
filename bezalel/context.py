@@ -3,11 +3,11 @@
 Profiling ticket 05; `docs/specs/agent-context/spec.md` §3. One command reads
 MDM's context through read-only connections and answers in JSON of at most
 8 KB: names first, what the thing is, where each value came from, and what an
-agent can ask next. It names no identifier or relationship type, and no kind
-beyond MDM's own storage (companies keep their own versioned table): the kinds
+agent can ask next. It names no identifier or relationship type, and no entity type
+beyond MDM's own storage (companies keep their own versioned table): the entity types
 come from MDM, their meanings from RDM code set `entity-types`.
 
-A subject that is no master kind and not `relationship` is a code set: it is
+A subject that is no master entity type and not `relationship` is a code set: it is
 read from RDM (`bezalel/rdm/context.py`, the rdm schema of the data database). The
 subject `silver` is a silver table's spec (`bezalel/silver_writer/context.py`,
 the silver schema of the data database).
@@ -51,7 +51,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
             "Answers are JSON of at most 8 KB; follow next_step."
         ),
     )
-    parser.add_argument("subject", help="A master kind (company, person, ...), 'relationship', 'silver', or a code set")
+    parser.add_argument("subject", help="A master entity type (company, person, ...), 'relationship', 'silver', or a code set")
     parser.add_argument("key", nargs="?", help="An entity id, <namespace>:<value> for an identifier, or a code")
     parser.add_argument("--search", help="Words to find in a code set's labels, in place of a code")
     parser.add_argument("--limit", type=int, default=5, help=f"How many search matches (1-{SEARCH_MAX})")
@@ -128,14 +128,14 @@ def _engine(store: Store = STORES["MDM"], subject: str | None = None):
     from bezalel.database_connections import configured, url_variable
 
     if not configured(store.variable):
-        if store.name == "RDM" and subject:  # a misspelled kind lands here too
+        if store.name == "RDM" and subject:  # a misspelled entity type lands here too
             from bezalel.rules.files import context_subjects
 
             entity_types = context_subjects() - {"relationship"}
 
-            raise ContextError(f"{subject!r} is not a master kind ({', '.join(sorted(entity_types))}) or 'relationship'; "
+            raise ContextError(f"{subject!r} is not a master entity type ({', '.join(sorted(entity_types))}) or 'relationship'; "
                                f"as a code set it is read from RDM, and {url_variable(store.variable)} is not set.",
-                               f"Source the loader file (a login that may read RDM), or name a kind.")
+                               f"Source the loader file (a login that may read RDM), or name an entity type.")
         raise ContextError(f"{url_variable(store.variable)} is not set.",
                            f"Source the loader file (a login that may read {store.name}), then run the command again.")
     engine = store_engine(store.variable,
@@ -275,7 +275,7 @@ class Context:
             return self.relationships(args)
         if args.subject not in ENTITY_TYPES:
             raise ContextError(
-                f"{args.subject!r} is not a master kind. Kinds: {', '.join(sorted(ENTITY_TYPES))}, or 'relationship'.",
+                f"{args.subject!r} is not a master entity type. Entity types: {', '.join(sorted(ENTITY_TYPES))}, or 'relationship'.",
                 f"{PROG} {sorted(ENTITY_TYPES)[0]} <namespace>:<value>",
             )
         if args.as_of:

@@ -12,7 +12,7 @@ each reader and the keys it uses. A design that skips this step guesses where th
 
 ## Rules
 
-1. **What a reader selects or joins by is a column.** A master's kind, status and surviving id (`canonical_id`) are read by
+1. **What a reader selects or joins by is a column.** A master's entity type, status and surviving id (`canonical_id`) are read by
    the link build, the merge-survivor lookup and Gold for every master they touch. Kept only inside the stored text, each read
    decompresses and parses the whole master to find a few characters.
 2. **What a master holds many of, with its own dates, is its own table.** A profile (a role a master holds from one date to
@@ -23,7 +23,7 @@ each reader and the keys it uses. A design that skips this step guesses where th
    authority for a fact, the write keeps it exact: a value the master no longer holds is deleted, not
    left behind.
 4. **A stamp that is the same for every value of a master is stored once for the master,** never on each value (the policy
-   that decided the master, the version of its kind). Before moving one, check that no value can carry a different stamp.
+   that decided the master, the version of its entity type). Before moving one, check that no value can carry a different stamp.
 5. **The stored text keeps what only it holds:** each field's value with its source attribution, what was cleared, what
    conflicts, and the details a source adds.
 6. **One place splits and one place assembles.** The store's write splits a master into its columns, its rows and its text;

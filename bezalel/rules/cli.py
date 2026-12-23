@@ -132,7 +132,7 @@ def _mapdoc(args):
     if args.only:
         found = {path: item for path, item in found.items() if item[0] == args.only}
         if not found:
-            print(f"No source, kind, pipeline or relationships named {args.only} has a Mapping Document", file=sys.stderr)
+            print(f"No source, entity type, pipeline or relationships named {args.only} has a Mapping Document", file=sys.stderr)
             return 2
     if args.action == "write":
         try:
@@ -668,7 +668,7 @@ def register(subparsers):
     mapping.add_argument("action", choices=("write", "diff", "check"),
                          help="write: regenerate, keeping Notes; diff: what a workbook changed; "
                               "check: fail when any workbook differs from its rules")
-    mapping.add_argument("--only", help="One source, kind, standalone pipeline or relationships")
+    mapping.add_argument("--only", help="One source, entity type, standalone pipeline or relationships")
     mapping.add_argument("--root", default=str(files.ROOT))
     mapping.set_defaults(handler=_mapdoc)
     held = commands.add_parser(

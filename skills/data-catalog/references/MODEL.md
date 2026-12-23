@@ -2,7 +2,7 @@
 
 | Concept | Question it answers | Relationship to other concepts |
 |---|---|---|
-| Business domain | What subject does this data describe? | Groups related meanings and assets. This project's declared entity kinds define the subject domains. |
+| Business domain | What subject does this data describe? | Groups related meanings and assets. This project's declared entity types define the subject domains. |
 | Glossary | What do the business words mean? | Holds terms; terms describe assets and fields across their technical locations. |
 | Term | What does this concept mean in this context? | Can have a parent, synonyms and related concepts; shared spelling alone does not prove shared meaning. |
 | Processing layer | At what stage of preparation is this data? | An independent configured classification. A subject may span several layers. |

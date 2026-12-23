@@ -99,7 +99,7 @@ def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, di
         source_records = [r for r in source_records if r["assertion_id"] in selected]
     for record in source_records:
         if record["source_code"] != source_code or record["kind"] != settings.entity_type:
-            raise ValueError("A pair application uses only the selected source and identity kind")
+            raise ValueError("A pair application uses only the selected source and entity type")
         pair = pairs.get(record["record_key"])
         if pair:
             expected = {"version": comparison["waterfall_version"], **pair}
@@ -130,7 +130,7 @@ RETRY = {"40P01", "40001"}  # a deadlock or a serialization failure: PostgreSQL 
 def merge_file(store, settings: Settings, records: list[dict], *, again: bool = False,
                deferred: list[dict] = (), quiet: dict | None = None, record_updates=(), release_identifiers=()) -> dict:
     """Merge one file, or nothing if it is done. `again` delivers a finished file a second time. A file of new records
-    first merges beside the other merges of its kind; one that would create or merge golden records, or meets another
+    first merges beside the other merges of its entity type; one that would create or merge golden records, or meets another
     merge on a golden record or identifier, is rolled back and merged alone. A batch that holds more identifier values than one merge
     may claim beside others is cut first (`_parts`). Every result names the files it wrote, `files`: one, or one a part, and `alone`:
     how many parts merged alone, by the reason (`Contended`'s message)."""
@@ -154,7 +154,7 @@ def merge_file(store, settings: Settings, records: list[dict], *, again: bool = 
 
 def _parts(records: list[dict], cap: int) -> list[list[dict]]:
     """The batch cut, in order, into parts that each hold at most `cap` distinct identifier values, the most one merge claims
-    beside others of its kind. The cut is a pure function of the records, so a rerun cuts the same parts and finds each one's
+    beside others of its entity type. The cut is a pure function of the records, so a rerun cuts the same parts and finds each one's
     file done. A record that alone holds more than `cap` is a part of its own, and merges alone as before."""
     parts, current, claimed = [], [], set()
     for record in records:
@@ -173,7 +173,7 @@ def _parts(records: list[dict], cap: int) -> list[list[dict]]:
 
 def _merge_parts(store, settings: Settings, parts: list[list[dict]], deferred, quiet) -> dict:
     """A batch that would claim more identifier values than one merge may claim beside others used to merge alone, holding the
-    kind's lock while a worker computed. Each part is its own file and transaction and merges beside the others of its kind; the
+    entity type's lock while a worker computed. Each part is its own file and transaction and merges beside the others of its entity type; the
     set-aside records go with the first. The result names every part's file, which is what a receipt holds."""
     # Each call cuts its part again and gets one part back: a part holds at most the cap by construction, and a record over it
     # is a part of its own, so the recursion ends at once.
@@ -203,7 +203,7 @@ def _merge_file(store, settings, records, again, deferred, quiet, record_updates
         set_aside(store, list(deferred), quiet or {})
         arrived: set = set(release_identifiers)
         counts = _merge(store, settings, records, key, again, arrived) if records else {"records": 0}
-        # A file of only set-aside records has no kind and nothing arrived: nothing waits for it.
+        # A file of only set-aside records has no entity type and nothing arrived: nothing waits for it.
         tried: set = set()
         counts["released"] = _release_waiting(store, settings, set(arrived), tried) if records else 0
         store.add_delivery(key, delivery)
@@ -214,7 +214,7 @@ def _merge_file(store, settings, records, again, deferred, quiet, record_updates
     except BaseException as exc:
         store.rollback()
         if shared and getattr(exc, "pgcode", None) in RETRY:
-            raise Contended("rolled back beside another merge of its kind") from exc
+            raise Contended("rolled back beside another merge of its entity type") from exc
         raise
     if shared:
         counts["released"] += _wake(store, settings, records, arrived, tried, written)
@@ -222,7 +222,7 @@ def _merge_file(store, settings, records, again, deferred, quiet, record_updates
 
 
 def _wake(store, settings: Settings, records: list[dict], arrived: set, tried: set, written: set) -> int:
-    """After a merge beside others of its kind, the waits neither could see: a record this merge left waiting for an
+    """After a merge beside others of its entity type, the waits neither could see: a record this merge left waiting for an
     identifier another merge gave a golden record meanwhile, and one another merge left waiting for an identifier this
     merge gave. Each looks once, and only what it finds is merged again, alone."""
     waits = _waiting_sources(settings)
@@ -288,7 +288,7 @@ def _delivery(store, records: list[dict], deferred) -> list[tuple]:
 
 
 def check_source_priorities(policy: dict, records: list[dict]) -> None:
-    """A kind's fill rule must name every source of that kind among its records.
+    """An entity type's fill rule must name every source of that entity type among its records.
 
     A policy may be registered before a later source arrives, but once that source's records do, a source
     the rule leaves out fails the file, instead of silently dropping all of its fields."""
@@ -459,7 +459,7 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
         "consolidations": store.decisions_about(sorted(reached)) if reached else [],
         "name_paired": _name_paired(store, settings, records)})
     if store.shared and any(d["operation"] == "merge" for d in made["decisions"]):
-        raise Contended("a merge of golden records")  # creating needs no lock of the kind: its identifiers are claimed
+        raise Contended("a merge of golden records")  # creating needs no lock of the entity type: its identifiers are claimed
     store.minted.update(identity["entity_id"] for identity in made["identities"])
     moved, survivors = {}, set()
 

@@ -33,7 +33,7 @@ always needs separate, explicit operator consent for the exact proven version.
 
 1. **Pin the starting point.** For interrupted work, [resume the revision](#resume-a-live-revision).
    Otherwise, in the [refining log](#shared-with-data-onboarding), identify
-   the source or kind, target, current approved Rules and Mapping
+   the source or entity type, target, current approved Rules and Mapping
    Document, the requested change, and the capture receipt manifest and
    reference pins. Reuse applicable findings and prior proof. For a new
    delivery, [compare first](../data-profiling/SKILL.md#compare-a-new-delivery).
@@ -166,12 +166,12 @@ proposed it by editing a workbook in a PR, capture the changed cells first.
    | Workbook change | Rules change |
    |---|---|
    | A row added to "Critical data elements" | Take the proposed `present@1` check and its measured counts through **change-quality**. If the decided disposition is `exception`, include its `quality_<id>` reason in `nonblocking_deferred_reasons`. |
-   | "Preferred sources" reordered | `defaults.sources` in the kind file |
-   | One field's winner changed ("Who wins each field") | `fields.<name>.sources` in the kind file, in the new order. Every other field keeps the default. A source left out is ignored for that field; say so. |
-   | A source added to a kind | Not the steward's decision: it needs the operator's ruling |
+   | "Preferred sources" reordered | `defaults.sources` in the entity type file |
+   | One field's winner changed ("Who wins each field") | `fields.<name>.sources` in the entity type file, in the new order. Every other field keeps the default. A source left out is ignored for that field; say so. |
+   | A source added to an entity type | Not the steward's decision: it needs the operator's ruling |
    | Source Record Key changed | A new Dataset Contract code; take new key semantics from [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs). |
    | A check or fix the engine cannot express | Record the capability gap and use the owning handoff above. |
-   | A new MDM field or kind | Use the approved field model for an existing kind. Route a new model decision to Data Modeling; a new kind requires an explicit operator decision. |
+   | A new MDM field or entity type | Use the approved field model for an existing entity type. Route a new model decision to Data Modeling; a new entity type requires an explicit operator decision. |
 
    Before a source order changes, measure it: data-profiling's
    `rank_sources.py` ("Rank several sources") gives each field's coverage,
@@ -248,9 +248,9 @@ counts look wrong, or **compare** lists drift handled by data-quality:
 
 For example: a waterfall pass, a name rule, or records waiting for review.
 1. Read `rules/merge/entity_types/<kind>.yaml` and `rules/merge/policy.yaml` (which
-   rules are on: those listed under `automatic_rules`). A word list two kinds'
-   rules read lives once in `rules/merge/lists.yaml`: a kind takes each shared
-   list its tests name, and the loader refuses a kind's own copy of one.
+   rules are on: those listed under `automatic_rules`). A word list two entity types'
+   rules read lives once in `rules/merge/lists.yaml`: an entity type takes each shared
+   list its tests name, and the loader refuses an entity type's own copy of one.
 2. Describe the change in plain words: what it would join, and what it
    must never join (parent and subsidiary, a registered agent's address,
    the same name in two places).
@@ -264,8 +264,8 @@ For example: a waterfall pass, a name rule, or records waiting for review.
 5. Update what a rule change moves, in the same branch: the whole policy's
    digest pinned as `policy_digest` in the mastering-records fixture under
    `tests/integration/fixtures/` (the failing test prints the new one), the
-   kind's Mapping Document (`rules mapdoc write`), and the policy layers in
-   `tests/support/policy_layers.py` when a kind they peel changes. The
+   entity type's Mapping Document (`rules mapdoc write`), and the policy layers in
+   `tests/support/policy_layers.py` when an entity type they peel changes. The
    installed-bundle test (`tests/engine/test_data_skill_bundle_postgres.py`)
    builds from the last commit, so it agrees only after the change is
    committed.
@@ -317,7 +317,7 @@ where the name is unique on both sides:
 **Merging masters that already exist.** Before proposing or building a rule that merges two masters, measure it
 read-only on the store, with the rule's exact tests:
 1. **Compare the source records' own values, in the rule's normalizer**, never the names the masters show. Look
-   identifiers up within the one kind: another kind may hold the same value.
+   identifiers up within the one entity type: another entity type may hold the same value.
 2. **Count every outcome**: merged, already one, refused by each identifier that takes one value, name differs, no
    evidence. The outcomes add up to the records read.
 3. **Read a random sample of names from each outcome** before giving the operator the choice. A count cannot show
@@ -345,10 +345,10 @@ Run `bezalel rules check --source <source>` for each affected source.
 A refusal stops this revision; use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
 and the owning tests for a changed Source Extract.
 
-For each affected source or kind, run
+For each affected source or entity type, run
 `bezalel rules mapdoc write --only <source-or-kind>` and
 `bezalel rules mapdoc check --only <source-or-kind>`. A field
-addition or removal can affect both the source and kind workbooks. Commit
+addition or removal can affect both the source and entity type workbooks. Commit
 the regenerated workbooks with the Rules. Use the
 [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog)
 to record agreement after review. Refusals or mismatches stop before proof.
@@ -370,7 +370,7 @@ A test of a source prepares with the keys the source itself declares for its
 test that dates its own records passes while a real load, using the declared
 keys, builds nothing; make the test fail first without the fix.
 
-A test that merges runs a policy with every kind it loads: each kind has its
+A test that merges runs a policy with every entity type it loads: each entity type has its
 `kinds` entry, with its field rules inside it, and the policy is registered
 through `register_policy`, which checks it. A policy handed straight to the
 merge skips that check and passes where the real load refuses.
@@ -403,7 +403,7 @@ Use Data Onboarding's [When a command is missing](../data-onboarding/SKILL.md#wh
   in each record's route digest). Renaming one of these alone leaves stored keys
   that nothing finds, or replays every record. Keep them, list them in the
   ticket, and rename them with the contract change that reloads the store.
-- Issued identifiers: those with an Identifier Contract in a kind file (today `cik`; GLEIF states `lei`).
+- Issued identifiers: those with an Identifier Contract in an entity type file (today `cik`; GLEIF states `lei`).
 
 
 ## Keep business catalog meaning aligned
