@@ -101,7 +101,14 @@ jobs:
 
       - name: Push to GHCR
         if: github.event_name != 'pull_request'
-        run: docker push "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}"
+        # GHCR refuses a layer at times ("unknown blob"); another try sends only the layers it does not hold.
+        run: |
+          for try in 1 2 3 4 5; do
+            docker push "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" && exit 0
+            echo "::warning::GHCR refused try ${try} of 5"
+            sleep $(( try * 10 ))
+          done
+          exit 1
 
       - name: Sign in to AWS
         id: aws

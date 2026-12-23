@@ -29,6 +29,9 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] Four files of a timing test leave the repository (2026-12-22 19:02 ET): #2955 committed them under `file:/`; they list 512 filings by accession number and
   folder paths of one machine, with no password, token or database address (searched by pattern). `.gitignore` names the folder, and
   `git ls-files` holds none. Cause: the test gave a `file://` address where a path was read, and `git add -A` took the folder it made
+- [x] The load's image reaches the registry (2026-12-22 19:16 ET): GHCR refused a layer ("unknown blob") in at least 7 of the last 100 image builds, on this
+  ticket's merge three times in a row, and the build gave up at the first refusal, so no load could start. The upload is tried up to five
+  times in one job; the step run with a stand-in `docker`: two refusals end in success at the third try, endless ones fail after five
 - [ ] The operator decides whether main's history is rewritten to drop those four files
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
