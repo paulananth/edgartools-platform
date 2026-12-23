@@ -25,6 +25,7 @@ Reset drops. Initialization creates. Neither starts a load.
 | Suspend, resume, restart and refresh inside an approved reset | No |
 | Restart outside a reset, any table removal, mirror drop | Yes |
 | Starting the load | The operator's request for it, after `READY` |
+| Rebuilding RDM alone | Yes: dropping the `rdm` schema and taking its table out of the mirror |
 
 RDM restore publishes the pinned codes under the standing approval in the
 approval record; it asks nothing new.
@@ -41,6 +42,7 @@ take the smallest step that fits.
 | Operator says | Do |
 | --- | --- |
 | "Clear for a fresh load" | This page from step 1 |
+| "Rebuild RDM" | [Rebuild RDM alone](#rebuild-rdm-alone) |
 | "Continue" | `$CLEAR status --run-id <id>`; run the next unfinished step |
 | "Sync tables to the mirror" | Inside a clear run: steps 6-7. Otherwise read the listing, run the add-only procedure in [Hosted mirroring](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror) and read back. Ask if the operator also means removals |
 | "Add new tables to the mirror" | That add-only procedure |
@@ -133,6 +135,24 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    (it adds the policy and writes nothing else). A load stops at once when this is missing.
    The load rechecks readiness in the loader image first and refreshes the mirror last. Report the load's actual status;
    initialization is not a load.
+
+## Rebuild RDM alone
+
+RDM is rebuilt from git without a reset: the other stores keep their rows and the mirror keeps running. No load runs and no Bookkeeping run is open.
+
+1. **Git holds everything.** Every published version the store holds matches its pin under `rules/reference/published/`. A version git does not hold
+   is lost by the drop: stop and ask. Copy the `rdm` tables to a private folder.
+2. **Mirror.** Take `rdm.published_code` out ([One mirrored table](../data-platform/HOSTED-MIRRORING.md#one-mirrored-table-is-made-again-at-the-source)).
+3. **Drop**, as the deployment login, in one transaction: each view of the `reference` schema, then the `rdm` schema with its objects.
+4. **Tables**, as the owner login, from a checkout with the rules assembled: `bezalel rdm init --runtime-role rdm_runtime`.
+5. **Hand over**, so the group owns the new schema: the data-platform skill's `provision_hosted_store.py --service <pg service>` (lists), then `--confirm`.
+6. **Codes**, as the loader: `scripts/dev/reload_rdm.py`.
+7. **Views**, as the deployment login: `bezalel rdm reference`.
+8. **Readers.** The drop takes the grants with it. Run the auto-ontology skill's `catalog-readers.py --config infra/catalog-sources.json
+   --owner-env <owner.env> --reader-env <catalog reader file>`: it keeps the password the file holds.
+9. **Mirror.** Add the table back and read the mirror back.
+10. **Read back** the version and code counts, the group's ownership of `rdm`, each reader's right to select every `reference` view, then the
+    [AutoOntology check](../auto-ontology/SKILL.md#check-a-running-auto-ontology) and the [feed](../auto-ontology/SKILL.md#feed-definitions-what-an-insight-claims) of `reference`.
 
 ## Rehearsal
 

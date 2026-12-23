@@ -16,4 +16,7 @@ invented systems of records".
 - [ ] Steward decisions and golden record ids live only in MDM: show the backup and a restore keep them, or say what a rebuild loses (database-administration)
 - [ ] The code sets' words are in RDM and in `reload_rdm.py`, which a rebuild reads: a test or check that the two agree
 - [ ] A hosted rebuild run again under the same run id stops at its first completed code set (a completed unit cannot move back): skip the report for a set already held
+- [x] The hosted RDM dropped and rebuilt from git on the operator's "Yes": 14 versions match their pins, 7,866 codes, mirror 101 tables replicating with 7,866 codes (read back on the store and in Snowflake) (2026-12-23 09:33 ET)
+- [ ] A hosted reset cannot drop `rdm` while the 14 `reference` views exist (`reset-hosted-tables.py` refuses an outside dependent), and `reinitialize-hosted-stores.sh` makes the views as the owner login, which may not write `reference`. Plan: one test that resets and initializes a store that has its views, then the script drops the views with `rdm` and makes them as the deployment login
+- [ ] `reinitialize-hosted-stores.sh` leaves the catalog reader without its grants on a recreated schema. Plan: the reset page's "Readers" step in the reset too, with the same test
 - [ ] Learning → skill: data-platform, "Before anything new is created"

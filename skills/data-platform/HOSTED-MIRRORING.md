@@ -137,6 +137,17 @@ Never a new mirror, rename or retire. The Snowflake driver comes with `uv sync -
 4. Plan: `jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' listing.json > mirrored.json`, then `uv run --no-sync python $EXPO/mirror_sql.py alter --mirrored mirrored.json --add-only`. Empty output means nothing to add: stop. `--add-only` refuses any removal; ask the operator if removals are meant. Show the `ALTER_MIRROR` text and the table sizes, and get the operator's approval.
 5. Apply: pipe the same `alter` command into `uv run --no-sync python $EXPO/mirror_run.py`.
 6. Read back: `mirror_sql.py status | mirror_run.py` must show `ACTIVE`; repeat step 3; `uv run --no-sync python $EXPO/mirror_sql.py readback --listing listing.json` must show exact membership with every table `REPLICATING`. A new table shows `SNAPSHOTTING` first: wait and read again. The listing can keep its old table count for several minutes after `ALTER_MIRROR` answers `Mirror altered`; read it again every five minutes, in a background watcher, until every recorded table shows. Then `uv run --no-sync python $EXPO/mirror_refresh.py`, and rerun the readiness gate (`MIRRORED`). If readback fails, set `verified: false` and keep loads off.
+### One mirrored table is made again at the source
+
+A table dropped and made again at the source is taken out of the mirror first and added back after, so the mirror stays running and copies that
+table alone. No suspend or restart. Both calls need the operator's words.
+
+1. Take it out, through `mirror_run.py`:
+   `CALL SNOWFLAKE.POSTGRES.ALTER_MIRROR(mirror_name => '<mirror>', refresh_interval => NULL, add_tables => NULL, remove_tables => ['<schema.table>']);`
+2. Change the source.
+3. Add it back with steps 3 to 6 of [Add a table](#add-a-table-to-the-existing-mirror). The listing lags an `ALTER_MIRROR` by a minute or so:
+   plan from a listing that no longer shows the table, or `alter` finds nothing to add.
+
 Working tables (the merge stage, reviews, decisions, lookups, progress) are never mirrored. Each mirrored table is a full copy
 kept current at the refresh interval, so its size is a cost: state every table's size in the plan. A table removal needs approval.
 
