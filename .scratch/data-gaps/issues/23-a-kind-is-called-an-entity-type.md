@@ -44,6 +44,8 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [x] `rules.mastering_policy`, `rules.rule_draft`, `rules.dataset_contract_version`, `bookkeeping.run_progress`,
   `bookkeeping.resource_lease`, `journal.journal_event`, `ncen_fund_master_fund`, `ncen_fund_feeder_fund` and
   `adv_custodian` (approved "Agreed"); contract tests and storage tests on PostgreSQL and MySQL pass (2026-12-23 13:12 ET)
+- [x] The seven renamed tables keep their load targets' names, by which a loaded file is recognised, so no file is
+  read again (contract tests, 2026-12-23 13:18 ET)
 - [ ] `fund_adviser_role` keeps its name: no better one is proposed
 - [ ] Learning → skill
 
@@ -64,9 +66,11 @@ since the Change Journal already holds its files. The mirror list changes under 
   `applied_schema_file`, its checksum last
 - [ ] 4. As owner, RDM: rename `level` to `code_hierarchy_level` with its constraints and trigger and the checksum on
   schema `rdm`, or rebuild RDM from git again
-- [ ] 4a. As owner, `control` and `config`: rename the Bookkeeping, Change Journal and Rules tables with their indexes
-  and constraints, and replace every stored function that names one (a rename does not change a function's text). The
-  Change Journal is never rebuilt: it is why loaded files are skipped. Update each store's recorded schema checksum
+- [ ] 4a. With no run open, as owner, `control` and `config`: rename the Bookkeeping and Rules tables with their
+  indexes and constraints, and the Change Journal's table keeping its index and constraint names. Replace every
+  Bookkeeping function that names a renamed table (`authority`, `claim_unit`, `finish`, `finish_expand`,
+  `finish_resource`, `release_unit`, `renew_unit`, `start_run`). Record the new checksum of each changed SQL file,
+  both of the Change Journal's. Read each table's row count before and after its store's init
 - [ ] 4b. As owner, silver: `adv_custody`, `ncen_fund_master` and `ncen_fund_feeder` in place, as in step 2
 - [ ] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install
 - [ ] 6. Deploy the image; register every silver spec that changed

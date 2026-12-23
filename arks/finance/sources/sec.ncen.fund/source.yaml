@@ -176,7 +176,7 @@ bookkeeping:
       extract: ncen_fund_exchange-csv.yaml
       silver:
         - {name: land_ncen_fund_exchange, land: {silver: ncen_fund_exchange, table: ncen_fund_exchange}}
-    ncen_fund_feeder_fund:
+    ncen_fund_feeder:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
@@ -211,7 +211,7 @@ bookkeeping:
       extract: ncen_fund_lending_indemnity_provider-csv.yaml
       silver:
         - {name: land_ncen_fund_lending_indemnity_provider, land: {silver: ncen_fund_lending_indemnity_provider, table: ncen_fund_lending_indemnity_provider}}
-    ncen_fund_master_fund:
+    ncen_fund_master:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
@@ -239,7 +239,7 @@ bookkeeping:
       extract: ncen_fund_rights_offering-csv.yaml
       silver:
         - {name: land_ncen_fund_rights_offering, land: {silver: ncen_fund_rights_offering, table: ncen_fund_rights_offering}}
-    ncen_fund_security:
+    ncen_fund_security_item:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}

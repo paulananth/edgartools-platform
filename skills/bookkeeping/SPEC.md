@@ -10,7 +10,7 @@ Examples.
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 The PostgreSQL control schema has exactly
-five tables: `pipeline_run`, `work_item`, `lease`, `checkpoint`, and
+five tables: `pipeline_run`, `work_item`, `resource_lease`, `run_progress`, and
 `journal_outbox`. Migration checksums live in a schema comment, so they do
 not add a sixth control table. No old history or checkpoints are imported.
 

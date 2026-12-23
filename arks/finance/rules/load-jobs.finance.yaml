@@ -347,22 +347,22 @@ subpipelines:
   attempts: 3
 - name: adv-private-fund-primary-adviser-ia
   source: iapd.adv.fund
-  target: private_fund_primary_adviser_ia
+  target: fund_adviser_listed_17b_ia
   minutes: 30
   attempts: 3
 - name: adv-private-fund-primary-adviser-era
   source: iapd.adv.fund
-  target: private_fund_primary_adviser_era
+  target: fund_adviser_listed_17b_era
   minutes: 30
   attempts: 3
 - name: adv-private-fund-other-adviser-ia
   source: iapd.adv.fund
-  target: private_fund_other_adviser_ia
+  target: fund_adviser_listed_18b_ia
   minutes: 30
   attempts: 3
 - name: adv-private-fund-other-adviser-era
   source: iapd.adv.fund
-  target: private_fund_other_adviser_era
+  target: fund_adviser_listed_18b_era
   minutes: 30
   attempts: 3
 - name: adv-fund-offering-file-ia
@@ -507,7 +507,7 @@ subpipelines:
   attempts: 3
 - name: ncen-fund-feeder-fund-silver
   source: sec.ncen.fund
-  target: ncen_fund_feeder_fund
+  target: ncen_fund_feeder
   minutes: 30
   attempts: 3
 - name: ncen-fund-foreign-investment-silver
@@ -532,7 +532,7 @@ subpipelines:
   attempts: 3
 - name: ncen-fund-master-fund-silver
   source: sec.ncen.fund
-  target: ncen_fund_master_fund
+  target: ncen_fund_master
   minutes: 30
   attempts: 3
 - name: ncen-fund-pricing-service-silver
@@ -552,7 +552,7 @@ subpipelines:
   attempts: 3
 - name: ncen-fund-security-silver
   source: sec.ncen.fund
-  target: ncen_fund_security
+  target: ncen_fund_security_item
   minutes: 30
   attempts: 3
 - name: ncen-fund-security-lending-silver
