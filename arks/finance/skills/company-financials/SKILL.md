@@ -207,22 +207,19 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   (zero-padded) in others (262 and 105 of the cohort). `integer` reads both as
   one bigint; never key on its spelling.
 - **Any other shape refuses the file, never drops it**: document assertions
-  require facts, each taxonomy and each concept's `units` to be objects, and a
-  CIK wherever there are facts. A filer with no facts (an empty object) lands
+  require facts and a CIK wherever there are facts, and `company_fact`'s
+  `nest` refuses a taxonomy or a concept's `units` that is not an object. A filer with no facts (an empty object) lands
   nothing.
-- **One table per taxonomy**, `each.entries` on `facts.<taxonomy>`: one row per
-  concept with its key, and its `units` kept whole as one value (label and
-  description). The facts themselves are `company_fact`'s rows, flattened by
-  `nest`: taxonomy, concept and unit carried onto each fact.
-- **A taxonomy with no table refuses the file**: a `taxonomies` table looks each
-  key up in a frozen reference list with `on_missing: error`. Never drop one
-  silently; add its table.
+- **No list of taxonomies**: `company_fact` walks every taxonomy the file holds with
+  `nest`, carrying taxonomy, concept and unit onto each fact, so a new SEC
+  taxonomy loads with no change (operator, 2026-12-22: "adding new taxonomy should
+  not need a pr"). Only a wrong shape refuses a file.
 - **A concept with no facts** lands and flattens to nothing.
 - **A number beyond exact 64-bit** is kept as exact text: declare
-  `big_numbers: text` on the `units` value. Never round it; without the option the file is
+  `big_numbers: text` on the figure (`reported_amount`). Never round it; without the option the file is
   refused (`value_number_range`). With it, all 368 captured files read.
 - **Every decimal figure is a big decimal**: declare `decimals: text` on the
-  `units` value too, so a figure with a decimal point reaches
+  figure too, so one with a decimal point reaches
   silver as its exact filed digits, never through a float. No decimal figure captured loses a
   digit through a float today; the rule holds anyway.
 
