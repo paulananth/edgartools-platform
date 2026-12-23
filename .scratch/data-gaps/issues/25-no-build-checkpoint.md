@@ -11,6 +11,6 @@ Cost: a finish with nothing new now builds the links in full (about 7 minutes on
 ## Checklist
 
 - [x] No code, schema or grant of the table; contract, architecture and set-aside and links tests pass (2026-12-23 11:32 ET)
-- [ ] The table dropped from the hosted store and the shared local store by the owner login, with no load running
+- [ ] The table dropped from the hosted store and the shared local store by the owner login, after the new image is promoted (the old one reads the table and its `silver init` makes it), with no load running; the same for each worktree on the shared local store
 - [ ] AutoOntology synced: no such table
-- [ ] Learning → skill
+- [x] Learning → skill: HOSTED-LOADS no longer describes a skip (2026-12-23 11:36 ET)
