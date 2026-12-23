@@ -140,6 +140,17 @@ Never a new mirror, rename or retire. The Snowflake driver comes with `uv sync -
 Working tables (the merge stage, reviews, decisions, lookups, progress) are never mirrored. Each mirrored table is a full copy
 kept current at the refresh interval, so its size is a cost: state every table's size in the plan. A table removal needs approval.
 
+### One mirrored table is made again at the source
+
+A table dropped and made again at the source is taken out of the mirror first and added back after, so the mirror stays running and copies that
+table alone. No suspend or restart. Both calls need the operator's words.
+
+1. Take it out, through `mirror_run.py`:
+   `CALL SNOWFLAKE.POSTGRES.ALTER_MIRROR(mirror_name => '<mirror>', refresh_interval => NULL, add_tables => NULL, remove_tables => ['<schema.table>']);`
+2. Change the source.
+3. Add it back with steps 3 to 6 of [Add a table](#add-a-table-to-the-existing-mirror). The listing lags an `ALTER_MIRROR` by a minute or so:
+   plan from a listing that no longer shows the table, or `alter` finds nothing to add.
+
 **Plan the mirrors from the read list, never table by table.** Group the read tables by the database that holds them:
 each database is one mirror, and each schema keeps its name in the target. Read the instance's publication limit and the
 publications already held; when the databases to mirror outnumber the free publications, the answer is the store layout
