@@ -283,3 +283,9 @@ A load writes each bundle's prepared files in a folder of its own, `<manifest ro
 them once the bundle's run is verified complete. A run that stopped keeps its files, so a later load on the same disk finishes it. A load that
 does not find a run's files (another machine, or a task that has ended) names the run, leaves it and loads its documents again. Leaving a run
 does not stop it: load no source and target another machine is loading. A forced load's restarted subpipeline prepares every document again. Files kept with nothing that refers to them fill the disk until the load machine's disk is full.
+
+**A load that succeeds cleans up** (`infra/load-pipeline/clean.sh`, run by `load.sh`): it removes the extract cache, the preparation readings,
+each verified bundle's files and the unused loader images. It keeps the run documents, each run's check counts, a preparation's cached answer and
+a stopped run's bundle. **Then look for debris:** measure the manifest folder. For anything large that is left, find what writes it and what reads
+it. What nothing reads goes into `clean.sh`, with a test; never remove it by hand only, or the next load leaves it again. The captured source
+files are not debris.
