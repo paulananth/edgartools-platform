@@ -13,6 +13,7 @@ its order after a load and its approval are in
 wastes"). Before any change, design or step, run it through [the seven
 wastes](skills/data-platform/SKILL.md#the-seven-wastes) and build the simplest thing that does the job: no layer,
 option, abstraction or check that today's need does not ask for.
+Anything new is also asked [what a rebuild would lose or hold twice](skills/data-platform/SKILL.md#before-anything-new-is-created).
 
 ## What belongs in this file (operator, 2026-10-28)
 
