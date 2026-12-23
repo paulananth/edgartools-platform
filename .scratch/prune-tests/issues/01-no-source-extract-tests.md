@@ -11,7 +11,7 @@ with its bounds, checks and publication) goes. A test that goes on to combine, p
 silver or Bookkeeping, or reads an earlier step's output, stays.
 
 Removed: 222 Python tests (217 in tests/engine, 4 in tests/integration, 1 in tests/silver_storage) and
-219 Rust tests of the source engine (302 before, 83 after).
+219 Rust tests of the source engine (284 before, 65 after).
 
 Tautological database tests removed, three: a landing test that compared two fakes' output; a migration list
 compared with the folder it is read from (the literal list is asserted in test_mdm_schema_comments); two
@@ -19,9 +19,9 @@ hand-written test lists compared with each other.
 
 - [x] Remove the source-extract tests and the sample files only they read (counts above, by `git grep`) (2026-12-23 18:16 ET)
 - [x] Keep the tests that reach past the extract; move the sample data they borrow to tests/support (engine folder run) (2026-12-23 18:16 ET)
-- [x] Remove the tautological database tests (2026-12-23 18:16 ET)
+- [x] Remove the tautological database tests; integration and silver runs pass without them (2026-12-23 18:16 ET)
 - [x] Contracts, architecture, integration, storage, silver and cargo tests pass locally (2026-12-23 18:16 ET)
-- [ ] Packaging tests pass on the commit
-- [ ] Review: Standards, Spec, GoF
+- [x] Packaging tests pass on the commit: 347 passed (tests/engine with the installed-package files) (2026-12-23 18:24 ET)
+- [x] Review: Standards, Spec, GoF (risky-reviewer); findings fixed, the source.read safety tests stay removed as source-extract tests (2026-12-23 18:24 ET)
 - [ ] CI green, merged
 - [x] Learning → skill: testing, "Writing a test": write no source-extract test; one line in CLAUDE.md (2026-12-23 18:16 ET)

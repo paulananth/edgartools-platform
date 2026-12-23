@@ -19,10 +19,6 @@ def company_row(context=CONTEXT, **filed):
     return sec_rows.company_row(context, **filed)
 
 
-def filing_row(accession, context=CONTEXT, **filed):
-    return sec_rows.filing_row(accession, context, **filed)
-
-
 def test_receipt_bound_main_read_combine_prepare_and_repeat(tmp_path):
     store = Artifacts()
     payload = {'name': 'Example', 'addresses': {'business': {'stateOrCountry': 'DE'}},
