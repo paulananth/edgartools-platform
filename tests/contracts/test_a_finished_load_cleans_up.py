@@ -13,8 +13,8 @@ STUBS = {
     "caffeinate": ":",
     "docker": '''echo "docker $* bundles=$(find "$MANIFESTS_AT" -name "bundle-*" | wc -l | tr -d ' ')" >> "$CALLS"
 case "$*" in
-  *"-e LOAD_LIMITS "*"-v $LOGS:$LOGS:ro "*--lane-count*) grep -oE '"lanes": [0-9]+' "$LOAD_LIMITS" | grep -oE '[0-9]+' || echo 1 ;;
-  *--lane-count*) echo 1 ;;
+  *--lane-count*)
+    if [[ "$*" == *"-e LOAD_LIMITS "* && "$*" == *"-v $LOGS:$LOGS"* ]]; then grep -oE '"lanes": [0-9]+' "$LOAD_LIMITS" | grep -oE '[0-9]+' || echo 1; else echo 1; fi ;;
   "image ls"*) echo old:loader-sha-1; echo new:loader-sha-2 ;;
   "image rm new:loader-sha-2") echo "in use" >&2; exit 1 ;;
   *--clean-stopped*) exit "$STOPPED" ;;
