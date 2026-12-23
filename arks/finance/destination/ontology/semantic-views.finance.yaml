@@ -10,6 +10,8 @@ ai_context:
     - Show names, never identifiers in their place; never show a CUSIP
       - company, fund, adviser: mdm.golden_record_identifier i (i.namespace 'cik', or 'sec_series_id' with a fund's series_id, i.value) or silver.master_binding b (b.master_id) gives entity_id; JOIN mdm.golden_record a ON a.entity_id = that; JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = a.kind; name = JSON_VALUE(m.body, '$.fields.name.value')
       - never read a name from mdm.source_record, nor from a without m: empty or repeated
+      - a fund is named by its series_id's master ('sec_series_id'), never by its cik (that is its trust) nor by a fund_name or series_name column of a silver.ncen_ table (they miss funds)
+      - an answer lists names, never a series_id, fund_id or master_id
       - code: its label from the code set's reference view, e.g. reference.ref_iso_4217_currencies
     - Rows with no name
       - ranking or list: join the master before ORDER BY and LIMIT, keep named rows only, say how many had none
