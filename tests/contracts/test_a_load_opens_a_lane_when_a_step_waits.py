@@ -168,9 +168,9 @@ def test_every_lane_of_a_forced_load_has_its_one_time_and_the_next_load_has_none
             return 0
     slots = activity_worker.Slots(lambda opened, lane: True, every=0)
     for force in (True, False):
-        for task in ({"action": "lanes", "force": force}, {"action": "lane", "lane": "1", "force": force}):
+        for task in ({"action": "lanes", "force": True}, {"action": "begin", "steps": ["ward-1"], "force": force}, {"action": "lane", "lane": "1", "force": force}):
             activity_worker.run_task(Client(), "token", task, Lane, slots=slots)
-    assert times == ["2026-12-21T17:00:00+00:00"] * 2 + [None] * 2
+    assert times == ["2026-12-21T17:00:00+00:00"] * 4 + [None] * 2
 
 
 def test_a_slot_whose_lane_ended_is_no_longer_counted_open():

@@ -1155,7 +1155,7 @@ def percent_done(text: str) -> float | None:
         return None
     at, total = map(int, inputs[-1]) if inputs else (1, 1)
     over = re.search(r"^Done: ", re.split(r"^Input \d+/\d+: .*$", text, flags=re.M)[-1], re.M)
-    within = 1.0 if over else progress[0] / progress[1] if progress else 0.0
+    within = 1.0 if over else min(1.0, progress[0] / progress[1]) if progress else 0.0  # a run finished first also counts its bundle
     return 100 * (at - 1 + within) / total
 
 
@@ -1600,7 +1600,7 @@ def status_lines(snapshot: dict) -> list[str]:
         shown = (f"bundles {progress[0]} of {progress[1]}" + (f", about {left:.0f} min left" if left else "")
                  if progress and progress[1] > 1 else "one document, so its log shows no progress; the database does")
         if row["percent_done"] is not None:
-            shown = f"{row['percent_done']:.0f}% of its deliveries done, at {shown}"
+            shown = f"{row['percent_done']:.0f}% of its deliveries done" + (f", at {shown}" if progress and progress[1] > 1 else "")
         use = f"{row['processes']} processes, {row['cpu']:.0f}% CPU, {row['memory_mb']:,.0f} MB"
         lines.append(f"  {row['name']} (lane {row['lane']}, attempt {row['attempt']}, {row['workers']} workers): {row['elapsed']:.0f} min of {row['bound']}; "
                      f"{shown}; {use}; wrote {wrote}; log {row['log_age']:.0f} min old; "

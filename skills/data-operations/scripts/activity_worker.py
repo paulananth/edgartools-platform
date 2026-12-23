@@ -140,6 +140,8 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
     except ValueError as refused:
         client.send_task_failure(taskToken=token, error="BadInput", cause=str(refused))
         return -1
+    if task.get("action") == "begin":
+        begin_as_one(task, slots)
     slot = slots if task.get("action") == "lane" and not task.get("prerequisites") else None
     if slot:
         opens = wait_to_open(client, token, task["lane"], slot, every)
