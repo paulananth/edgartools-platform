@@ -177,8 +177,8 @@ configuration, and the spec's generated fact gives way to it. Each dimension a l
 carries what these views read ([HOSTED-MIRRORING](../data-platform/HOSTED-MIRRORING.md)).
 
 **RDM publishes one view per code set.** Every code set RDM has published (each folder of `rules/reference/published/`)
-gets its own Gold view, `ref_<code set>`, of that code set's codes, made from that list over the mirrored
-`rdm.published_code`, never written by hand. A reader names the code set it means and never filters a mixed table by
+gets its own Gold view, `ref_<code set>`, of that code set's codes, made from that list over RDM's mirrored
+published codes, never written by hand. A reader names the code set it means and never filters a mixed table by
 `code_set`. **A code set keeps exactly one version** (version 1.0: git holds what came before): its folder holds one
 version, and the view selects that version by name, so no other row can reach it. A new version replaces the old
 folder in the change that publishes it; a retired code set loses its folder, and its view goes with it. The views
@@ -188,7 +188,7 @@ one it replaces, in one transaction (the RDM spec, section 3). A code set view's
 `to_set`, never by position, and build a fixture in the published shape, or it passes on a shape Gold never reads.
 
 **The store renders the same list.** `bezalel rdm reference` makes one view per published code set in the `reference`
-schema beside RDM, with the same names and columns, over `rdm.published_code`. A publish keeps one version of a code set
+schema beside RDM, with the same names and columns, over RDM's published codes. A publish keeps one version of a code set
 there, so a view follows each publish; run the command again when a code set is added or retired. A view that stays is
 replaced in place, so its grants stay. The login that sets up RDM runs it; on a store whose schemas a group owns, the owner
 makes the schema once, provisioning hands it to the group, and the deployment login runs it from then on. A reader that is
@@ -347,27 +347,10 @@ The Gold generator writes the views and the dbt tests of every link (the data-qu
 load: the views read the mirror, which carries each load's writes. Gold is proved by a read-back, not by the build's word:
 every view the render names exists and every link test passes, or a test still failing declares its measured share.
 
-| Silver grain | Fact on the bus | Why it is its own fact |
-|---|---|---|
-| `company_fact`: one row per filed fact (company, taxonomy, concept, unit, period, filing). `sources/sec.company-facts/silver-company-fact.yaml` | Transaction fact. Every filed copy stays. | The event grain. Line items and measures are built from it and do not replace it. |
-| `company_line_item`: one row per company, line item and fiscal year. | Periodic snapshot. | Latest-filed standard line item. A different grain from the filed fact, and a different grain from a registration page's stated lines. Definitions stay in the domain ark's financials skill. |
-| `company_line_item_input`: one row per company, line item, fiscal year and input number. | Child of `company_line_item`. | The terms a computed figure was made from, or the cover-page count at its date. |
-| `company_measure`: one row per company, measure, fiscal year and window. | Periodic snapshot. | A measure over the line items, including a multi-year window. Semi-additive: one period at a time. |
-| `company_measure_input`: one row per company, measure, fiscal year, window, role and part. | Child of `company_measure`. | The figures a measure read. |
-| `relationship`: one row per relationship and period start. Rebuilt (`load_mode: snapshot`). `rules/silver/silver-relationship.yaml` | Factless bridge. | The link and its period. Parent, adviser or issuer attributes stay on the masters. A holding fact does not grow a parent column. |
-| `relationship_evidence` (one row per link and assertion) and `relationship_path` (one row per calculated period and step). | Children of `relationship`. | The stored records that state a link, and the chain a calculated link walked. |
-| `thirteenf_holding`: one row per accession and holding index. Append. Manager, report period and filing date live on `thirteenf_filing` (one row per accession and manager, also append). | Transaction fact of a reported position. An amendment is a new accession, so two filings of one quarter stay two rows. | A periodic snapshot (one row per manager, instrument and report date) is a further fact, and only when a requirement says which amendment wins. Join to the filing on the key that keeps one filing row per holding. The filing grain includes the manager, so an accession shared by two managers multiplies holdings when the join is the accession alone. CUSIP stays the link key; the class title and the FIGI stay on the Security dimension through the CUSIP's master. |
-| `nport_holding`: one row per accession and holding id. Append. | Transaction fact of its own. | A fund holding (series, registrant, Security). The value currency stays on the row. A manager's 13F position is a different grain and a different question; the two facts share the Security dimension and are not stacked into one table. |
-| `insider_position`: one row per accession, table and line. Append. `line_table` is transaction or holding, derivative or not. | Two transaction facts when both questions exist: the trade lines, and the lines that state a position. | Both are filed rows. Collapsing the position lines to one row per holder and date is a further snapshot, with the same amendment rule as a 13F position. The Security link is not on the row: the form names a class in words. |
-| `insider_reporting_owner`: one row per accession and reporting owner. | Factless fact at the owner grain. | A joint filing names each owner once and the lines once. Joining owners to lines on the accession multiplies the lines. Keep the two facts until a source pairs a line to an owner. |
-| `adv_custodian`: one row per filing and custody row. | Transaction fact of the reported amount. | The amount is the row's own measure. Adviser and custodian attributes stay on the Company dimension through the two master ids. The latest filing is a query over this fact, or a later snapshot, not a second copy of the amount. |
-| `registration_offering`: one row per accession. | Transaction fact of the cover terms stated on that report. | An accumulating snapshot waits until a requirement names the milestones of the offering. |
-| `registration_balance_sheet_line`, `registration_income_statement_line` and `registration_cash_flow_line`: one row per accession, table, row and number cell. | Transaction fact of the figures that page states. | Not `company_line_item`. One is a page in a registration report; the other is a fiscal-year line item rebuilt from filed facts. |
+Each silver grain's fact, and why it is its own fact, is the ark's `destination/gold-grain.md`. A wide table that
+places a yearly snapshot beside a transaction, or an activity stream that appends both, mixes two grains: each stays a fact.
 
 A type 2 Company dimension is the current Company until a requirement asks
 for the name as of a past business date. Aliases and non-surviving values
 already live on the Company master.
 
-A wide table that places `company_measure` beside `thirteenf_holding`, or an
-activity stream that appends both, mixes a fiscal-year snapshot with a
-holding event. Each stays a fact.

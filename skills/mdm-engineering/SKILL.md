@@ -272,7 +272,7 @@ prepared statement whose plan was chosen for a different list size.
 
 **Build a derived table only for a named reader.** Before a load or its finish builds one, name what reads it, and read the
 store's own statistics to see that it does. A table no load, view or question reads costs every load its time and its space.
-A master is found by name through AutoOntology and by identifier through `golden_record_identifier`. In a load only the
+A master is found by name through AutoOntology and by identifier through the golden record's identifiers. In a load only the
 source extract and the merge read the rules; a silver table's writer reads its own spec. Code builds a rules file's name as it runs (`<member>-<format>.yaml`), so a search for the
 name does not show it unread: take it away and run every test CI runs.
 

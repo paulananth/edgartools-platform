@@ -10,14 +10,14 @@ Examples.
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 The PostgreSQL control schema has exactly
-five tables: `pipeline_run`, `work_item`, `resource_lease`, `run_progress`, and
-`journal_outbox`. Migration checksums live in a schema comment, so they do
+five tables (`bezalel/bookkeeping/clean/migrations/schema.sql`): runs, work items, resource leases, run
+progress and the journal outbox. Migration checksums live in a schema comment, so they do
 not add a sixth control table. No old history or checkpoints are imported.
 
 Runtime may read the tables and execute bounded control functions. It may
 not change tables directly, create schema objects, or compact records.
 Migration checks inherited privileges as well as explicit grants. An
-shared Change Journal has an append-only `journal.journal_event`, which is not another
+shared Change Journal has an append-only event table, which is not another
 Bookkeeping root run.
 
 The interface is the task protocol (mastering to-do 20a). `Bookkeeping.start`
@@ -38,7 +38,7 @@ source or operation name.
   `input.hash` and `output.receipt` (the bytes it can read) and the run checks
   `manifest.hash`, `work.accounting` and `journal.delivered`. An accepted
   report moves the unit from `running` to `verified`. The first of a profile
-  in a run pins that profile's runtime digest (`pipeline_run.runtimes`); a
+  in a run pins that profile's runtime digest on the run; a
   different runtime later is refused.
 - **Issuers:** each profile has a worker role (`bk_worker_<profile>`), granted
   with `bookkeeping grant-profile`. Only a login of that role claims, renews

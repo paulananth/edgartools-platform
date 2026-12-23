@@ -255,7 +255,7 @@ them, whether or not a term carries the column; each term of that table alone (t
 inside a term that spans several tables, whose own description stays.
 
 **The reference views are fed from RDM** (`feed --schema reference`, with a login that reads RDM sourced): each view's description is
-its code set's name, definition and authority in `rdm.code_set`, and each column's is RDM's own column comment. A code set RDM does
+its code set's name, definition and authority as RDM holds them, and each column's is RDM's own column comment. A code set RDM does
 not describe stops the feed; the fix is in RDM and in what rebuilds it, never text typed into AutoOntology or kept beside the feed.
 
 **What it leaves alone:** a table that is not Certified, the MDM

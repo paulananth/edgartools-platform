@@ -70,7 +70,7 @@ processed.** The registered rules (the merge rules and the Dataset Contracts und
 config database's `rules` schema, beside `rules_used`, and the merge reads them there by digest (a policy by its digest, a
 contract by its reading number, which is hashed into every record id, so the registry is kept whole); run evidence and build
 records live in `bookkeeping`. The data database keeps its golden records, reference codes and silver rows, the merge's working
-tables, and the merge's progress per file (`merged_file`, `merged_file_source`), since a file is marked merged in the same
+tables, and the merge's progress per file, since a file is marked merged in the same
 transaction that writes its masters. One init stamp records the data database's schema; it keeps no migration history. A table
 nothing reads or writes is deleted from init with its code, never kept empty.
 
@@ -84,7 +84,7 @@ configuration stays apart from both, so a reset of the data or the control datab
 | Owner | `owner.env` | the instance's administrator | roles and databases: provisioning, `bookkeeping grant-profile`, resetting databases (and the `init` of the stores a reset empties), role guards |
 | Loader | `worker.env` | `edgar_loader`, a member of every store's runtime role | `load` and the workers; it can create nothing |
 | Governance | `governance.env` | `governance`, a member of the MDM and Rules governance roles | registering and activating rules |
-| Rules deployer | `rules-deployer.env` | `rules_deployer`, a member of `rules_policy_deployer` on the config database alone: `SELECT` and `INSERT` on `rules.mastering_policy`, nothing else | `rules deploy`, the one way a merge rule reaches a run |
+| Rules deployer | `rules-deployer.env` | `rules_deployer`, a member of `rules_policy_deployer` on the config database alone: `SELECT` and `INSERT` on the merge rules registry, nothing else | `rules deploy`, the one way a merge rule reaches a run |
 | Deployer | `deployer.env` | `deployer`, which acts as `store_owner`, the owner of every store schema and object; it makes no role and no database. The same identity in Snowflake is the deployer service user, with its own key-pair settings (aws-snowflake-operations) | every database deployment: `init` of a store, `silver register`, `deploy-silver.sh` |
 | Reader | `reader.env` | `ops_reader` (`pg_monitor` and `SELECT` on every table of every store, never a write) | production support, monitoring, profiling, the access audit |
 
@@ -105,8 +105,7 @@ For load profiling, `quality` reads MDM, `progress`, `failures` and `steps`
 read Bookkeeping, and `sample` uses the profiling login's `pg_stat_activity`
 access.
 
-Rules commands use the restricted `rules_agent` login, which also reads the registry (`rules.mastering_policy`,
-`rules.dataset_contract_version`); registering rules (`rules register`) uses the governance login, a member of
+Rules commands use the restricted `rules_agent` login, which also reads the registry (`bezalel/rules/db.py`); registering rules (`rules register`) uses the governance login, a member of
 `rules_governance`, which `rules init --registrar-role rules_governance` lets add to the registry. Silver landing
 uses its runtime connection and the MDM runtime connection to resolve master
 IDs. Each profile grants its worker duty to `bookkeeping_runtime`. After `provision_hosted_store.py --loader --retire`, every load logs in as

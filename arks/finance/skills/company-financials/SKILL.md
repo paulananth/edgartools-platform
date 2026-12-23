@@ -15,8 +15,10 @@ measure computed from it?**
 
 ## Status of each rule
 
-Every rule here is **live**: built in silver (`company_fact`, `company_line_item`,
-`company_measure`) and proved by the cohort proof, which the operator
+The tables named below in words are declared by the `silver-*.yaml` specs of `sources/sec.company-facts/`.
+
+Every rule here is **live**: built in silver (the filed fact table, the line item table,
+The measure table) and proved by the cohort proof, which the operator
 accepted. The proof ran the installed
 commands over 368 filers once, with its final checks: every filed line item equal
 to a fact of its filing, every measure's inputs stored line items, no empty value
@@ -39,7 +41,7 @@ proof is live only once its own change is proved
 
 - **A figure comes from a financial report, never a proxy or information statement** (any form of Schedule 14A or 14C). Its
   pay table repeats net income, often in millions and unscaled, and it is filed after the annual report, so as the latest copy
-  it would replace the audited figure. `company_fact` keeps its facts; the line-item build reads none.
+  it would replace the audited figure. The filed fact table keeps its facts; the line-item build reads none.
 - **Every filed copy is kept; the latest is the default**. Silver keeps each filed figure, as of its
   period (start, end) and as at its filing (filed date, accession number). Measures use
   the latest-filed copy; the first-reported figure can be read back from the kept copies.
@@ -49,7 +51,7 @@ proof is live only once its own change is proved
   it is often missing, wrong or inverted. The ratios, the tolerance, the least restated counts and the days a filed
   ratio may follow are `sources/sec.company-facts/splits.yaml`; change them there, never in code. A copy filed before a split is multiplied (a count) or divided (a
   per-share figure) by the ratios of every split filed after it, by the copy's filing date, never the period's;
-  currency totals are never adjusted. The filed figure stays in `company_fact`, found by the line item's filing and
+  currency totals are never adjusted. The filed figure stays in the filed fact table, found by the line item's filing and
   concept; the ratio is `stock_split`'s.
 - **A year is keyed on the period's end date**, by Compustat's FYEAR: a year ending June to December is that calendar year's,
   one ending January to May the previous year's, so a 52/53-week year ending on
@@ -89,13 +91,13 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   − NCI net income; parent equity = equity including NCI − `MinorityInterest`;
   gross profit = revenue − cost of revenue; liabilities from liabilities and
   equity; total debt from its parts) only where research 01 lists them, each
-  value marked `computed`, its terms rows of `company_line_item_input`.
+  value marked `computed`, its terms rows of the line item input table.
 - **Revenue keeps the standard order** (`Revenues` first), with a data-quality
   rule that flags a period where the chosen revenue is smaller than another
   revenue total filed for it (another unflagged concept of its list, same
   unit: never an industry kind), for a steward. Never a silent switch to the larger total.
 - **A figure far out of the scale of its own years is flagged, never changed**: 500 times or more both nearest years, or a
-  500th or less of both (`out_of_scale` in `company_line_item`'s spec). It is mostly a filer's unit slip, K or KK times out, and it
+  500th or less of both (`out_of_scale` in the line item table's spec). It is mostly a filer's unit slip, K or KK times out, and it
   lands as filed. Share counts lead the flags, so read a per-share figure of a flagged year against the report first.
 - **A lender's total debt can leave out its consolidated trusts' debt.** The standard counts it (research 02, section 2), but a
   report that gives it only by dimension puts none in company facts, so the series breaks and no order of concepts mends it. Judge such
@@ -115,9 +117,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   needs it. Analyses
   read the line items (labelled by the code set) and the measures.
 - **The map is rules configuration, and so is the build**: a reviewed YAML file beside the source names each line
-  item, its concepts in order, any computed fallback and its flag. `company_line_item`'s spec declares the build that
+  item, its concepts in order, any computed fallback and its flag. The line item table's spec declares the build that
   reads those tables as they are (`from: {file, at}`) and the facts and splits it reads; the engine evaluates it one
-  company at a time, and `company_line_item_input` takes the same steps (`steps_of`) with its own select. A change to
+  company at a time, and the line item input table takes the same steps (`steps_of`) with its own select. A change to
   the map is a change to the build: registering it names every company, and the next build chooses again. The
   spec's `refusals` check the map whenever the rules are checked: a period other than RDM `financial-line-items`' (the
   build reads the pinned code set), a name, a taxonomy, a position, a flag or `as_of` that breaks a rule of the map
@@ -145,7 +147,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 ## Measures (decided)
 
 - **Stored, built from silver**: one row per company, measure, fiscal year and window, carrying
-  the definition's version, its inputs rows of `company_measure_input`; definitions are rules configuration;
+  the definition's version, its inputs rows of the measure input table; definitions are rules configuration;
   raw ratios, no truncation or smoothing.
 - **Returns in both forms**: ROE, ROA and ROIC on
   the average of start and end balance (WRDS) and on the beginning balance
@@ -169,9 +171,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **Proved** per measure and per null reason against the hand-computed answer key
   (`.scratch/company-financials/answer-key/`).
 - **Built by its spec over the line items**: `measures.yaml` names each
-  ratio, return and growth series, read by `company_measure`'s spec as values; the
-  engine evaluates the build one company at a time over `company_line_item`, and
-  reads `company_fact` only to find a year that holds two annual periods. What
+  ratio, return and growth series, read by the measure table's spec as values; the
+  engine evaluates the build one company at a time over the line item table, and
+  reads the filed fact table only to find a year that holds two annual periods. What
   `measures.yaml` and `line-items.yaml` may hold is the specs' refusals. Every
   figure is exact: compared with SQL, a quotient of a large value can differ at
   the tenth place, because PostgreSQL's division keeps fewer places; the engine's
@@ -200,17 +202,17 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 - **Configured reading only**: a
   source-extract contract, no Python custom step. It is
-  `sources/sec.company-facts/facts.yaml`. Its `company_fact`
+  `sources/sec.company-facts/facts.yaml`. Its the filed fact table
   table gives one row per filed fact through the engine's generic `nest`
-  iteration, the rows silver's `company_fact` lands.
+  iteration, the rows silver's the filed fact table lands.
 - **The filer's CIK is filed two ways**: a JSON number in some files, digit text
   (zero-padded) in others (262 and 105 of the cohort). `integer` reads both as
   one bigint; never key on its spelling.
 - **A wrong shape of what is read refuses the file, never drops it**: document assertions
-  require facts and a CIK wherever there are facts, and `company_fact`'s
+  require facts and a CIK wherever there are facts, and the filed fact table's
   `nest` refuses a taxonomy or a concept's `units` that is not an object. A filer with no facts (an empty object) lands
   nothing.
-- **No list of taxonomies**: `company_fact` walks every taxonomy the file holds with
+- **No list of taxonomies**: the filed fact table walks every taxonomy the file holds with
   `nest`, carrying taxonomy, concept and unit onto each fact, so a new SEC
   taxonomy loads with no change (operator, 2026-12-22: "adding new taxonomy should
   not need a pr"). Only a wrong shape refuses a file.
@@ -245,14 +247,14 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 ## Silver tables and their review (decided)
 
-- **Five tables**: `company_fact` (every filed fact, append, keyed on the
-  measured eight columns), `company_line_item` and `company_measure` (each built
+- **Five tables**: the filed fact table (every filed fact, append, keyed on the
+  measured eight columns), the line item table and the measure table (each built
   by its spec's build), each with an input table built from the same steps
-  (`company_line_item_input`, `company_measure_input`), one row per term or figure
+  (the line item input table, the measure input table), one row per term or figure
   read. No silver column holds JSON: a list is a child table, a fixed set of
-  words is columns. `company_line_item` holds one row per company, line item and
+  words is columns. The line item table holds one row per company, line item and
   fiscal year, the latest copy, so CAGR is a plain join on `fiscal_year`; every
-  filed copy stays in `company_fact` (one system of record).
+  filed copy stays in the filed fact table (one system of record).
 - **Review every ruling before a spec or a build**: each ruling in this skill
   reaches the spec, the reader, the line items and the answer key. A review
   once found a spec waiting on
@@ -266,7 +268,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 `sec.company-facts` has one Bookkeeping target, `silver`: `facts` (`source.read`,
 filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
-`company_fact` table into silver, once per filer file), `splits`, `line_items` and
+The filed fact table table into silver, once per filer file), `splits`, `line_items` and
 `measures` (`silver.derive`), and `processed` (`journal.record`). A load that is one of several defers the derived
 builds, and the finish builds them once (`silver derive`). The Change Journal skips a file recorded under the same
 rules and content, and a changed facts rule is a new processing identity; a changed split, line-item or measure rule is a changed build, which rebuilds its own table when it is registered and reads no file again. A run with no changed

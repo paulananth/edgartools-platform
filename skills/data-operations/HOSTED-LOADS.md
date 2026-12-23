@@ -65,7 +65,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
 - **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
-  (`mdm.source_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
+  (MDM's source records, the revision a key of each record's body) with the reader login: a revision that already holds records whose content the
   current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml`; a pattern input's `revision:` is a floor under every folder's own, so a later folder's higher revision stays higher.
 - **An older day captured late must not outrank a newer one.** A daily folder states its capture time as its revision. For a source whose documents
   are filings, `day_ranks_from: <revision>` in its `inputs.yaml` ranks each folder captured from there on by the day in its name; a source whose
@@ -247,11 +247,11 @@ uses the AWS parameter.
   authorized, Data Operations uses `orbctl stop` then `orbctl start` and resumes
   the local load with the same label. `orbctl restart` does not restart the engine.
 - **A subpipeline with no CPU, no session and no rows may be waiting, not stalled.** The mastering lease serializes subpipelines that write the same masters.
-  Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.resource_lease`) and the working sessions
+  Read Bookkeeping's runs not yet complete and its resource leases and the working sessions
   (`db_monitor.py sessions`); stop a subpipeline only when nothing holds what it waits for. A silver subpipeline may be uploading: a session `idle in
   transaction` (`ClientRead`) with little client CPU is the next batch waiting on the upload, not a lock; measure both ends before adding workers.
-- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `merged_file_source` (`records`, `deferred`
-  per `source_code`) against the file's `record_count`. Rows written a minute is no measure of it.
+- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): the merge's progress per file and source (records and deferred
+  records) against the file's `record_count`. Rows written a minute is no measure of it.
 - **`readiness.py` beside a load is read-only in effect**: it fails QUIET and leaves the passing record in place.
 - **A scheduler that "stopped" has usually finished everything it could**: it names the failed subpipelines and what waits on them. Fix the cause
   and start it again.

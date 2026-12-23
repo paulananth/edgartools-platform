@@ -142,7 +142,7 @@ RDM is rebuilt from git without a reset: the other stores keep their rows and th
 
 1. **Git holds everything.** Every published version the store holds matches its pin under `rules/reference/published/`. A version git does not hold
    is lost by the drop: stop and ask. Copy the `rdm` tables to a private folder.
-2. **Mirror.** Take `rdm.published_code` out ([One mirrored table](../data-platform/HOSTED-MIRRORING.md#one-mirrored-table-is-made-again-at-the-source)).
+2. **Mirror.** Take RDM's published codes out ([One mirrored table](../data-platform/HOSTED-MIRRORING.md#one-mirrored-table-is-made-again-at-the-source)).
 3. **Drop**, as the deployment login, in one transaction: each view of the `reference` schema, then the `rdm` schema with its objects.
 4. **Tables**, as the owner login, from a checkout with the rules assembled: `bezalel rdm init --runtime-role rdm_runtime`.
 5. **Hand over**, so the group owns the new schema: the data-platform skill's `provision_hosted_store.py --service <pg service>` (lists), then `--confirm`.

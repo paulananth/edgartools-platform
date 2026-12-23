@@ -16,10 +16,10 @@ each reader and the keys it uses. A design that skips this step guesses where th
    the link build, the merge-survivor lookup and Gold for every master they touch. Kept only inside the stored text, each read
    decompresses and parses the whole master to find a few characters.
 2. **What a master holds many of, with its own dates, is its own table.** A profile (a role a master holds from one date to
-   another) is a row of `golden_record_role`, keyed by the master and the profile's id. Most masters hold none, so a reader
+   another) is a row of the golden record role table, keyed by the master and the profile's id. Most masters hold none, so a reader
    that needs roles joins a small table, and a master without one stores nothing.
-3. **Store a fact once.** The master's id is the row's key; its identifiers are rows of `golden_record_identifier`; the records
-   that make it are rows of `source_record`. None of them is repeated in the stored text. Where a table is the
+3. **Store a fact once.** The master's id is the row's key; its identifiers and the records that make it
+   are rows of their own tables (`bezalel/mdm/migrations/schema.sql`). None of them is repeated in the stored text. Where a table is the
    authority for a fact, the write keeps it exact: a value the master no longer holds is deleted, not
    left behind.
 4. **A stamp that is the same for every value of a master is stored once for the master,** never on each value (the policy

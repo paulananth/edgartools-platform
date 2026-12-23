@@ -87,7 +87,7 @@ approved findings exist, or to say that they do not.
 
 - The RDM spec is approved and built: the `rdm`
   database, the policy's pin of its reference data.
-- `bezalel context <code set>` reads `rdm.code_context`;
+- `bezalel context <code set>` reads RDM's code context view;
   `bezalel rdm list` and `rdm describe` give a code set's meaning,
   version, usage and hints.
 - Name-based matching is built: an id made from a name, a
@@ -95,7 +95,7 @@ approved findings exist, or to say that they do not.
 
 ## Open questions
 
-1. `config.table_context` is specified but not built; until then
+1. A view of each table's context is specified but not built; until then
    the silver spec is read from the findings.
 2. A review found two pairs of overlapping parent types and
    unnoted inverse fund types (the skill's Examples): rulings for the operator.
