@@ -110,7 +110,7 @@ def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_
     assert on_masters == []
 
 
-CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "held_back_identifier"}
+CORE = {"pending_recalculation", "master_binding", "relationship", "relationship_evidence", "relationship_path", "held_back_identifier"}
 
 
 def test_the_core_silver_tables_the_exposure_ceiling_names_are_a_dataset_and_in_the_catalog():

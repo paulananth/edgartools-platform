@@ -3,11 +3,16 @@
 -- approved silver table spec (docs/specs/profiling/findings.md section 6) when
 -- the schema owner registers it; the registry keeps the spec it was made from.
 
-DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'silver') THEN CREATE SCHEMA silver; END IF;
+DO $$ DECLARE wanted text;
+BEGIN
+    FOREACH wanted IN ARRAY ARRAY['silver', 'config', 'silver_change_journal'] LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = wanted) THEN
+            EXECUTE format('CREATE SCHEMA %I', wanted);
+        END IF;
+    END LOOP;
 END $$;
 
-CREATE TABLE IF NOT EXISTS silver.table_spec (
+CREATE TABLE IF NOT EXISTS config.table_spec (
     table_name text PRIMARY KEY,
     spec jsonb NOT NULL,
     sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
@@ -15,17 +20,17 @@ CREATE TABLE IF NOT EXISTS silver.table_spec (
     CHECK (spec ->> 'table' = table_name)
 );
 
-COMMENT ON TABLE silver.table_spec IS
+COMMENT ON TABLE config.table_spec IS
     'Every silver table and the silver table spec it was created from. A table keeps its spec: a changed spec is registered as a new table.';
-COMMENT ON COLUMN silver.table_spec.table_name IS 'The silver table, in the silver schema.';
-COMMENT ON COLUMN silver.table_spec.spec IS 'The approved silver table spec: grain, columns, key, links to masters, time columns, partition, load mode and why.';
-COMMENT ON COLUMN silver.table_spec.sha256 IS 'The sha256 of the spec in canonical JSON: what a load checks it writes against.';
-COMMENT ON COLUMN silver.table_spec.registered_at IS 'When the schema owner created the table from the spec.';
+COMMENT ON COLUMN config.table_spec.table_name IS 'The silver table, in the silver schema.';
+COMMENT ON COLUMN config.table_spec.spec IS 'The approved silver table spec: grain, columns, key, links to masters, time columns, partition, load mode and why.';
+COMMENT ON COLUMN config.table_spec.sha256 IS 'The sha256 of the spec in canonical JSON: what a load checks it writes against.';
+COMMENT ON COLUMN config.table_spec.registered_at IS 'When the schema owner created the table from the spec.';
 
 -- A link names every kind its master may be (`kinds`), and finds that master by a Dataset Contract's record key
 -- (`source_code`) or by an identifier the master holds (`identifier`), with the row's exchange column (`venue`) when
 -- several masters hold the value. The context shows each link as its spec states it.
-CREATE OR REPLACE VIEW silver.table_context AS
+CREATE OR REPLACE VIEW config.table_context AS
  SELECT t.table_name,
     t.spec ->> 'grain' AS grain,
     t.spec -> 'key' AS key,
@@ -37,18 +42,18 @@ CREATE OR REPLACE VIEW silver.table_context AS
     t.spec -> 'time' AS time_columns,
     t.spec ->> 'load_mode' AS load_mode,
     coalesce(t.spec ->> 'definition', t.spec ->> 'why') AS definition,
-    'silver.table_spec/' || t.table_name || '@' || t.sha256 AS spec_ref,
+    'config.table_spec/' || t.table_name || '@' || t.sha256 AS spec_ref,
     t.registered_at
-   FROM silver.table_spec t;
+   FROM config.table_spec t;
 
-COMMENT ON VIEW silver.table_context IS
+COMMENT ON VIEW config.table_context IS
     'What each silver table holds, for agents: one row per table, read from the spec it was created from.';
-COMMENT ON COLUMN silver.table_context.table_name IS 'The silver table, in the silver schema.';
-COMMENT ON COLUMN silver.table_context.grain IS 'What one row is.';
-COMMENT ON COLUMN silver.table_context.key IS 'The columns that identify a row.';
-COMMENT ON COLUMN silver.table_context.links IS 'Each pointer to a master: the source key column, the kinds its master may be, and how the master is found (a Dataset Contract''s record key, or an identifier the master holds, with the row''s exchange column when several hold it), and the share of source keys profiling found among the master''s keys (inclusion).';
-COMMENT ON COLUMN silver.table_context.time_columns IS 'The as-of, as-at and event time columns.';
-COMMENT ON COLUMN silver.table_context.load_mode IS 'append (rows only grow), upsert (rows change by key) or snapshot (the table is the latest delivery).';
-COMMENT ON COLUMN silver.table_context.definition IS 'The table in plain words: its definition, or the spec''s why.';
-COMMENT ON COLUMN silver.table_context.spec_ref IS 'The registry row and spec digest this answer comes from.';
-COMMENT ON COLUMN silver.table_context.registered_at IS 'When the table was created from its spec.';
+COMMENT ON COLUMN config.table_context.table_name IS 'The silver table, in the silver schema.';
+COMMENT ON COLUMN config.table_context.grain IS 'What one row is.';
+COMMENT ON COLUMN config.table_context.key IS 'The columns that identify a row.';
+COMMENT ON COLUMN config.table_context.links IS 'Each pointer to a master: the source key column, the kinds its master may be, and how the master is found (a Dataset Contract''s record key, or an identifier the master holds, with the row''s exchange column when several hold it), and the share of source keys profiling found among the master''s keys (inclusion).';
+COMMENT ON COLUMN config.table_context.time_columns IS 'The as-of, as-at and event time columns.';
+COMMENT ON COLUMN config.table_context.load_mode IS 'append (rows only grow), upsert (rows change by key) or snapshot (the table is the latest delivery).';
+COMMENT ON COLUMN config.table_context.definition IS 'The table in plain words: its definition, or the spec''s why.';
+COMMENT ON COLUMN config.table_context.spec_ref IS 'The registry row and spec digest this answer comes from.';
+COMMENT ON COLUMN config.table_context.registered_at IS 'When the table was created from its spec.';

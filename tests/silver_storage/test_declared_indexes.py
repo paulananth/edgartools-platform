@@ -18,7 +18,7 @@ from bezalel.silver_writer.tables import data_table
 from bezalel.silver_writer.writer import land
 from tests.support.silver_derived import PART, SPEC
 
-CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 INDEXED = {**copy.deepcopy(PART), "indexes": [["line", "pair_key"]]}
 
 

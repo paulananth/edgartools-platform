@@ -218,7 +218,7 @@ def test_a_cover_page_count_is_its_own_annual_report_s(built):
         Decimal(51), "dei:EntityCommonStockSharesOutstanding", "0000000004-27-000001", Decimal(51), "2027-01-15")
 
 
-CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 TABLES = ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml",
           "silver-company-line-item-input.yaml")
 
@@ -254,7 +254,7 @@ def test_a_rebuild_of_the_changed_companies_equals_a_rebuild_of_every_company(po
         # Only US's figures are read and written: its 23 line items for its one year, one of them changed.
         assert (figures["rows"], figures["inserted"], figures["changed"], figures["deleted"]) == (23, 0, 1, 0)
         with runtime.connect() as conn:  # both tables' change rows read and removed
-            assert conn.execute(text("SELECT count(*) FROM silver.changed_partition")).scalar() == 0
+            assert conn.execute(text("SELECT count(*) FROM silver_change_journal.pending_recalculation")).scalar() == 0
     with silver_database(admin) as (owner, runtime):
         whole = _store(owner, runtime, FACTS + later, change_list=False)
     strip = lambda rows: [tuple(v for v in row if not hasattr(v, "tzinfo")) for row in rows]  # the landing time differs

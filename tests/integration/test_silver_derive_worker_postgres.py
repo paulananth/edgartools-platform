@@ -48,7 +48,7 @@ class Master:
         pass
 
 
-CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 
 
 @pytest.fixture
@@ -381,7 +381,7 @@ def test_a_rebuild_leaves_no_change_row_so_the_next_one_reads_no_fact(listed_sto
     first = silver_derive.rebuild(listed_store, Master())
 
     with listed_store.connect() as conn:  # the rows its own landings recorded (a split read by the line items) go too
-        assert conn.execute(text("SELECT count(*) FROM silver.changed_partition")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM silver_change_journal.pending_recalculation")).scalar() == 0
     with statements(listed_store) as seen:
         assert silver_derive.rebuild(listed_store, Master()) == first
     assert fact_reads(seen) == []

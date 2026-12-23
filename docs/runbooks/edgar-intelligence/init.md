@@ -93,7 +93,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;
    register the changed table as a new table. Do not drop the table or delete
-   `silver.table_spec` during store initialization.
+   `config.table_spec` during store initialization.
 7. **Worker grants**, with `owner.env` sourced, one per worker profile:
    ```bash
    for p in $(python -c "from bezalel.workers import PROFILES; print(*PROFILES)"); do

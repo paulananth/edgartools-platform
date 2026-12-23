@@ -32,6 +32,8 @@ STORE_SCHEMAS = {
     "change_journal": "journal",
     "silver": "silver",
 }
+# Schemas that hold a store's own records beside its tables: reset with the store, never apart from it.
+ALSO = {"silver": ("config", "silver_change_journal")}
 
 
 class BlockedError(RuntimeError):
@@ -52,6 +54,15 @@ def quote(engine, identifier: str) -> str:
     return engine.dialect.identifier_preparer.quote(identifier)
 
 
+def schemas(store: str) -> tuple[str, ...]:
+    return (STORE_SCHEMAS[store], *ALSO.get(store, ()))
+
+
+def live(conn, store: str) -> list[dict]:
+    """Every relation of each of the store's schemas, each naming its schema."""
+    return [{"schema": schema, **row} for schema in schemas(store) for row in inventory(conn, schema)]
+
+
 def inventory(conn, schema: str) -> list[dict]:
     rows = conn.execute(sa.text("""
         SELECT c.oid, c.relname, c.relkind, c.relpersistence,
@@ -68,7 +79,7 @@ def inventory(conn, schema: str) -> list[dict]:
 
 
 
-def external_dependencies(conn, schema: str) -> list[dict[str, str]]:
+def external_dependencies(conn, schema: str, inside: tuple[str, ...] = ()) -> list[dict[str, str]]:
     """Find cascading dependents outside this schema, including views via their rewrite rules."""
     rows = conn.execute(sa.text("""
         WITH RECURSIVE affected(classid, objid, objsubid) AS (
@@ -95,11 +106,11 @@ def external_dependencies(conn, schema: str) -> list[dict[str, str]]:
            OR (ident.schema IS NULL AND a.classid IN ('pg_extension'::regclass, 'pg_publication'::regclass))
         ORDER BY 1, 2
     """), {"schema": schema}).all()
-    return [{"schema": name, "identity": identity} for name, identity in rows]
+    return [{"schema": name, "identity": identity} for name, identity in rows if name not in inside]
 
 
 def relation_scope(item: dict) -> dict:
-    return {key: item[key] for key in ("oid", "table", "kind", "persistence", "inherited")}
+    return {key: item[key] for key in ("schema", "oid", "table", "kind", "persistence", "inherited")}
 
 
 def read_checklist(conn, engine, store: str, tables: list[dict], *, require_all: bool = False) -> dict:
@@ -108,14 +119,13 @@ def read_checklist(conn, engine, store: str, tables: list[dict], *, require_all:
         raise ValueError("Hosted schema reset supports PostgreSQL only")
     database = conn.scalar(sa.text("SELECT current_database()"))
     version = int(conn.scalar(sa.text("SHOW server_version_num")))
-    schema_oid = conn.scalar(sa.text(
-        "SELECT oid FROM pg_namespace WHERE nspname=:schema"
-    ), {"schema": schema})
+    oids = {name: conn.scalar(sa.text("SELECT oid FROM pg_namespace WHERE nspname=:schema"), {"schema": name})
+            for name in schemas(store)}
+    schema_oid = oids[schema]
     if require_all:
-        current = inventory(conn, schema)
-        if [relation_scope(item) for item in tables] != [relation_scope(item) for item in current]:
+        if [relation_scope(item) for item in tables] != [relation_scope(item) for item in live(conn, store)]:
             raise ValueError("Live relation inventory changed while reading the checklist")
-    if dependents := external_dependencies(conn, schema):
+    if dependents := [found for name in schemas(store) for found in external_dependencies(conn, name, schemas(store))]:
         names = ", ".join(f"{item['schema']}.{item['identity']}" for item in dependents)
         raise ValueError(f"Schema has dependent objects outside the reset scope: {names}")
     checklist = {
@@ -124,6 +134,7 @@ def read_checklist(conn, engine, store: str, tables: list[dict], *, require_all:
         "postgres_major": version // 10000,
         "schema": schema,
         "schema_oid": int(schema_oid) if schema_oid is not None else None,
+        "also": {name: int(oid) if oid is not None else None for name, oid in oids.items() if name != schema},
         "action": "drop_schema",
         "tables": tables,
     }
@@ -136,25 +147,16 @@ def read_checklist(conn, engine, store: str, tables: list[dict], *, require_all:
 
 
 def print_inventory(engine, store: str) -> int:
-    schema = STORE_SCHEMAS[store]
     with engine.connect() as conn:
         database = conn.scalar(sa.text("SELECT current_database()"))
-        exists = bool(conn.scalar(sa.text("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname=:schema)"),
-                                  {"schema": schema}))
-        rows = inventory(conn, schema) if exists else []
-    print(f"Store: {store}; database: {database}; schema: {schema}")
-    print("Live relation inventory; a schema reset removes all objects in this schema:")
+        rows = live(conn, store)
+    print(f"Store: {store}; database: {database}; schema: {', '.join(schemas(store))}")
+    print("Live relation inventory; a schema reset removes all objects in these schemas:")
     for item in rows:
         estimate = "unknown" if item["rows_estimate"] is None else str(item["rows_estimate"])
-        print(f"  {schema}.{item['table']}: relkind={item['kind']}; estimated rows={estimate}")
+        print(f"  {item['schema']}.{item['table']}: relkind={item['kind']}; estimated rows={estimate}")
     print(f"{len(rows)} relations listed; nothing changed")
     return 0
-
-
-def reset_tables(store: str, rows: list[dict]) -> list[dict]:
-    """Select relation names from this store's live inventory for review."""
-    schema = STORE_SCHEMAS[store]
-    return [{"schema": schema, **row} for row in rows]
 
 
 def approval_log() -> Path:
@@ -209,19 +211,20 @@ def wait_for_quiet(engine, minutes: float, every: float = 30, mirror_suspended: 
 
 def show_checklist(checklist: dict) -> None:
     print(f"Store: {checklist['store']}; database: {checklist['database']}; PostgreSQL {checklist['postgres_major']}")
-    if checklist["schema_oid"] is None:
+    present = [name for name, oid in ((checklist["schema"], checklist["schema_oid"]), *checklist["also"].items())
+               if oid is not None]
+    if not present:
         print(f"Schema {checklist['schema']} is absent; nothing to drop")
     else:
-        print(f"Drop schema {checklist['schema']} CASCADE; {len(checklist['tables'])} live relations")
+        print(f"Drop schema {', '.join(present)} CASCADE; {len(checklist['tables'])} live relations")
         for item in checklist["tables"]:
-            print(f"  {checklist['schema']}.{item['table']} (relkind={item['kind']})")
+            print(f"  {item['schema']}.{item['table']} (relkind={item['kind']})")
     print(f"Schema scope SHA-256: {checklist['checklist_sha256']}")
 
 
 def apply_checklist(engine, store: str, tables: list[dict], words: str, expected_digest: str, *,
                mirror_suspended: bool = False) -> dict:
     checklist = None
-    schema = STORE_SCHEMAS[store]
     try:
         with engine.begin() as conn:
             if blocking := blocking_sessions(conn, mirror_suspended):
@@ -232,10 +235,10 @@ def apply_checklist(engine, store: str, tables: list[dict], words: str, expected
                 raise ValueError("Schema scope changed since it was reviewed; read the checklist again")
             append_receipt({"at": datetime.now(ZoneInfo("America/New_York")).isoformat(), "status": "pending",
                             "words": words, **checklist})
-            schema_name = quote(engine, schema)
-            conn.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema_name} CASCADE")
-            if conn.scalar(sa.text("SELECT to_regnamespace(:schema) IS NOT NULL"), {"schema": schema}):
-                raise ValueError("Schema remains after the reset")
+            for name in schemas(store):
+                conn.exec_driver_sql(f"DROP SCHEMA IF EXISTS {quote(engine, name)} CASCADE")
+                if conn.scalar(sa.text("SELECT to_regnamespace(:schema) IS NOT NULL"), {"schema": name}):
+                    raise ValueError("Schema remains after the reset")
     except Exception as exc:
         if checklist is not None:
             append_receipt({"at": datetime.now(ZoneInfo("America/New_York")).isoformat(), "status": "failed",
@@ -292,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
                 record_unit(args.progress_run_id, "checklists", args.store, "running", stores_folder)
             try:
                 with engine.connect() as conn:
-                    tables = reset_tables(args.store, inventory(conn, STORE_SCHEMAS[args.store]))
+                    tables = live(conn, args.store)
                     checklist = read_checklist(conn, engine, args.store, tables, require_all=True)
                 if not args.apply:
                     if args.progress_run_id:

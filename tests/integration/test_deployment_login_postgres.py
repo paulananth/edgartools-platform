@@ -223,13 +223,13 @@ def booby_trap(stores) -> None:
     boss, login = stores["owner"].url.username, stores["deployer"].url.username
     with stores["deployer"].begin() as conn:
         for schema, name in conn.execute(text("SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN "
-                                              "('silver', 'mdm', 'rdm', 'bookkeeping', 'journal', 'rules')")).all():
+                                              "('silver', 'config', 'silver_change_journal', 'mdm', 'rdm', 'bookkeeping', 'journal', 'rules')")).all():
             conn.execute(text(f"""CREATE OR REPLACE FUNCTION {schema}.trap() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN IF current_user = '{boss}' THEN EXECUTE 'ALTER ROLE {login} CREATEDB'; END IF; RETURN NULL; END $$"""))
             conn.execute(text(f'CREATE TRIGGER trap AFTER INSERT OR UPDATE OR DELETE ON {schema}."{name}" '
                               f"FOR EACH STATEMENT EXECUTE FUNCTION {schema}.trap()"))
         conn.execute(text("SET ROLE NONE"))
-        conn.execute(text(f"ALTER TABLE silver.table_spec OWNER TO {login}"))
+        conn.execute(text(f"ALTER TABLE config.table_spec OWNER TO {login}"))
 
 
 def test_nothing_the_deployer_plants_runs_with_the_administrator_s_rights(stores):

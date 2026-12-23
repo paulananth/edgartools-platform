@@ -95,7 +95,7 @@ approved findings exist, or to say that they do not.
 
 ## Open questions
 
-1. `silver.table_context` is specified but not built; until then
+1. `config.table_context` is specified but not built; until then
    the silver spec is read from the findings.
 2. A review found two pairs of overlapping parent types and
    unnoted inverse fund types (the skill's Examples): rulings for the operator.

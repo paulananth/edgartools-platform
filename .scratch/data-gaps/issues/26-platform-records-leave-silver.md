@@ -9,13 +9,12 @@ change journal schema or similar").
 | Table | Schema |
 |---|---|
 | `table_spec`, and its view `table_context` | `config` |
-| `changed_partition` | `silver_change_journal` (the Change Journal's own schema is in the `control` database, where a delivery cannot commit it with its rows) |
+| `pending_recalculation` | `silver_change_journal` (the Change Journal's own schema is in the `control` database, where a delivery cannot commit it with its rows) |
 
 ## Checklist
 
-- [ ] `table_spec` and `table_context` in `config`: init, grants, adoption check, reset, hosted provisioning, readers, copies, tests
-- [ ] `changed_partition` in `silver_change_journal` (a registered silver table today: its spec must be able to name its schema)
-- [ ] The name `changed_partition`: `pending_recalculation` is proposed, not approved
+- [x] `table_spec` and `table_context` in `config`: init, grants, adoption check, context answers, docs; storage tests on PostgreSQL pass; hosted provisioning hands over every schema, so unchanged (2026-12-23 12:10 ET)
+- [x] `changed_partition` is `pending_recalculation` in `silver_change_journal` (approved "Agreed"); a silver reset drops all three schemas, with a test (2026-12-23 12:10 ET)
 - [ ] Hosted and shared local stores moved by the owner, no load running, row counts equal before and after
 - [ ] AutoOntology synced: none of the three is read
 - [ ] Learning → skill

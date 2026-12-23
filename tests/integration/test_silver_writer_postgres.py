@@ -142,7 +142,7 @@ def test_the_runtime_reads_specs_and_writes_rows_but_cannot_register_or_create(s
     owner, runtime = stores
     with runtime.connect() as conn:
         assert not conn.scalar(text("SELECT has_schema_privilege('silver','CREATE')"))
-        assert not conn.scalar(text("SELECT has_table_privilege('silver.table_spec','INSERT')"))
+        assert not conn.scalar(text("SELECT has_table_privilege('config.table_spec','INSERT')"))
     with pytest.raises(Blocked, match="Separate schema owner"):
         silver.register(runtime, visit_spec(), runtime_role=RUNTIME)
 
@@ -164,7 +164,7 @@ def test_a_spec_becomes_a_table_with_comments_and_a_changed_spec_is_refused(stor
         comments = conn.execute(text(
             "SELECT count(*) FROM information_schema.columns c WHERE table_schema='silver' AND table_name='visit' "
             "AND col_description('silver.visit'::regclass, c.ordinal_position) IS NULL")).scalar()
-        context = conn.execute(text("SELECT * FROM silver.table_context WHERE table_name='visit'")).mappings().one()
+        context = conn.execute(text("SELECT * FROM config.table_context WHERE table_name='visit'")).mappings().one()
     assert types == {"visit_id": "bigint", "member_id": "text", "amount": "numeric", "visited_on": "date",
                      "tags": "jsonb", "loaded_at": "timestamp with time zone"}
     assert comments == 0  # every column says what it holds
@@ -311,7 +311,7 @@ def test_an_agent_reads_a_table_spec_through_context(stores):
     assert len(json.dumps(answer).encode()) <= LIMIT_BYTES
     assert answer["kind"] == "silver table" and answer["key"] == ["visit_id"] and answer["load_mode"] == "append"
     assert answer["links"][0]["source_key"] == "member_id"
-    assert answer["trust"]["spec_ref"].startswith("silver.table_spec/visit@")
+    assert answer["trust"]["spec_ref"].startswith("config.table_spec/visit@")
     with runtime.connect() as conn:  # the next step an agent is offered runs as written
         assert conn.exec_driver_sql(answer["next_step"]).all() == []
     listed = TableContext(runtime).answer(entity_context.args("silver"))

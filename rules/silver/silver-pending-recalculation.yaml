@@ -1,7 +1,7 @@
 # The partitions each derived table has yet to rebuild: when a delivery lands a table a registered build reads, the
 # writer adds a row for each partition it delivered or removed, in the same transaction; the build rebuilds those
 # partitions and removes the rows it read once its own rows have landed. A control table: no reader outside the builds.
-table: changed_partition
+table: pending_recalculation
 definition: "A partition of a derived table that a delivery to a table its build reads has changed, not yet rebuilt."
 grain: "one row per derived table, partition and delivery"
 columns:

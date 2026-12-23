@@ -249,7 +249,7 @@ def test_every_operation_has_an_answer():
     assert set(OPERATION_ANSWERS) == set(OPERATIONS)
 
 
-CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 
 
 def changes(runtime) -> list[tuple]:

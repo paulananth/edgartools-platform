@@ -64,12 +64,12 @@ def lock(conn, spec):
         runs_on("silver", conn.dialect.name)
 
 
-CHANGES = "changed_partition"
+CHANGES = "pending_recalculation"
 
 
 class Changes:
     """The partitions a delivery changes in a table that registered builds read, recorded in the change list
-    (`changed_partition`) in the delivery's own transaction: each build's partition column's value of every row
+    (`pending_recalculation`) in the delivery's own transaction: each build's partition column's value of every row
     delivered or removed. A store that has not registered the change list records none, and its builds rebuild whole."""
 
     def __init__(self, engine, spec, held: dict):
