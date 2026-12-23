@@ -446,8 +446,8 @@ a checkout on your own branch and is reviewed in a PR.
 1. Write one plain function of one value in `bezalel/rules/steps.py`,
    registered in `STEPS` as `<name>@<version>`. It names no source or entity type
    (`epoch_microseconds@1` is the reviewed-trial pattern).
-2. A step is part of a source extract, which carries no test (`CLAUDE.md`,
-   "Tests"): review and the feed's test run show it.
+2. Test it alone in `tests/engine`: every value shape it accepts, and each one
+   it refuses.
 3. Call it from the feed's contract:
    `custom: {step: <name>@<version>, inputs: {value: <expression>}}`. The
    engine refuses a contract that names a step not in `STEPS`.
@@ -455,7 +455,7 @@ a checkout on your own branch and is reviewed in a PR.
    sheet lists every custom expression and its rules path):
    `bezalel rules mapdoc write --only <source>`.
 5. Run the feed's test run (Mode 4's evidence) with the step.
-6. Open a PR with the step and the evidence. **Stop.** The operator
+6. Open a PR with the step, its tests and the evidence. **Stop.** The operator
    reviews and approves the code and the rules version; never switch it on
    yourself.
 

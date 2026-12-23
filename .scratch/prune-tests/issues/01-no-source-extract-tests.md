@@ -24,4 +24,5 @@ hand-written test lists compared with each other.
 - [x] Packaging tests pass on the commit: 347 passed (tests/engine with the installed-package files) (2026-12-23 18:24 ET)
 - [x] Review: Standards, Spec, GoF (risky-reviewer); findings fixed, the source.read safety tests stay removed as source-extract tests (2026-12-23 18:24 ET)
 - [ ] CI green, merged
-- [x] Learning → skill: testing, "Writing a test": write no source-extract test; one line in CLAUDE.md (2026-12-23 18:16 ET)
+- [x] No standing rule about writing source-extract tests (operator, 2026-12-23: "remove rule write no source-extract test") (2026-12-23 18:26 ET)
+- [x] Learning → skill: none (2026-12-23 18:26 ET)
