@@ -185,7 +185,7 @@ def test_links_land_as_one_row_a_period_and_a_second_build_leaves_the_same_row(p
 
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
+        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "held-back-identifier"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)  # the binding is built by a statement over the mdm tables (none hold a record here)
         monkeypatch.setattr(links, "portions", portions)
@@ -218,7 +218,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
     made = []
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
+        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "held-back-identifier"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)
         monkeypatch.setattr(links, "portions", lambda db, policy, as_of, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))

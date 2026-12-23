@@ -33,7 +33,7 @@ def db():
                                         share_type text, market_value real, put_call text, discretion_type text,
                                         voting_auth_sole real, voting_auth_shared real, voting_auth_none real);
         create table master_binding (source_code text, source_key text, kind text, master_id text);
-        create table set_aside (namespace text, value text, source_code text, reason text, probable_kind text);
+        create table held_back_identifier (namespace text, value text, source_code text, reason text, probable_kind text);
     """)
     published(conn)
     masters = [("c1", body("c1", "company", "Alpha Capital")), ("c2", body("c2", "company", "Beta Partners")),

@@ -26,7 +26,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [ ] **Names that are nonsense or say nothing** (139 tables and views checked on the hosted store, 2026-12-23; operator: "Note every one of the changes and start"):
   - [x] `company_split` is `stock_split`; split build tests pass on two stores (6 each), contract and architecture tests pass (2026-12-23 11:18 ET)
   - [x] `ncen_fund_security_item` is `ncen_fund_security`; contract and architecture tests pass (2026-12-23 11:18 ET)
-  - [ ] `set_aside` to `held_back_identifier` (130 files; "set aside" also names the classification outcome, which keeps its words)
+  - [x] The table `set_aside` is `held_back_identifier` (the rule action and count word `set_aside` stay); contract, architecture, table and links tests pass (2026-12-23 12:00 ET)
   - [ ] `mdm.mastering_master` to `golden_record`, `mastering_deferred` to `deferred_record`, `mastering_withheld` to `withheld_identifier` (engine code and schema)
   - [ ] `mdm.migration` to `applied_schema_file`
   - [ ] `rdm.level` to `code_hierarchy_level`

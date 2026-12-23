@@ -110,7 +110,7 @@ def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_
     assert on_masters == []
 
 
-CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "set_aside"}
+CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "held_back_identifier"}
 
 
 def test_the_core_silver_tables_the_exposure_ceiling_names_are_a_dataset_and_in_the_catalog():
@@ -151,7 +151,7 @@ def test_a_silver_spec_the_rules_refuse_stops_the_inventory_and_is_not_left_out(
 
     rules = tmp_path / "rules"
     shutil.copytree(files.ROOT / "silver", rules / "silver")
-    (rules / "silver" / "silver-set-aside.yaml").write_text("table: set_aside\n")
+    (rules / "silver" / "silver-held-back-identifier.yaml").write_text("table: held_back_identifier\n")
     (rules / "merge").mkdir()
     (rules / "merge" / "policy.yaml").write_text("version: invented\n")
     (tmp_path / "sources").mkdir()

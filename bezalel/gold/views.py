@@ -316,7 +316,7 @@ def master_join(link: dict, ctx: Context, row: str, alias: str) -> tuple[str, st
 
 def set_aside_lacks(link: dict, ctx: Context, value: str) -> str:
     """The condition that the Set Aside table does not hold `value` under the link's identifier namespace."""
-    return (f"NOT EXISTS (SELECT 1 FROM {ctx.mirror(ctx.config['silver_facts']['set_aside'])} a "
+    return (f"NOT EXISTS (SELECT 1 FROM {ctx.mirror(ctx.config['silver_facts']['held_back_identifier'])} a "
             f"WHERE a.namespace = {literal(link['identifier'])} AND a.value = {value})")
 
 
@@ -461,7 +461,7 @@ def sources(config: dict | None = None) -> dict:
         links = [*item.get("links", []), *([item["parent"]["single_link"]] if item.get("parent") else [])]
         linked = ["silver.master_binding"] if links else []
         if any(link_type(link) != "source_code" for link in links):
-            linked += [config["master"]["source"], "mdm.mastering_identifier", config["silver_facts"]["set_aside"]]
+            linked += [config["master"]["source"], "mdm.mastering_identifier", config["silver_facts"]["held_back_identifier"]]
         for source in [item.get("source"), item.get("parent", {}).get("source"), *linked] + (
                 [config["master"]["source"], "mdm.mastering_identifier"] if item["kind"] in ("base", "dimension", "detail") else []):
             if source:

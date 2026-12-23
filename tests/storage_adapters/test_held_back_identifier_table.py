@@ -1,4 +1,4 @@
-"""`silver.set_aside`: the identifiers of the records a classification rule held back, by the feed's own contract, as a
+"""`silver.held_back_identifier`: the identifiers of the records a classification rule held back, by the feed's own contract, as a
 snapshot beside master_binding (company phase 2, ticket 02). Invented records and an invented contract."""
 import json
 from contextlib import contextmanager
@@ -12,7 +12,7 @@ from bezalel.mastering.store import open_store
 from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 
-SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-set-aside.yaml"
+SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-held-back-identifier.yaml"
 HELD = "select namespace, value, source_code, reason, probable_kind from {table} order by 1, 2, 3"
 ADAPTERS = {
     "invented.filer.v1": {"identifiers": {"cik": "cik"}, "identifier_formats": {"cik": "sec_cik"}},
@@ -47,7 +47,7 @@ def held_back(db, *records):
 
 
 def held(engine):
-    table = "silver.set_aside" if engine.dialect.name == "postgresql" else "set_aside"  # MySQL's silver is its own database
+    table = "silver.held_back_identifier" if engine.dialect.name == "postgresql" else "held_back_identifier"  # MySQL's silver is its own database
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(text(HELD.format(table=table)))]
 
@@ -122,7 +122,7 @@ def test_a_second_init_keeps_a_registered_snapshot(database_factory):
         silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         with runtime.begin() as conn:
-            conn.execute(text("insert into silver.set_aside (namespace, value, source_code, reason, loaded_at) "
+            conn.execute(text("insert into silver.held_back_identifier (namespace, value, source_code, reason, loaded_at) "
                               "values ('cik', '0000000017', 'invented.filer.v1', 'classification_deferred', now())"))
 
         silver.init(owner, runtime_role=role)

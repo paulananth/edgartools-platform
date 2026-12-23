@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         # Each link resolves its declared share of the keys given, the held-back keys left out.
         with store_engine("silver").connect() as store:
             held = {}
-            for namespace, value in store.execute(text("select namespace, value from silver.set_aside")):
+            for namespace, value in store.execute(text("select namespace, value from silver.held_back_identifier")):
                 held.setdefault(namespace, set()).add(value)
         report["links"] = {}
         for link in links(config):

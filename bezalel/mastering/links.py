@@ -228,7 +228,7 @@ def set_aside_of(silver, mdm, report: Callable[[str], None]) -> int:
 
 
 def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda phase: None) -> int:
-    """`silver.set_aside`, a snapshot: each identifier of a record a classification rule held back (CONTEXT.md, Set Aside),
+    """`silver.held_back_identifier`, a snapshot: each identifier of a record a classification rule held back (CONTEXT.md, Set Aside),
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Kind; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
@@ -267,7 +267,7 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     finally:
         db.close()
     report("write set-aside snapshot")
-    land(DatabaseSink(silver), "set_aside", rows.values())
+    land(DatabaseSink(silver), "held_back_identifier", rows.values())
     return len(rows)
 
 
