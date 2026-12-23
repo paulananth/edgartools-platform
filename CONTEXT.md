@@ -7,11 +7,11 @@ The shared language for the AWS-first SEC EDGAR data platform: production operat
 ### The core and its arks
 
 **Core**:
-The platform as it ships: the engine, the stores, the rules language and the settings of each shared list, naming no kind, identifier, code set or source. Its Gold renders with no ark: the platform's silver facts and one view per code set.
+The platform as it ships: the engine, the stores, the rules language and the settings of each shared list, naming no entity type, identifier, code set or source. Its Gold renders with no ark: the platform's silver facts and one view per code set.
 _Avoid_: The SEC platform, a default source, a starter configuration
 
 **Ark**:
-A named collection installed beside the core in one rules folder: a domain's kinds, rules, code sets, sources and Gold objects, laid out like the rules folder and copied in by `ark install`, which records its files in `rules/arks.yaml`; `ark remove` takes out exactly those files. An ark's `ark.yaml` names it, its version, its layer and the domain arks it needs.
+A named collection installed beside the core in one rules folder: a domain's entity types, rules, code sets, sources and Gold objects, laid out like the rules folder and copied in by `ark install`, which records its files in `rules/arks.yaml`; `ark remove` takes out exactly those files. An ark's `ark.yaml` names it, its version, its layer and the domain arks it needs.
 _Avoid_: Pack, plugin, module, a second rules folder
 
 **Finance Ark**:
@@ -23,7 +23,7 @@ A list every ark adds to (providers, load jobs, the source sequence, catalog pro
 _Avoid_: Editing another ark's file, a folder of parts
 
 **Source Rank**:
-A source's place among the datasets filling a kind, stated in its own `sources/<source>/merge.yaml` (`rank`, the lower wins a field) with its matching rules; two datasets of one rank for a kind are refused, and the install's own `rules/ranking.yaml` may override a rank.
+A source's place among the datasets filling an entity type, stated in its own `sources/<source>/merge.yaml` (`rank`, the lower wins a field) with its matching rules; two datasets of one rank for an entity type are refused, and the install's own `rules/ranking.yaml` may override a rank.
 _Avoid_: A central priority list, rank as evidence of sameness
 
 ### Load run
@@ -143,23 +143,23 @@ Applying the rows of one table of a Source Extract to its registered silver tabl
 _Avoid_: A staging or temporary table in silver, a second duplicate-key check in silver, Reading, Staging
 
 **Source Stage**:
-What one source says now about one entity, per field, before any survivorship is applied — read per kind. It holds one record per source record, its newest source extract; a newer source extract replaces it and an older one arriving late does not. A record names the bronze object it was read from, and bronze is the only history of what a source said before. A record waits in the Stage, unbound, until a matching rule links it to an identity.
+What one source says now about one entity, per field, before any survivorship is applied — read per entity type. It holds one record per source record, its newest source extract; a newer source extract replaces it and an older one arriving late does not. A record names the bronze object it was read from, and bronze is the only history of what a source said before. A record waits in the Stage, unbound, until a matching rule links it to an identity.
 _Avoid_: Confusing it with the Merge Stage, which is the step that reads it; a history of every source extract (bronze is that); the surviving value, which is the master record's
 
-**Kind**:
-The category of a golden record, such as Company, Person, Security or Fund Structure: a code of the RDM code set `mdm-kinds`, with its definition there. How records of a kind are matched and merged is that kind's merge rules, one file per code.
-_Avoid_: entity type, domain, a kind kept as a list in code or in a table
+**Entity Type**:
+The category of a golden record, such as Company, Person, Security or Fund Structure: a code of the RDM code set `mdm-kinds`, with its definition there. SEC's own `entity_type` field is something else, the filer's type as SEC states it. How records of an entity type are matched and merged is that entity type's merge rules, one file per code.
+_Avoid_: kind, domain, entity alone for the type, a list of entity types kept in code or in a table
 
-**Probable Kind**:
-The kind that a rule step gives to a record it holds in the Stage. It sorts the Stage and never creates an identity; the rule of that kind decides.
-_Avoid_: hint, candidate kind, a decided kind
+**Probable Entity Type**:
+The entity type that a rule step gives to a record it holds in the Stage. It sorts the Stage and never creates an identity; the rule of that entity type decides.
+_Avoid_: hint, probable kind, candidate type, a decided entity type
 
 **Mastering Scope**:
-The records a kind's classification rule masters in the current phase. A record outside it is Set Aside, not lost.
+The records an entity type's classification rule masters in the current phase. A record outside it is Set Aside, not lost.
 _Avoid_: filter, phase 1 universe, a Set Aside record counted as a defect
 
 **Set Aside**:
-A record a classification rule held back by decision, with its reason and Probable Kind: a kind not decided yet, or a ticker no market lists (OpenFIGI does not know it). Gold leaves its links out of a link's test, and it waits for a rule that decides its kind.
+A record a classification rule held back by decision, with its reason and Probable Entity Type: an entity type not decided yet, or a ticker no market lists (OpenFIGI does not know it). Gold leaves its links out of a link's test, and it waits for a rule that decides its entity type.
 _Avoid_: "deferred" alone (a record can also wait on something missing, which is a gap, not a decision), dropped, rejected
 
 **Trading Venue**:
@@ -172,7 +172,7 @@ _Avoid_: A Security, an ETF share, a name ending in "fund" as proof of the regis
 
 **Fund Structure**:
 A non-company fund arrangement with an evidence-backed structural level and a governed fund registration, whether or not it is a legal person: a registered fund, a privately offered fund or REIT, an exchange-traded commodity or crypto trust, or an insurance company's separate account that pools investors' money. It is distinct from the securities representing interests in it and from separately identified umbrella or subfund arrangements.
-_Avoid_: "Fund kind"; treating every fund as a Company; a business development company, which is a Company with a fund registration; treating a fund share as the fund itself
+_Avoid_: "Fund entity type"; treating every fund as a Company; a business development company, which is a Company with a fund registration; treating a fund share as the fund itself
 
 **Fund Company**:
 The SEC registrant that files for a fund family, keyed by its CIK. A trust that files for an index fund or ETF family is a Fund Company. The adviser that manages it is not.
@@ -196,10 +196,10 @@ _Avoid_: Head-office identity, subsidiary Company inferred from branch status
 
 **Government Entity**:
 A government body represented in its own right, distinct from a legally incorporated Company whose owner is a government.
-_Avoid_: Government ownership as an identity kind, International Organization
+_Avoid_: Government ownership as an entity type, International Organization
 
 **International Organization**:
-An organization accepted as that kind from its source category, distinct from a Company and from a Government Entity. It keeps the source classification it was accepted under.
+An organization accepted as that entity type from its source category, distinct from a Company and from a Government Entity. It keeps the source classification it was accepted under.
 _Avoid_: Company, Government Entity, a new identity for every registry category
 
 **Holdings**:
@@ -259,7 +259,7 @@ An evidence-backed decision that specified source records or identities must not
 _Avoid_: Low match score, deleting source evidence, a permanent ban without reviewable grounds
 
 **Mastering Policy**:
-The versioned, digest-pinned document that declares, per identity kind, the classification, binding and survivorship rules and the proof under which each verdict may act without a Steward. It is assembled from the kind files and each source's own part (`sources/<source>/merge.yaml`: its Source Rank, Identifier Contract datasets and matching rules).
+The versioned, digest-pinned document that declares, per entity type, the classification, binding and survivorship rules and the proof under which each verdict may act without a Steward. It is assembled from the entity type files and each source's own part (`sources/<source>/merge.yaml`: its Source Rank, Identifier Contract datasets and matching rules).
 _Avoid_: A per-source configuration table, a runtime switch, a place to store samples, source rank as an input to sameness
 
 **Identifier Contract**:
@@ -275,7 +275,7 @@ The one versioned file that declares everything about one source after its Bronz
 _Avoid_: Source config, pipeline config, adapter config, a contract that also fetches bronze
 
 **Dataset Contract**:
-The part of a Source Contract that tells MDM what a source's records are: its authority, record key, publication and time semantics, completeness scope, and the adapter mapping from silver columns to identity kind, identifiers, fields, profiles and relationships.
+The part of a Source Contract that tells MDM what a source's records are: its authority, record key, publication and time semantics, completeness scope, and the adapter mapping from silver columns to entity type, identifiers, fields, profiles and relationships.
 _Avoid_: Mastering Policy (sameness and survivorship live there, not here), field-alias map as a separate document
 
 **Mapping Document**:
@@ -295,12 +295,12 @@ A Governed Dataset the rules sign off, with the date recorded in its rules and n
 _Avoid_: certification for the Certified sign-off where it can be read as the Gold or Silver mark
 
 **DQ Check**:
-A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; it adds no column to the table, and the register of DQ checks and their results is shown in OpenMetadata.
+A rule that every row of a silver table, or every record of a mastered entity type, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; it adds no column to the table, and the register of DQ checks and their results is shown in OpenMetadata.
 _Avoid_: Quality rule (for a DQ check), check (alone, where it can be read as a Check Report), a test that restates a constraint the table already enforces
 
 **Test Type**:
 The way one DQ check judges its rows or its delivery, named by the check's `check:` key: `in_set`, `one_value`, `at_least`, `not_null`, `unique`, `pattern`. Each test type is one generic function of the engine with the keys it takes; a rule no test type carries needs a new one. The term is DataKitchen TestGen's own.
-_Avoid_: kind or check kind (a Kind is a category of golden record), a type (a column, an identifier and a relationship have types too)
+_Avoid_: kind or check kind (an Entity Type is the category of a golden record), a type (a column, an identifier and a relationship have types too)
 
 **Rules Database**:
 The database that holds every version of every Source Contract and Mastering Policy with its lifecycle state (draft, proven, active, retired), proof and approval, and where Proving Runs execute; an active version is handed to MDM, which production reads.
@@ -393,7 +393,7 @@ A chain of MDM relationships between master entities, such as parent and ultimat
 _Avoid_: Reference Hierarchy, a parent code
 
 **Profiling Findings**:
-The approved record of what a data set holds: each part's class, kind, key, identifiers, relationships, hierarchies, time model, sensitivity, quality defects and silver spec, with the evidence for each.
+The approved record of what a data set holds: each part's class, entity type, key, identifiers, relationships, hierarchies, time model, sensitivity, quality defects and silver spec, with the evidence for each.
 _Avoid_: A guess without evidence, an unapproved findings file used for onboarding
 
 **Agent Context**:

@@ -309,7 +309,8 @@ def test_an_export_member_that_is_not_a_document_of_the_folder_is_refused_and_no
 
 
 @pytest.mark.parametrize(("answer", "why"), [(b"<html>sign in</html>", "not an Ossie export"),
-                                             (ossie_zip(**{"semantic_model.yaml": "v: 1\n"}), "lacks ontology.yaml, mapping.yaml")])
+                                             (ossie_zip(**{"semantic_model.yaml": "v: 1\n"}), "lacks ontology.yaml, mapping.yaml")],
+                         ids=["a sign-in page", "a zip lacking two documents"])
 def test_an_answer_that_is_not_the_whole_ossie_export_is_refused_and_nothing_is_written(tmp_path, answer, why):
     with pytest.raises(SystemExit, match=why):
         views.snapshot(answer, tmp_path)
