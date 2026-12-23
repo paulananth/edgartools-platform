@@ -59,8 +59,8 @@ LEI_COLUMNS = [
     ("sec.ncen.fund", "ncen_fund_collateral_manager", "collateral_manager_lei", True),
     ("sec.ncen.fund", "ncen_fund_foreign_investment", "foreign_subsidiary_lei", True),
     ("sec.ncen.fund", "ncen_fund_servicing_agent", "agent_lei", True),
-    ("sec.ncen.fund", "ncen_fund_feeder", "registered_fund_lei", False),
-    ("sec.ncen.fund", "ncen_fund_feeder", "unregistered_fund_lei", False),
+    ("sec.ncen.fund", "ncen_fund_feeder_fund", "registered_fund_lei", False),
+    ("sec.ncen.fund", "ncen_fund_feeder_fund", "unregistered_fund_lei", False),
     ("sec.ncen.registrant", "ncen_registrant_accountant", "pub_accountant_lei", True),
     ("sec.ncen.registrant", "ncen_registrant_underwriter", "underwriter_lei", False),
     ("sec.ncen.registrant", "ncen_unit_trust_administrator", "uit_admin_lei", True),
@@ -86,8 +86,8 @@ NONE_WORDS = [
     ("sec.ncen.registrant", "ncen_registrant_compliance_officer_employer", "cco_employer_id", ["N/A", "00-0000000"]),
     ("sec.ncen.registrant", "ncen_registrant_underwriter", "crd_num", ["N/A"]),
     ("sec.ncen.fund", "ncen_fund_credit_line_user", "sec_file_num", ["N/A"]),
-    ("sec.ncen.fund", "ncen_fund_feeder", "registered_file_num", ["N/A"]),
-    ("sec.ncen.fund", "ncen_fund_feeder", "registered_series_id", ["N/A"]),
+    ("sec.ncen.fund", "ncen_fund_feeder_fund", "registered_file_num", ["N/A"]),
+    ("sec.ncen.fund", "ncen_fund_feeder_fund", "registered_series_id", ["N/A"]),
     ("sec.ncen.registrant", "ncen_registrant_series", "series_id", ["N/A"]),
 ]
 

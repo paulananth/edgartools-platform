@@ -58,11 +58,11 @@ def test_migrating_a_store_that_holds_data_changes_nothing(database):
     the rows, and leaves the application login its read access."""
     with database.admin.connect() as conn:
         before = conn.scalar(text("SELECT count(*) FROM mdm.applied_schema_file"))
-        policies = conn.scalar(text("SELECT count(*) FROM rules.policy"))
+        policies = conn.scalar(text("SELECT count(*) FROM rules.mastering_policy"))
     assert before and policies
     assert not migrate(database.admin, application_role="clean_application")["installed"]
     with database.admin.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM mdm.applied_schema_file")) == before
-        assert conn.scalar(text("SELECT count(*) FROM rules.policy")) == policies
+        assert conn.scalar(text("SELECT count(*) FROM rules.mastering_policy")) == policies
     with database.application.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM mdm.applied_schema_file")) == before

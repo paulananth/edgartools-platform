@@ -1,7 +1,7 @@
 # The finance ark's part of authorised_data_sharing.yaml: read with the core's file and every other ark's part.
 tables:
 - layer: silver
-  table: adv_custody
+  table: adv_custodian
   scope: history
   grain: one row per filing and custody row (a custodian listed twice is two rows)
   requirement: sources/iapd.adv/silver-custody.yaml
@@ -368,10 +368,10 @@ tables:
   grain: one row per exchange a fund's security trades on
   requirement: sources/sec.ncen.fund/silver-ncen_fund_exchange.yaml
 - layer: silver
-  table: ncen_fund_feeder
+  table: ncen_fund_feeder_fund
   scope: history
   grain: one row per feeder fund of a master fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_feeder.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_feeder_fund.yaml
 - layer: silver
   table: ncen_fund_foreign_investment
   scope: history
@@ -393,10 +393,10 @@ tables:
   grain: one row per securities lending indemnity provider
   requirement: sources/sec.ncen.fund/silver-ncen_fund_lending_indemnity_provider.yaml
 - layer: silver
-  table: ncen_fund_master
+  table: ncen_fund_master_fund
   scope: history
   grain: one row per master fund of a feeder fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_master.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_master_fund.yaml
 - layer: silver
   table: ncen_fund_pricing_service
   scope: history

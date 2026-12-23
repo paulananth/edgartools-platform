@@ -17,7 +17,7 @@ not add a sixth control table. No old history or checkpoints are imported.
 Runtime may read the tables and execute bounded control functions. It may
 not change tables directly, create schema objects, or compact records.
 Migration checks inherited privileges as well as explicit grants. An
-shared Change Journal has an append-only `journal.event`, which is not another
+shared Change Journal has an append-only `journal.journal_event`, which is not another
 Bookkeeping root run.
 
 The interface is the task protocol (mastering to-do 20a). `Bookkeeping.start`

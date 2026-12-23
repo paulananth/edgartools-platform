@@ -8,7 +8,7 @@
 # Measured over the 13 local months (June 2025 to June 2026), counts only: 50,152 rows; every amount is a
 # whole number of at most 13 digits (no decimals, none empty, none negative); 1,156 rows name a related
 # person (Y) and 48,996 do not (N). Append only: a filed row never changes; an amendment is a new filing.
-table: adv_custody
+table: adv_custodian
 definition: "One custodian named in Schedule D 5.K(3) of one Form ADV filing, with the amount it holds, linked to the adviser and the custodian."
 grain: "one row per filing and custody row (a custodian listed twice is two rows)"
 columns:

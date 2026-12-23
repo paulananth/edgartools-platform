@@ -47,9 +47,9 @@ def test_populated_journal_migration_refuses_to_recreate_missing_event_storage(d
         dialect = owner.dialect.name
         with owner.begin() as conn:
             if dialect == "postgresql":
-                conn.execute(text("DROP TABLE journal.event CASCADE"))
+                conn.execute(text("DROP TABLE journal.journal_event CASCADE"))
             else:
-                conn.execute(text("DROP TABLE " + ("journal_event" if dialect == "mysql" else "journal.event")))
+                conn.execute(text("DROP TABLE " + ("journal_event" if dialect == "mysql" else "journal.journal_event")))
         with pytest.raises((Blocked, DBAPIError)):
             migrate(owner, existing_only=True, **options)
         assert not inspect(owner).has_table("journal_event" if dialect == "mysql" else "event",

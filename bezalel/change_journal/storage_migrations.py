@@ -103,7 +103,7 @@ def migrate_storage(engine, *, runtime_role, existing_only=False, database_name=
             release=("EXEC sys.sp_releaseapplock @Resource='journal_migration',@LockOwner='Session'",{})
             exists=inspect(conn).has_table("migrations",schema="journal")
             tables={(row[0],row[1]) for row in conn.execute(text("SELECT TABLE_SCHEMA,TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE='BASE TABLE' AND TABLE_SCHEMA='journal'"))}
-            allowed={("journal","migrations"),("journal","event")}
+            allowed={("journal","migrations"),("journal","journal_event")}
             ddl="CREATE TABLE journal.migrations(id SMALLINT PRIMARY KEY,checksum CHAR(64) NOT NULL,complete SMALLINT NOT NULL)"
         try:
             if existing_only and not exists:
@@ -117,7 +117,7 @@ def migrate_storage(engine, *, runtime_role, existing_only=False, database_name=
             prior=conn.execute(text(f"SELECT checksum,complete FROM {table} WHERE id=1")).first()
             if not prior or prior[0]!=checksum:
                 raise Blocked("Installed journal migration checksum differs")
-            event_table = "journal_event" if kind == "mysql" else ("journal", "event")
+            event_table = "journal_event" if kind == "mysql" else ("journal", "journal_event")
             if prior[1] and event_table not in tables:
                 raise Blocked("Installed journal event storage is missing; restore it before migration")
             _execute_sql(conn, f"UPDATE {table} SET complete=0 WHERE id=1")
@@ -138,7 +138,7 @@ def migrate_storage(engine, *, runtime_role, existing_only=False, database_name=
                 if any(f" ON {db}.* " in row for row in grants):
                     raise Blocked("Runtime inherits direct journal storage privileges")
             else:
-                _execute_sql(conn, f"DENY SELECT,INSERT,UPDATE,DELETE,ALTER,CONTROL ON OBJECT::journal.event TO {role}")
+                _execute_sql(conn, f"DENY SELECT,INSERT,UPDATE,DELETE,ALTER,CONTROL ON OBJECT::journal.journal_event TO {role}")
                 _execute_sql(conn, f"DENY SELECT,INSERT,UPDATE,DELETE,ALTER,CONTROL ON OBJECT::journal.migrations TO {role}")
                 _execute_sql(conn, f"GRANT SELECT ON OBJECT::journal.event_records TO {role}")
                 _execute_sql(conn, f"GRANT SELECT ON OBJECT::journal.readiness TO {role}")

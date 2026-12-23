@@ -25,7 +25,7 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
     with database_factory(store="rules") as (owner, runtime, role):
         if owner.dialect.name == "mssql":
             pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
-        made = {"tables": sorted([TABLE, "policy", "dataset_reading", "draft"])}
+        made = {"tables": sorted([TABLE, "mastering_policy", "dataset_contract_version", "rule_draft"])}
         assert migrate(owner, agent_role=role) == made
         assert migrate(owner, agent_role=role) == made  # rerunning changes nothing
         rules = Rules(runtime)

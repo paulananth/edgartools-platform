@@ -505,9 +505,9 @@ subpipelines:
   target: ncen_fund_exchange
   minutes: 30
   attempts: 3
-- name: ncen-fund-feeder-silver
+- name: ncen-fund-feeder-fund-silver
   source: sec.ncen.fund
-  target: ncen_fund_feeder
+  target: ncen_fund_feeder_fund
   minutes: 30
   attempts: 3
 - name: ncen-fund-foreign-investment-silver
@@ -530,9 +530,9 @@ subpipelines:
   target: ncen_fund_lending_indemnity_provider
   minutes: 30
   attempts: 3
-- name: ncen-fund-master-silver
+- name: ncen-fund-master-fund-silver
   source: sec.ncen.fund
-  target: ncen_fund_master
+  target: ncen_fund_master_fund
   minutes: 30
   attempts: 3
 - name: ncen-fund-pricing-service-silver

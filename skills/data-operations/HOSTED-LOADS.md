@@ -247,7 +247,7 @@ uses the AWS parameter.
   authorized, Data Operations uses `orbctl stop` then `orbctl start` and resumes
   the local load with the same label. `orbctl restart` does not restart the engine.
 - **A subpipeline with no CPU, no session and no rows may be waiting, not stalled.** The mastering lease serializes subpipelines that write the same masters.
-  Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.lease`) and the working sessions
+  Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.resource_lease`) and the working sessions
   (`db_monitor.py sessions`); stop a subpipeline only when nothing holds what it waits for. A silver subpipeline may be uploading: a session `idle in
   transaction` (`ClientRead`) with little client CPU is the next batch waiting on the upload, not a lock; measure both ends before adding workers.
 - **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `merged_file_source` (`records`, `deferred`

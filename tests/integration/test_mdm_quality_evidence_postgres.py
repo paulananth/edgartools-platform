@@ -162,7 +162,7 @@ def test_mdm_quality_receipt_survives_lost_report_and_is_admitted_once(
     # The worker wrote its immutable receipt, but the report was lost before Bookkeeping admission.
     with databases.admin.begin() as conn:
         conn.execute(text(
-            "UPDATE bookkeeping.lease SET expires_at=clock_timestamp()-interval '1 second' "
+            "UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp()-interval '1 second' "
             "WHERE attempt=CAST(:attempt AS uuid)"
         ), {"attempt": claim.attempt})
     book.resume(run_id)

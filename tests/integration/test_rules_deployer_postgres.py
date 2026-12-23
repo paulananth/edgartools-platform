@@ -38,20 +38,20 @@ def deployer(database, tmp_path):
 def test_the_deployer_adds_a_policy_and_adding_it_again_changes_nothing(deployer):
     own, root = deployer
     with own.begin() as conn:
-        before = conn.scalar(text("SELECT count(*) FROM rules.policy"))
+        before = conn.scalar(text("SELECT count(*) FROM rules.mastering_policy"))
         first = frozen.deploy(conn, root)
     with own.begin() as conn:
         assert frozen.deploy(conn, root) == first
-        assert conn.scalar(text("SELECT count(*) FROM rules.policy")) == before + 1
+        assert conn.scalar(text("SELECT count(*) FROM rules.mastering_policy")) == before + 1
 
 
 @pytest.mark.parametrize("statement", [
-    "INSERT INTO rules.dataset_reading (source_code) VALUES ('x')",
-    "SELECT count(*) FROM rules.dataset_reading",
+    "INSERT INTO rules.dataset_contract_version (source_code) VALUES ('x')",
+    "SELECT count(*) FROM rules.dataset_contract_version",
     "SELECT count(*) FROM rules.rules_used",
     "INSERT INTO rules.rules_used (kind) VALUES ('x')",
-    "UPDATE rules.policy SET body = 'x'",
-    "DELETE FROM rules.policy",
+    "UPDATE rules.mastering_policy SET body = 'x'",
+    "DELETE FROM rules.mastering_policy",
     "CREATE TABLE rules.stray (id bigint)",
 ])
 def test_the_deployer_can_do_nothing_but_add_to_and_read_the_policy_table(deployer, statement):

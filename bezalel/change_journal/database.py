@@ -71,7 +71,7 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
         if exists and not saved:
             raise Blocked("Refusing to adopt an untracked journal schema")
         checksums = json.loads(saved) if saved else {}
-        if saved and not conn.scalar(text("SELECT to_regclass('journal.event') IS NOT NULL")):
+        if saved and not conn.scalar(text("SELECT to_regclass('journal.journal_event') IS NOT NULL")):
             # `init` makes a store and brings a tracked one to current; it never makes history again where history was lost
             raise Blocked("Installed journal event storage is missing; restore it before init")
         if checksums and "schema.sql" not in checksums:
@@ -110,7 +110,7 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
         _execute_sql(conn, f"GRANT EXECUTE ON FUNCTION journal.record_event(text,text) TO {runtime}")
         if conn.scalar(
             text(
-                "SELECT has_schema_privilege(:r,'journal','CREATE') OR has_table_privilege(:r,'journal.event','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')"
+                "SELECT has_schema_privilege(:r,'journal','CREATE') OR has_table_privilege(:r,'journal.journal_event','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')"
             ),
             {"r": runtime_role},
         ):

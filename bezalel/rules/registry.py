@@ -33,13 +33,13 @@ def engine(environment=None):
 
 
 def policy(conn, digest: str) -> dict | None:
-    table = tables(conn.dialect.name)["policy"]
+    table = tables(conn.dialect.name)["mastering_policy"]
     found = conn.scalar(select(table.c.body).where(table.c.digest == digest))
     return None if found is None else json.loads(found)
 
 
 def policies(conn) -> list[dict]:
-    table = tables(conn.dialect.name)["policy"]
+    table = tables(conn.dialect.name)["mastering_policy"]
     return [json.loads(body) for body in conn.scalars(select(table.c.body).order_by(table.c.digest))]
 
 
@@ -47,7 +47,7 @@ def add_policy(conn, body: dict) -> str:
     """Register a policy under its digest; one already registered is left as it is."""
     from bezalel.mdm.store import digest
 
-    table = tables(conn.dialect.name)["policy"]
+    table = tables(conn.dialect.name)["mastering_policy"]
     key = digest(body)
     held = conn.scalar(select(table.c.body).where(table.c.digest == key))
     if held is None:
@@ -59,7 +59,7 @@ def add_policy(conn, body: dict) -> str:
 
 def reading(conn, code: str, version: int | None = None) -> dict | None:
     """A source's reading: the one named, or the latest. Its `mapping_version`, `registry_version` and `body`."""
-    table = tables(conn.dialect.name)["dataset_reading"]
+    table = tables(conn.dialect.name)["dataset_contract_version"]
     query = select(table.c.mapping_version, table.c.registry_version, table.c.body).where(table.c.source_code == code)
     if version is None:
         query = query.where(table.c.mapping_version == select(func.max(table.c.mapping_version))
@@ -75,14 +75,14 @@ def add_reading(conn, code: str, version: int, body: dict, registry_version: str
     latest = reading(conn, code)
     if version != (1 if latest is None else latest["mapping_version"] + 1):
         raise Blocked(f"Dataset {code}: reading {version} does not follow the latest")
-    conn.execute(tables(conn.dialect.name)["dataset_reading"].insert().values(
+    conn.execute(tables(conn.dialect.name)["dataset_contract_version"].insert().values(
         source_code=code, mapping_version=version, registry_version=registry_version, body=_canonical(body),
         registered_at=datetime.now(UTC)))
 
 
 def first_contracts(conn, codes) -> dict[str, dict]:
     """Each source's contract as first registered (its reading 1), by source code."""
-    table = tables(conn.dialect.name)["dataset_reading"]
+    table = tables(conn.dialect.name)["dataset_contract_version"]
     wanted = sorted(set(codes))
     found = {}
     for start in range(0, len(wanted), 400):

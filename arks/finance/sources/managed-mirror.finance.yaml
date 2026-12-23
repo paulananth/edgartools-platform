@@ -1,7 +1,7 @@
 # The finance ark's part of managed-mirror.yaml: read with the core's file and every other ark's part.
 tables:
 - layer: silver
-  table: adv_custody
+  table: adv_custodian
 - layer: silver
   table: private_fund_report
 - layer: silver
@@ -139,7 +139,7 @@ tables:
 - layer: silver
   table: ncen_fund_exchange
 - layer: silver
-  table: ncen_fund_feeder
+  table: ncen_fund_feeder_fund
 - layer: silver
   table: ncen_fund_foreign_investment
 - layer: silver
@@ -149,7 +149,7 @@ tables:
 - layer: silver
   table: ncen_fund_lending_indemnity_provider
 - layer: silver
-  table: ncen_fund_master
+  table: ncen_fund_master_fund
 - layer: silver
   table: ncen_fund_pricing_service
 - layer: silver

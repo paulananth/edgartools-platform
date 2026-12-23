@@ -49,12 +49,12 @@ certified:
   - ncen_fund_debt_default
   - ncen_fund_etf
   - ncen_fund_exchange
-  - ncen_fund_feeder
+  - ncen_fund_feeder_fund
   - ncen_fund_foreign_investment
   - ncen_fund_interfund_borrowing
   - ncen_fund_interfund_lending
   - ncen_fund_lending_indemnity_provider
-  - ncen_fund_master
+  - ncen_fund_master_fund
   - ncen_fund_pricing_service
   - ncen_fund_principal_transaction
   - ncen_fund_rights_offering
@@ -176,13 +176,13 @@ bookkeeping:
       extract: ncen_fund_exchange-csv.yaml
       silver:
         - {name: land_ncen_fund_exchange, land: {silver: ncen_fund_exchange, table: ncen_fund_exchange}}
-    ncen_fund_feeder:
+    ncen_fund_feeder_fund:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
-      extract: ncen_fund_feeder-csv.yaml
+      extract: ncen_fund_feeder_fund-csv.yaml
       silver:
-        - {name: land_ncen_fund_feeder, land: {silver: ncen_fund_feeder, table: ncen_fund_feeder}}
+        - {name: land_ncen_fund_feeder_fund, land: {silver: ncen_fund_feeder_fund, table: ncen_fund_feeder_fund}}
     ncen_fund_foreign_investment:
       grain: run
       run: {facts: [period]}
@@ -211,13 +211,13 @@ bookkeeping:
       extract: ncen_fund_lending_indemnity_provider-csv.yaml
       silver:
         - {name: land_ncen_fund_lending_indemnity_provider, land: {silver: ncen_fund_lending_indemnity_provider, table: ncen_fund_lending_indemnity_provider}}
-    ncen_fund_master:
+    ncen_fund_master_fund:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
-      extract: ncen_fund_master-csv.yaml
+      extract: ncen_fund_master_fund-csv.yaml
       silver:
-        - {name: land_ncen_fund_master, land: {silver: ncen_fund_master, table: ncen_fund_master}}
+        - {name: land_ncen_fund_master_fund, land: {silver: ncen_fund_master_fund, table: ncen_fund_master_fund}}
     ncen_fund_pricing_service:
       grain: run
       run: {facts: [period]}

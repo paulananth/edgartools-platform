@@ -41,9 +41,10 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [ ] The hosted store changed from the merged commit, in one window ("The hosted cutover" below)
   - [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF leave it; Standards and Spec findings fixed or listed in the cutover (2026-12-23 13:00 ET)
 - [x] Table names audited again after the renames, from the schema files and silver specs (2026-12-23 13:00 ET)
-- [ ] Names found by that audit, proposed, not approved: `rules.policy`, `rules.draft`, `rules.dataset_reading`,
-  `bookkeeping.checkpoint`, `bookkeeping.lease`, `journal.event`, `ncen_fund_master`, `ncen_fund_feeder`,
-  `fund_adviser_role`, `adv_custody`
+- [x] `rules.mastering_policy`, `rules.rule_draft`, `rules.dataset_contract_version`, `bookkeeping.run_progress`,
+  `bookkeeping.resource_lease`, `journal.journal_event`, `ncen_fund_master_fund`, `ncen_fund_feeder_fund` and
+  `adv_custodian` (approved "Agreed"); contract tests and storage tests on PostgreSQL and MySQL pass (2026-12-23 13:12 ET)
+- [ ] `fund_adviser_role` keeps its name: no better one is proposed
 - [ ] Learning → skill
 
 ## The hosted cutover
@@ -63,6 +64,10 @@ since the Change Journal already holds its files. The mirror list changes under 
   `applied_schema_file`, its checksum last
 - [ ] 4. As owner, RDM: rename `level` to `code_hierarchy_level` with its constraints and trigger and the checksum on
   schema `rdm`, or rebuild RDM from git again
+- [ ] 4a. As owner, `control` and `config`: rename the Bookkeeping, Change Journal and Rules tables with their indexes
+  and constraints, and replace every stored function that names one (a rename does not change a function's text). The
+  Change Journal is never rebuilt: it is why loaded files are skipped. Update each store's recorded schema checksum
+- [ ] 4b. As owner, silver: `adv_custody`, `ncen_fund_master` and `ncen_fund_feeder` in place, as in step 2
 - [ ] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install
 - [ ] 6. Deploy the image; register every silver spec that changed
 - [ ] 7. Mirror: add the new names, read back, set `verified: true`

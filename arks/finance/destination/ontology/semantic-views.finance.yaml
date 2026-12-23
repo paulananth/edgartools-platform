@@ -13,12 +13,12 @@ ai_context:
 
     A company's figure, total debt included, is one line_item of silver.company_line_item, in its own currency: filter one line_item and one currency, and never add currencies. silver.company_line_item_input holds the reported concepts a line item is chosen from, never a figure to answer with.
 datasets:
-- name: adv_custody
+- name: adv_custodian
   source:
     kind: table
     identifier:
     - silver
-    - adv_custody
+    - adv_custodian
   metrics:
   - name: total custody assets
     description: Adviser assets held by custodians, in US dollars. Take each adviser's latest published.

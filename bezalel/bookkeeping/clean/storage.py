@@ -62,10 +62,10 @@ def tables(kind: str) -> dict[str, Table]:
             ("attempt", uuid), ("attempts", BigInteger), ("authority_until", timestamp),
             ("receipt", document), ("checks", document), ("error", UnicodeText),
             ("generated_count", BigInteger)]),
-        "lease": table("lease", [
+        "resource_lease": table("resource_lease", [
             ("resource", UnicodeText), ("token", BigInteger), ("run_id", uuid), ("attempt", uuid),
             ("expires_at", timestamp), ("heartbeat_at", timestamp)]),
-        "checkpoint": table("checkpoint", [
+        "run_progress": table("run_progress", [
             ("run_id", uuid), ("scope", UnicodeText), ("ordinal", BigInteger), ("cursor", document),
             ("receipt", document), ("resource", UnicodeText), ("revision", BigInteger)]),
         "journal_outbox": table("journal_outbox", [
@@ -149,7 +149,7 @@ def work(engine, run_id, *, step=None, key=None, states=None, ordered=False, lim
 
 def available_keys(engine, run_id, step, limit):
     named = tables(engine.dialect.name)
-    work, lease = named["work_item"], named["lease"]
+    work, lease = named["work_item"], named["resource_lease"]
     clock = {"postgresql": func.clock_timestamp, "mysql": lambda: func.utc_timestamp(6),
              "mssql": func.sysutcdatetime}[engine.dialect.name]()
     live = select(1).where(and_(lease.c.run_id == work.c.run_id,
@@ -162,7 +162,7 @@ def available_keys(engine, run_id, step, limit):
 
 
 def checkpoint(engine, resource):
-    table = tables(engine.dialect.name)["checkpoint"]
+    table = tables(engine.dialect.name)["run_progress"]
     statement = select(table).where(text_equal(engine, table.c.resource, resource))
     if engine.dialect.name == "mysql":
         # The same generated expression also works against retained fixtures
@@ -178,7 +178,7 @@ def checkpoint(engine, resource):
 def status(engine, run_id, limit, step=None):
     named = tables(engine.dialect.name)
     work, checkpoints, leases, outbox = (named[key] for key in
-                                        ("work_item", "checkpoint", "lease", "journal_outbox"))
+                                        ("work_item", "run_progress", "resource_lease", "journal_outbox"))
     # One step's units and counts when a step is named; the whole run's otherwise.
     selected = [work.c.run_id == run_id, *([work.c.step == step] if step is not None else [])]
     with engine.connect() as conn:

@@ -1,4 +1,4 @@
-table: ncen_fund_feeder
+table: ncen_fund_feeder_fund
 definition: Each feeder fund if the registrant is a master fund (Form N-CEN Item C.3).
 grain: one row per feeder fund of a master fund
 columns:

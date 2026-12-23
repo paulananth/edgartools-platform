@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS bookkeeping_work_item (
  CHECK (receipt IS NULL OR JSON_VALID(receipt))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='bookkeeping-storage-v1'
 -- statement boundary
-CREATE TABLE IF NOT EXISTS bookkeeping_lease (
+CREATE TABLE IF NOT EXISTS bookkeeping_resource_lease (
  resource LONGTEXT NOT NULL, token BIGINT NOT NULL DEFAULT 0,
  run_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin, attempt CHAR(32) CHARACTER SET ascii COLLATE ascii_bin,
  expires_at DATETIME(6) NOT NULL DEFAULT '1000-01-01', heartbeat_at DATETIME(6),
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS bookkeeping_lease (
  KEY lease_attempt(run_id,attempt), FOREIGN KEY(run_id) REFERENCES bookkeeping_pipeline_run(run_id), CHECK (token>=0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='bookkeeping-storage-v1'
 -- statement boundary
-CREATE TABLE IF NOT EXISTS bookkeeping_checkpoint (
+CREATE TABLE IF NOT EXISTS bookkeeping_run_progress (
  run_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, scope LONGTEXT NOT NULL,
  ordinal BIGINT NOT NULL DEFAULT -1, `cursor` LONGTEXT, receipt LONGTEXT, resource LONGTEXT,
  revision BIGINT NOT NULL DEFAULT 0,
@@ -112,7 +112,7 @@ main: BEGIN
   IF NOT EXISTS(SELECT 1 FROM bookkeeping_work_item WHERE run_id=r AND step=entry_step AND unit_key=entry_key
    AND ordinal=entry_ordinal AND BINARY resources=BINARY entry_resources AND BINARY unit=BINARY entry_unit AND BINARY _cursor=BINARY entry_cursor) THEN
    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Frozen worklist changed'; END IF;
-  INSERT INTO bookkeeping_checkpoint(run_id,scope) VALUES(r,entry_step) ON DUPLICATE KEY UPDATE run_id=run_id;
+  INSERT INTO bookkeeping_run_progress(run_id,scope) VALUES(r,entry_step) ON DUPLICATE KEY UPDATE run_id=run_id;
   SET i=i+1;
  END WHILE;
  IF (SELECT COUNT(*) FROM bookkeeping_work_item WHERE run_id=r)<>expected THEN
@@ -188,7 +188,7 @@ BEGIN
    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Incomplete lease proof'; END IF;
   SET held_resource=NULL;
   SELECT resource,run_id,attempt,token,expires_at INTO held_resource,held_run,held_attempt,held_token,expiry
-   FROM bookkeeping_lease WHERE _resource=UNHEX(SHA2(resource_key,256)) AND resource=resource_key FOR UPDATE NOWAIT;
+   FROM bookkeeping_resource_lease WHERE _resource=UNHEX(SHA2(resource_key,256)) AND resource=resource_key FOR UPDATE NOWAIT;
   IF held_resource IS NULL OR NOT (held_run<=>r) OR NOT (held_attempt<=>a)
    OR NOT (CAST(raw_token AS UNSIGNED)<=>held_token) OR expiry<=UTC_TIMESTAMP(6) THEN
    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Stale lease'; END IF;
@@ -226,13 +226,13 @@ main: BEGIN
  WHILE i<JSON_LENGTH(resources) DO
   -- Source preparation sorts resources; retain the original identity on lookup.
   SET resource_key=JSON_UNQUOTE(JSON_EXTRACT(resources,CONCAT('$[',i,']')));
-  INSERT INTO bookkeeping_lease(resource) VALUES(resource_key) ON DUPLICATE KEY UPDATE token=token;
-  SELECT resource,token,expires_at INTO held_resource,held_token,expiry FROM bookkeeping_lease
+  INSERT INTO bookkeeping_resource_lease(resource) VALUES(resource_key) ON DUPLICATE KEY UPDATE token=token;
+  SELECT resource,token,expires_at INTO held_resource,held_token,expiry FROM bookkeeping_resource_lease
    WHERE _resource=UNHEX(SHA2(resource_key,256)) FOR UPDATE NOWAIT;
   IF NOT (held_resource<=>resource_key) OR expiry>UTC_TIMESTAMP(6) THEN
    SIGNAL SQLSTATE 'HY000' SET MYSQL_ERRNO=3572,MESSAGE_TEXT='Lease contention'; END IF;
   SET expiry=TIMESTAMPADD(SECOND,seconds,UTC_TIMESTAMP(6)), held_token=held_token+1;
-  UPDATE bookkeeping_lease SET token=held_token,run_id=r,attempt=a,expires_at=expiry,heartbeat_at=UTC_TIMESTAMP(6)
+  UPDATE bookkeeping_resource_lease SET token=held_token,run_id=r,attempt=a,expires_at=expiry,heartbeat_at=UTC_TIMESTAMP(6)
    WHERE _resource=UNHEX(SHA2(resource_key,256));
   SET result=JSON_ARRAY_APPEND(result,'$',JSON_OBJECT('resource',resource_key,'token',held_token,
    'run_id',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.r')),'attempt',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.a')),
@@ -258,12 +258,12 @@ BEGIN
  SET TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION; CALL bookkeeping_require_ready();
  CALL bookkeeping_require(r,s,'worker');
  CALL bookkeeping_authority(r,s,k,a,JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.p')));
- UPDATE bookkeeping_lease SET expires_at=TIMESTAMPADD(SECOND,seconds,UTC_TIMESTAMP(6)),heartbeat_at=UTC_TIMESTAMP(6)
+ UPDATE bookkeeping_resource_lease SET expires_at=TIMESTAMPADD(SECOND,seconds,UTC_TIMESTAMP(6)),heartbeat_at=UTC_TIMESTAMP(6)
   WHERE run_id=r AND attempt=a;
  SELECT JSON_ARRAYAGG(JSON_OBJECT('resource',resource,'token',token,
   'run_id',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.r')),'attempt',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.a')),
   'expires_at',DATE_FORMAT(expires_at,'%Y-%m-%dT%H:%i:%s.%f+00:00'))) INTO result
-  FROM bookkeeping_lease WHERE run_id=r AND attempt=a;
+  FROM bookkeeping_resource_lease WHERE run_id=r AND attempt=a;
  COMMIT; SELECT result;
 END
 -- statement boundary
@@ -281,10 +281,10 @@ main: BEGIN
  CALL bookkeeping_require(r,s,'worker'); CALL bookkeeping_lock_work(r,s,k,w);
  IF a IS NOT NULL THEN
   CALL bookkeeping_authority(r,s,k,a,JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.p')));
-  UPDATE bookkeeping_lease SET expires_at=UTC_TIMESTAMP(6) WHERE run_id=r AND attempt=a;
+  UPDATE bookkeeping_resource_lease SET expires_at=UTC_TIMESTAMP(6) WHERE run_id=r AND attempt=a;
  ELSE
   SET held=JSON_UNQUOTE(JSON_EXTRACT(w,'$.attempt'));
-  IF EXISTS(SELECT 1 FROM bookkeeping_lease WHERE run_id=r AND attempt=held AND expires_at>UTC_TIMESTAMP(6)) THEN
+  IF EXISTS(SELECT 1 FROM bookkeeping_resource_lease WHERE run_id=r AND attempt=held AND expires_at>UTC_TIMESTAMP(6)) THEN
    COMMIT; LEAVE main; END IF;
  END IF;
  UPDATE bookkeeping_work_item SET state='waiting',error=JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.m'))
@@ -360,11 +360,11 @@ BEGIN
   IF EXISTS(SELECT 1 FROM bookkeeping_work_item WHERE run_id=r AND step=s
    AND ordinal<CAST(JSON_UNQUOTE(JSON_EXTRACT(w,'$.ordinal')) AS SIGNED) AND state<>'verified') THEN
    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Resource checkpoint cannot skip a work hole'; END IF;
-  INSERT INTO bookkeeping_checkpoint(run_id,scope,resource) VALUES(r,CONCAT('resource:',resource_key),resource_key)
+  INSERT INTO bookkeeping_run_progress(run_id,scope,resource) VALUES(r,CONCAT('resource:',resource_key),resource_key)
    ON DUPLICATE KEY UPDATE run_id=run_id;
  END IF;
  SELECT resource,run_id,revision,ordinal,receipt INTO held_resource,held_run,held_revision,held_position,held_receipt
-  FROM bookkeeping_checkpoint WHERE _resource=UNHEX(SHA2(resource_key,256)) FOR UPDATE NOWAIT;
+  FROM bookkeeping_run_progress WHERE _resource=UNHEX(SHA2(resource_key,256)) FOR UPDATE NOWAIT;
  IF NOT (held_resource<=>resource_key) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Unknown resource checkpoint'; END IF;
  IF JSON_UNQUOTE(JSON_EXTRACT(w,'$.state'))='verified' THEN
   IF NOT (held_run<=>r) OR NOT (BINARY held_receipt<=>BINARY JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.v')))
@@ -434,27 +434,27 @@ main: BEGIN
  END IF;
  IF JSON_UNQUOTE(JSON_EXTRACT(w,'$.state'))<>'running' THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Completion needs the running attempt'; END IF;
- SELECT MIN(expires_at) INTO deadline FROM bookkeeping_lease WHERE run_id=r AND attempt=a;
+ SELECT MIN(expires_at) INTO deadline FROM bookkeeping_resource_lease WHERE run_id=r AND attempt=a;
  UPDATE bookkeeping_work_item SET state='verified',receipt=receipt,checks=checks,error=NULL,
   authority_until=deadline
   WHERE _identity=UNHEX(SHA2(CAST(JSON_ARRAY(r,s,k) AS BINARY),256));
  INSERT INTO bookkeeping_journal_outbox(event_id,run_id,step,unit_key,payload,created_at)
   VALUES(e,r,s,k,JSON_OBJECT('version',1,'event_id',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.e')),
    'run_id',JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.r')),'step',s,'unit_key',k,'receipt',CAST(receipt AS JSON),'checks',CAST(checks AS JSON)),UTC_TIMESTAMP(6));
- UPDATE bookkeeping_lease SET expires_at=UTC_TIMESTAMP(6) WHERE run_id=r AND attempt=a;
+ UPDATE bookkeeping_resource_lease SET expires_at=UTC_TIMESTAMP(6) WHERE run_id=r AND attempt=a;
  SELECT COALESCE(MIN(CASE WHEN state<>'verified' THEN ordinal END)-1,MAX(ordinal)) INTO last_ordinal
   FROM bookkeeping_work_item WHERE run_id=r AND step=s;
  SELECT item._cursor,item.receipt INTO last_cursor,last_receipt FROM bookkeeping_work_item item WHERE run_id=r AND step=s AND ordinal=last_ordinal;
- UPDATE bookkeeping_checkpoint SET ordinal=last_ordinal,`cursor`=last_cursor,receipt=last_receipt
+ UPDATE bookkeeping_run_progress SET ordinal=last_ordinal,`cursor`=last_cursor,receipt=last_receipt
   WHERE run_id=r AND scope=s AND ordinal<last_ordinal;
  IF operation='finish_expand' THEN
   SET child_step=JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.child_step'));
   UPDATE bookkeeping_work_item SET generated_count=JSON_LENGTH(JSON_EXTRACT(p_wire,'$.children'))
    WHERE _identity=UNHEX(SHA2(CAST(JSON_ARRAY(r,s,k) AS BINARY),256));
   UPDATE bookkeeping_pipeline_run SET expected_count=expected_count+JSON_LENGTH(JSON_EXTRACT(p_wire,'$.children')) WHERE run_id=r;
-  INSERT INTO bookkeeping_checkpoint(run_id,scope) VALUES(r,child_step) ON DUPLICATE KEY UPDATE run_id=run_id;
+  INSERT INTO bookkeeping_run_progress(run_id,scope) VALUES(r,child_step) ON DUPLICATE KEY UPDATE run_id=run_id;
  ELSEIF operation='finish_resource' THEN
-  UPDATE bookkeeping_checkpoint SET run_id=r,ordinal=CAST(JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.position')) AS SIGNED)+1,
+  UPDATE bookkeeping_run_progress SET run_id=r,ordinal=CAST(JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.position')) AS SIGNED)+1,
    revision=revision+1,`cursor`=frozen_cursor,receipt=receipt
    WHERE _resource=UNHEX(SHA2(JSON_UNQUOTE(JSON_EXTRACT(p_wire,'$.resource')),256));
  END IF;

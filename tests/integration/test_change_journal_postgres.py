@@ -72,24 +72,24 @@ def test_one_table_restricted_runtime_and_append_only_even_for_owner(databases):
     with databases.ledger_admin.connect() as conn:
         assert conn.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='journal'")
-        ).all() == ["event"]
+        ).all() == ["journal_event"]
         assert (
             conn.scalar(text("SELECT to_regclass('bookkeeping_mirror.event')")) is None
         )
         assert conn.scalar(text("SELECT to_regclass('mdm_mirror.event')")) is None
     for statement in (
-        "SELECT * FROM journal.event",
-        "DELETE FROM journal.event",
-        "TRUNCATE journal.event",
+        "SELECT * FROM journal.journal_event",
+        "DELETE FROM journal.journal_event",
+        "TRUNCATE journal.journal_event",
         "SELECT journal.immutable()",
         "CREATE TABLE journal.bad(id int)",
     ):
         with pytest.raises(DBAPIError), databases.ledger.engine.begin() as conn:
             conn.execute(text(statement))
     for statement in (
-        "DELETE FROM journal.event",
-        "UPDATE journal.event SET source='bad'",
-        "TRUNCATE journal.event",
+        "DELETE FROM journal.journal_event",
+        "UPDATE journal.journal_event SET source='bad'",
+        "TRUNCATE journal.journal_event",
     ):
         with pytest.raises(DBAPIError), databases.ledger_admin.begin() as conn:
             conn.execute(text(statement))
@@ -189,7 +189,7 @@ def test_journal_cli_init_uses_the_owner_and_preserves_events(databases, monkeyp
     from bezalel.cli import main
 
     with databases.ledger_admin.connect() as conn:
-        before = conn.scalar(text("SELECT count(*) FROM journal.event"))
+        before = conn.scalar(text("SELECT count(*) FROM journal.journal_event"))
     monkeypatch.setenv(
         "CONTROL_URL",
         databases.ledger_admin.url.render_as_string(hide_password=False),
@@ -199,7 +199,7 @@ def test_journal_cli_init_uses_the_owner_and_preserves_events(databases, monkeyp
     assert main(["change-journal", "init", "--runtime-role", "ledger_runtime"]) == 0
     assert "schema.sql" in capsys.readouterr().out
     with databases.ledger_admin.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM journal.event")) == before
+        assert conn.scalar(text("SELECT count(*) FROM journal.journal_event")) == before
 
 
 def test_the_journal_uses_only_its_own_connection(monkeypatch):

@@ -107,7 +107,7 @@ def submit(databases, tmp_path, book, report, target):
 def expire(databases, claim):
     """End a claim's lease, so its unit can be claimed again."""
     with databases.admin.begin() as conn:
-        conn.execute(text("UPDATE bookkeeping.lease SET expires_at=clock_timestamp()-interval '1 second' "
+        conn.execute(text("UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp()-interval '1 second' "
                            "WHERE attempt=CAST(:a AS uuid)"), {"a": claim.attempt})
 
 

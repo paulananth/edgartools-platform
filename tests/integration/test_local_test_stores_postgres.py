@@ -96,7 +96,7 @@ def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidenc
         with governance.begin() as conn:
             assert frozen.register(conn, ["sec.submissions.person"], root) == first  # again changes nothing
         with governance.connect() as conn:
-            assert conn.scalar(text("SELECT count(*) FROM rules.dataset_reading WHERE source_code=:c"),
+            assert conn.scalar(text("SELECT count(*) FROM rules.dataset_contract_version WHERE source_code=:c"),
                                {"c": "sec.submissions.person.v1"}) == 1
         # Another source cannot register over a dataset Person owns.
         with pytest.raises(Blocked, match="belongs to source sec.submissions.person"), governance.begin() as conn:
@@ -105,11 +105,11 @@ def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidenc
         for login in ("rules_runtime", "rules_governance"):
             reader = engine("config", login)
             with reader.connect() as conn:
-                assert conn.scalar(text("SELECT count(*) FROM rules.policy")) == 1
+                assert conn.scalar(text("SELECT count(*) FROM rules.mastering_policy")) == 1
                 assert not conn.scalar(text("SELECT has_schema_privilege(current_user,'rules','CREATE')"))
             with pytest.raises(DBAPIError):
                 with reader.begin() as conn:
-                    conn.execute(text("DELETE FROM rules.policy WHERE false"))
+                    conn.execute(text("DELETE FROM rules.mastering_policy WHERE false"))
         # Run a real offline copy using the generated worker file.
         artifacts = Artifacts()
         inp = artifacts.put(tmp_path.as_uri() + "/inputs", {"invented": 1})

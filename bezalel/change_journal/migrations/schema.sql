@@ -10,7 +10,7 @@ CREATE FUNCTION journal.append(body text, h text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'journal'
     AS $_$
-DECLARE p jsonb := body::jsonb; prior journal.event%ROWTYPE; ref jsonb;
+DECLARE p jsonb := body::jsonb; prior journal.journal_event%ROWTYPE; ref jsonb;
 BEGIN
   IF octet_length(body)>1048576 OR jsonb_typeof(p) IS DISTINCT FROM 'object' OR p->'version' IS DISTINCT FROM '1'::jsonb OR p->>'version'<>'1'
     OR (SELECT count(*) FROM jsonb_object_keys(p))<>10
@@ -45,10 +45,10 @@ BEGIN
     AND value #>> '{}' !~ '^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$')
     OR body<>journal.canonical(p) THEN
     RAISE EXCEPTION 'Journal requires canonical envelope content'; END IF;
-  INSERT INTO journal.event(producer,event_key,run_id,source,feed,event_type,occurred_at,canonical_body,canonical_hash)
+  INSERT INTO journal.journal_event(producer,event_key,run_id,source,feed,event_type,occurred_at,canonical_body,canonical_hash)
     VALUES(p->>'producer',p->>'event_key',(p->>'run_id')::uuid,p->>'source',p->>'feed',p->>'event_type',
       (p->>'occurred_at')::timestamptz,body,h) ON CONFLICT(producer,event_key) DO NOTHING;
-  SELECT * INTO STRICT prior FROM journal.event WHERE producer=p->>'producer' AND event_key=p->>'event_key';
+  SELECT * INTO STRICT prior FROM journal.journal_event WHERE producer=p->>'producer' AND event_key=p->>'event_key';
   IF prior.canonical_body<>body OR prior.canonical_hash<>h THEN
     RAISE EXCEPTION 'Conflicting producer event content' USING ERRCODE='23505';
   END IF;
@@ -77,7 +77,7 @@ BEGIN
     RAISE EXCEPTION 'Journal lookup requires a producer and at most 10000 keys'; END IF;
   SELECT coalesce(array_agg(e.event_key ORDER BY e.event_key),'{}') INTO result
     FROM (SELECT DISTINCT key FROM unnest(k) AS u(key)) u
-    JOIN journal.event e ON e.producer=p AND e.event_key=u.key;
+    JOIN journal.journal_event e ON e.producer=p AND e.event_key=u.key;
   RETURN result;
 END;
 $$;
@@ -86,7 +86,7 @@ CREATE FUNCTION journal.get(p text, k text) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'journal'
     AS $$
-  SELECT journal.receipt(e) FROM journal.event e WHERE producer=p AND event_key=k
+  SELECT journal.receipt(e) FROM journal.journal_event e WHERE producer=p AND event_key=k
 $$;
 
 CREATE FUNCTION journal.immutable() RETURNS trigger
@@ -104,13 +104,13 @@ BEGIN
   IF n IS NULL OR n NOT BETWEEN 1 AND 1000 OR a IS NULL OR a<0 THEN
     RAISE EXCEPTION 'Journal inspection requires bounded limit and cursor'; END IF;
   SELECT coalesce(jsonb_agg(journal.receipt(e) ORDER BY e.id),'[]') INTO result FROM (
-    SELECT * FROM journal.event WHERE (s IS NULL OR source=s) AND (f IS NULL OR feed=f)
+    SELECT * FROM journal.journal_event WHERE (s IS NULL OR source=s) AND (f IS NULL OR feed=f)
       AND (r IS NULL OR run_id=r) AND id>a ORDER BY id LIMIT n) e;
   RETURN result;
 END;
 $$;
 
-CREATE TABLE journal.event (
+CREATE TABLE journal.journal_event (
     id bigint NOT NULL,
     producer text NOT NULL,
     event_key text NOT NULL,
@@ -127,7 +127,7 @@ CREATE TABLE journal.event (
     CONSTRAINT event_check CHECK ((canonical_hash = encode(sha256(convert_to(canonical_body, 'UTF8'::name)), 'hex'::text)))
 );
 
-CREATE FUNCTION journal.receipt(e journal.event) RETURNS jsonb
+CREATE FUNCTION journal.receipt(e journal.journal_event) RETURNS jsonb
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'pg_catalog', 'journal'
     AS $$
@@ -141,10 +141,10 @@ CREATE FUNCTION journal.status(s text, f text) RETURNS jsonb
     SET search_path TO 'pg_catalog', 'journal'
     AS $$
   SELECT jsonb_build_object('database',current_database(),'events',count(*),'last_id',max(id),
-    'source',s,'feed',f) FROM journal.event WHERE (s IS NULL OR source=s) AND (f IS NULL OR feed=f)
+    'source',s,'feed',f) FROM journal.journal_event WHERE (s IS NULL OR source=s) AND (f IS NULL OR feed=f)
 $$;
 
-ALTER TABLE journal.event ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+ALTER TABLE journal.journal_event ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME journal.event_id_seq
     START WITH 1
     INCREMENT BY 1
@@ -153,15 +153,15 @@ ALTER TABLE journal.event ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     CACHE 1
 );
 
-ALTER TABLE ONLY journal.event
+ALTER TABLE ONLY journal.journal_event
     ADD CONSTRAINT event_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY journal.event
+ALTER TABLE ONLY journal.journal_event
     ADD CONSTRAINT event_producer_event_key_key UNIQUE (producer, event_key);
 
-CREATE INDEX event_run ON journal.event USING btree (run_id, id);
+CREATE INDEX event_run ON journal.journal_event USING btree (run_id, id);
 
-CREATE INDEX event_scope ON journal.event USING btree (source, feed, id);
+CREATE INDEX event_scope ON journal.journal_event USING btree (source, feed, id);
 
-CREATE TRIGGER immutable_event BEFORE DELETE OR UPDATE OR TRUNCATE ON journal.event FOR EACH STATEMENT EXECUTE FUNCTION journal.immutable();
+CREATE TRIGGER immutable_event BEFORE DELETE OR UPDATE OR TRUNCATE ON journal.journal_event FOR EACH STATEMENT EXECUTE FUNCTION journal.immutable();
 
