@@ -76,12 +76,7 @@ while IFS= read -r old; do
 done < <(sfn list-activities | jq -r '.activities[] | select(.name | startswith("edgartools-load")) | .activityArn')
 ACTIVITY_ARN="$(sfn create-activity --name "edgartools-load-$(date +%Y%m%d%H%M%S)-$$" | jq -r .activityArn)"
 export ACTIVITY_ARN
-# Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
-# loader admits each subpipeline by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
-# The count reads no delivery, and its container has no network to list the captures place, so it is given an empty folder.
-# The limits may state the lanes: it reads their file in the logs folder.
-at_once="$(docker run --rm --network none -e LOAD_STORE=hosted -e CAPTURES=/tmp -e LOAD_LIMITS -v "$LOGS:$LOGS:ro" --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
-definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
+definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json")"
 if [ -n "$machine" ]; then
   sfn update-state-machine --state-machine-arn "$machine" --definition "$definition" >/dev/null
 else
@@ -99,7 +94,7 @@ else
 fi
 input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
-echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, subpipelines ${subpipelines}, prerequisites ${prerequisites}, force ${force}, finish ${finish}, run ${RUN}"
+echo "started ${execution##*:} on commit ${commit:0:8}: subpipelines ${subpipelines}, prerequisites ${prerequisites}, force ${force}, finish ${finish}, run ${RUN}"
 printf 'Load chat execution: %s\n' "$execution"
 
 caffeinate -dimsu -w $$ 2>/dev/null &

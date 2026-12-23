@@ -96,7 +96,7 @@
     "Run lanes": {
       "Type": "Map",
       "ItemsPath": "$.lanes.names",
-      "MaxConcurrency": 1,
+      "MaxConcurrency": 0,
       "Parameters": {
         "lane.$": "$$.Map.Item.Value",
         "prerequisites.$": "$.prerequisites",

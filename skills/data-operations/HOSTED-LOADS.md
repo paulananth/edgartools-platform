@@ -152,7 +152,10 @@ Check and load several sources in one run by naming them all (`load.sh --prerequ
 
 ## How a load behaves
 - **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and
-  lane availability. There are as many lanes as its limits state (`lanes`), else as the workers the load carries (`--lane-count`), all start at once, and each takes the next
+  lane availability. **Nobody sets the number of lanes: it follows the machine and the
+  work all through the load.** One more lane opens whenever a ready subpipeline waits and no open lane is idle (`another_lane`), up to one for each
+  subpipeline named and 40 in all. The lane that opened takes its subpipeline only when free memory, the CPU and the store have room for it (`admit`),
+  and until then no other opens: room that appears during the load is filled within seconds, and a full machine opens no more. Each lane takes the next
   subpipeline whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A lane stands idle only when no
   subpipeline is ready: every subpipeline left waits on one under way. The longest chain of waits sets the time.
   A source's deliveries run in order inside one subpipeline, so it holds one lane however many workers it has. To load one source in several lanes, split it into parts: one input a pattern per block of dated folders (`folders: <parent>/daily-<glob>`; a glob's `[...]` class cuts a month by day), and one subpipeline a part that names its inputs with `input:` (a list). Size the blocks by the documents still to load (the receipt lines of each folder), not by the days. The patterns together name every dated folder once, a later one included: a test matches every date of a range against them. Each part states `capture_run:` as the whole source was loaded under, so a delivery loaded before the split stays loaded. Two workers a part, as many parts as lanes.
@@ -210,12 +213,12 @@ uses the AWS parameter.
 |---|---|
 | Read the limits | `load_limits.py show` |
 | Set the database's workers | `load_limits.py set --store-workers 10` (lower than now: with `--reason "<why>"`) |
-| Set the lanes a load starts with | `load_limits.py set --lanes 32` (lower than now: with `--reason "<why>"`); the lane count is fixed when a load starts, so a change reaches the next load, not the one running |
+| Hold the lanes down | None is needed for more lanes: they open by themselves. `load_limits.py set --lanes 6 --reason "<why>"` caps the lanes at work, in the load running too; a lane at work finishes its subpipeline first |
 | Set a subpipeline's workers | `load_limits.py set --step <subpipeline>=4` (`--unset-step <subpipeline>` returns it to the load jobs file) |
 | Hold a lane, then let it go | `load_limits.py set --pause 3 --reason "<why>"`, `load_limits.py set --resume 3` |
 | End the load after the subpipelines under way | `load_limits.py set --drain --reason "<why>"` |
 | Back to the load jobs file | `load_limits.py set --clear` (with a reason where that lowers anything) |
-| Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
+| Scale the database's workers and the lanes from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
 
 - **The board's Worker limit is the smaller** of the database's workers and what the compute carries (`load_worker_budget`, its `limit` label `store`, `memory` or `vcpu`): a database limit above the compute's changes nothing.
 - **A subpipeline's new count** is taken at its start, or, for a running subpipeline, just after one of its bundles completes: its load restarts and carries on.
@@ -229,8 +232,8 @@ uses the AWS parameter.
 - **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, or a lane that is no positive number, is refused and the last
   limits stand. A limit of a subpipeline the load jobs no longer name (renamed or split) is left out, the rest apply, and the line says `ignored <name> (no such subpipeline)`;
   the next `set` drops it from the file.
-- **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds subpipelines back, no reading shows the database
-  busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two
+- **`load_scale.py`** raises the database's workers by two, to at most 16, and a stated `lanes` cap by two, whenever that limit holds subpipelines back, no reading shows the database
+  busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. More workers let more lanes open, and fewer close them. It lowers the workers by two only when both of the last two
   readings are busy (CPU under 15% idle, disk wait over 15%, or three sessions waiting on locks), and writes both readings as the reason. Set
   `MONITOR_SNOWFLAKE_CONNECTION` and source the reader's env file first. It runs outside the load: with no one running it, the load keeps its
   limits as they are.

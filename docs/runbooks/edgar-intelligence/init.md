@@ -215,7 +215,7 @@ By hand, instead of `--auto`:
 
 ```bash
 python <data-operations skill>/scripts/load_jobs.py --begin
-for lane in $(seq "$(python <data-operations skill>/scripts/load_jobs.py --lane-count)"); do python <data-operations skill>/scripts/load_jobs.py --lane $lane & done
+for lane in $(seq <lanes at once>); do python <data-operations skill>/scripts/load_jobs.py --lane $lane & done
 python <data-operations skill>/scripts/load_jobs.py --finish          # once every lane has ended successfully
 ```
 

@@ -54,7 +54,14 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] A load on this machine starts the lanes its limits state (2026-12-22 20:08 ET; operator, 2026-12-22: "can we run 16 lanes"): `load.sh` counted the lanes in a
   container that saw no limits, so it said 8 whatever was set. `test_a_load_starts_the_lanes_its_limits_state` failed first with "1 lanes at
   once"; the loader image answers 16 with the limits given
-- [ ] The next batch runs with 16 lanes, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
+- [x] The number of lanes is dynamic all through a load (2026-12-22 20:22 ET; operator, 2026-12-22: "this should must be on skill and dynamic always", "but it
+  fixes the lane count at startup this must change to be dynamic and ability to scale up based on maching and capacity", "load_scale.py  must scale
+  lanes also"). A load has a slot for each step it names, up to the 40 a map runs at once; a slot costs a thread. A lane opens in one when a ready
+  step waits and no open lane is idle, and its step's admission reads the live memory, CPU and store, so at most one lane waits for room. The start
+  script counts nothing. A stated `lanes` is a cap a running load follows. `load_scale.py` raises that cap with the workers; it reads AWS loads
+  only, and a load on this Mac needs none. `test_a_load_opens_a_lane_when_a_step_waits.py`; 40 slots were held at once on a scratch emulator in 0.1 s.
+  Rule in data-operations, HOSTED-LOADS, "How a load behaves"
+- [ ] The next batch runs with the lanes it opens itself, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
 - [ ] An AWS load's keeper starts no exporter on this machine: `up` there tries one from a copy that lacks the load jobs script
 - [x] Learning → skill, third batch (2026-12-22 20:08 ET): testing, "Writing a test" 2 and "Watchers"; data-operations, `concurrent: true`; load-monitoring, "Where the
   exporter runs" (#2960). The lanes fix changes no skill: HOSTED-LOADS states the command as it works
