@@ -25,7 +25,7 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
 ## Trace every miss
 
 Set the expected rows, the answer's rows and its query side by side, read its words, and group the misses before changing
-anything. Name one cause for each:
+anything. Name one cause for each, by [root-cause analysis](../root-cause-analysis/SKILL.md):
 
 | Cause | Sign | Fix |
 |---|---|---|
@@ -51,7 +51,8 @@ not fix, and say which questions it answered.
 
 ## Repeat
 
-1. Ask the missed questions again to check each fix. This tests a fix; it is not a score.
+1. Ask the missed questions again on the same setup, to check each fix. This tests a fix; it is not a score. Only a question
+   missed again is a steady miss, and a steady miss is what a stronger model is for.
 2. Run the whole set again. A fix can break a question that was right.
 3. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
 4. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.

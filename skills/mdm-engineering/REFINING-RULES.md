@@ -70,7 +70,7 @@ not rewrite an accepted batch or authorize a matching-rule switch-on.
 | Qualification load, recurring delivery or recovery | [Data Operations](../data-operations/SKILL.md) takes the checked configuration, exact Rules and reference pins, bounded capture and expected effects. It runs the applicable targets and verifies stored results. An unchanged delivery with no rule change stays with Data Operations and reuses applicable qualification. |
 | Catalog meaning and publication | Give [Data Catalog](../data-catalog/SKILL.md) the affected authoritative definitions and verified execution evidence, when applicable. |
 
-A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
+A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../root-cause-analysis/SKILL.md), silently, and report the conclusion.
 
 ## Shared with Data Onboarding
 

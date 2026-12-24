@@ -1,7 +1,13 @@
+---
+name: root-cause-analysis
+description: >-
+  Finds the cause of a failure, a surprising number, two readings that disagree or a wrong answer, by asking why from evidence,
+  and fixes the cause. Use before a retry or a restart, when a step fails or is slow, or when asked why something happened.
+---
+
 # Find the root cause: five whys, silently
 
-Part of the `data-platform` skill. The data skills (operate, onboard, refine, profile, quality, journal, bookkeeping) link it where
-they handle a failure or a surprise; none copies it.
+Other skills link it where they handle a failure or a surprise; none copies it.
 
 A result that surprises, a step that fails, two readings that disagree, or a fix that would treat a symptom is not
 finished until its root cause is found. Run the whys yourself. The operator reads the conclusion, never the chain: do not
@@ -21,12 +27,15 @@ narrate each why, and do not ask the operator what a log, a query, a test or the
    reading counts and what it cannot see (a matcher that finds a process by its command line misses one that has none; a
    statistic flushed at commit shows nothing during a long transaction). Check the tool against a second source.
 2. **Ask why, and answer each why from evidence**: a log line, a measurement, a query, the code. A why answered "probably"
-   is not answered; test it by observing or changing the thing it names.
+   is not answered; test it by observing or changing the thing it names. One reading is not a cause: the first after a restart,
+   or a single run, can mislead, so take it again. Two counts that move together are not a cause either: say what else differs
+   between them.
 3. **Stop when the answer is a fact you can change** that, once changed, makes the symptom impossible: a missing grant, a
    design that holds a whole input in memory, a rule that was never written down. An answer that is another symptom
    ("the step is slow", "the retry failed again") is not the end. Three to five whys is usual; more is allowed, fewer is
    fine when the cause is plain.
-4. **Fix the cause, not the instance.** Write the test that fails on the old behaviour, change the root, and run the case that
+4. **Fix the cause, not the instance.** Before naming something as missing (a rule, a check, an index), look that it is not
+   already there: a part that exists and does not work has another cause. Write the test that fails on the old behaviour, change the root, and run the case that
    showed it. Retrying, raising a limit or restarting is a fix only when the cause is a window that ran out or a resource
    that came back.
 5. **Look sideways once.** Ask where else the same cause sits (the other sources, stores, lanes, readers) and fix or list

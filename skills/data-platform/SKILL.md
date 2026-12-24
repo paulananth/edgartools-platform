@@ -79,7 +79,7 @@ it against the seven, and drop what adds no value. [Couple nothing that does not
 | Over-production | Building a feature, a target, a check or a Gold table before a source or question needs it | Build only what the step in hand needs |
 | Defects | Guessed times, unchecked limits, a skill word CI refuses: rework | Read the clock; check bounds first; run the checks the change can affect |
 
-**Find the root cause** of every surprise, failure and disagreement of two readings by the [five whys](ROOT-CAUSE.md), silently.
+**Find the root cause** of every surprise, failure and disagreement of two readings by the [five whys](../root-cause-analysis/SKILL.md), silently.
 
 **Tests and review are the proof** of a set rule or a built change
 ([mdm-engineering](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).

@@ -52,6 +52,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - [business-question-designer](business-question-designer/SKILL.md) creates checked business questions from a semantic model.
 - [question-boundary-testing](question-boundary-testing/SKILL.md) tests that ambiguous and unsupported questions are asked back or refused.
 - [answer-accuracy](answer-accuracy/SKILL.md) raises the share of questions answered correctly, cause by cause.
+- [root-cause-analysis](root-cause-analysis/SKILL.md) finds why something failed or surprised, from evidence, before it is fixed.
 
 **BI Developer — production reporting**
 - [mdm-data-publication](mdm-data-publication/SKILL.md), [semantic-views](semantic-views/SKILL.md), [auto-ontology](auto-ontology/SKILL.md) and [aws-snowflake-operations](aws-snowflake-operations/SKILL.md) cover governed product exposure, scoped semantic/query and Snowflake/dbt work; [data-catalog](data-catalog/SKILL.md) and [openmetadata](openmetadata/SKILL.md) cover catalog publication and readback. No generic dashboard-builder skill is maintained in this repository.

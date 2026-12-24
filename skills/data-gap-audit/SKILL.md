@@ -62,7 +62,7 @@ Group the gaps by cause first: one uncaptured source shows up as missing detail,
 | In the store as the source filed it, and wrong | The source's own error | [data-quality](../data-quality/SKILL.md): a check that flags it, never an edit |
 | Rightly absent | Not a gap | Say why; [data-quality](../data-quality/SKILL.md) or the link's declared share records it |
 
-That names each gap's cause. Then ask why that step could lose the data unseen, by the [five whys](../data-platform/ROOT-CAUSE.md), until one answer covers the groups: the first ticket is for that one, since the others return without it.
+That names each gap's cause. Then ask why that step could lose the data unseen, by the [five whys](../root-cause-analysis/SKILL.md), until one answer covers the groups: the first ticket is for that one, since the others return without it.
 
 Prove the step by a count on each side of it. A cause you could not prove is written as a hypothesis, with the check that would settle it.
 

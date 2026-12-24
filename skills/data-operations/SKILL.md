@@ -85,7 +85,7 @@ table rebuilt for the companies a run's files changed may not, and a snapshot ne
 ## Find the root cause, silently
 
 A step that fails, a reading that disagrees with another, a retry about to be the fix, or a surprising time: find the root
-cause by the [five whys](../data-platform/ROOT-CAUSE.md) before acting or reporting, silently, and report the conclusion.
+cause by the [five whys](../root-cause-analysis/SKILL.md) before acting or reporting, silently, and report the conclusion.
 
 ## Publish a subpipeline's quality results and status to the catalog
 

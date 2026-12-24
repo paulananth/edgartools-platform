@@ -5,7 +5,7 @@ description: Turn approved profiling findings and model decisions for a new sour
 
 # Data Onboarding
 
-Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value. Find the root cause of a failure or surprise by the [five whys](../data-platform/ROOT-CAUSE.md), silently.
+Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value. Find the root cause of a failure or surprise by the [five whys](../root-cause-analysis/SKILL.md), silently.
 
 > Part of the **data-platform** skill, installed as one package with its
 > commands. Start there for setup (install, stores, `bezalel doctor`)

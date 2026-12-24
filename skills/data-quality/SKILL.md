@@ -138,7 +138,7 @@ other entities have the same values or defects.
    quality configuration, catalogs, or create tickets as part of this audit.
    Convert an agreed finding into a ticket only when the operator asks.
 
-A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
+A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../root-cause-analysis/SKILL.md), silently, and report the conclusion.
 
 ### Choose follow-up probes
 
@@ -170,7 +170,7 @@ Every gap a data quality run finds (missing or partial data, a wrong or empty an
 nothing explains) gets its plan in the same turn, without anyone asking (operator, 2026-12-23: "when DQ identifies a gap plan to fix
 the issue without being prompted"):
 
-1. Find its root cause ([five whys](../data-platform/ROOT-CAUSE.md)), or name what would settle it as the first part.
+1. Find its root cause ([five whys](../root-cause-analysis/SKILL.md)), or name what would settle it as the first part.
 2. Write it as parts of a ticket, one checklist line each, naming the owner and how the fix will be seen to work.
 3. Do each part that needs no permission. A provider request, a switch-on or a new kind of decision waits, and the ticket says which.
 4. Report the gaps with their plans, never the gaps alone.

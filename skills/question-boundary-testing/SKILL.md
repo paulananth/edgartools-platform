@@ -92,7 +92,7 @@ A disclaimer followed by an answer is `FAIL_ANSWERED`. A query error with no exp
 
 ## Root cause and tuning
 
-Find the root cause of every failure ([five whys](../data-platform/ROOT-CAUSE.md) or another method), silently. Show only the
+Find the root cause of every failure ([five whys](../root-cause-analysis/SKILL.md) or another method), silently. Show only the
 root cause, why the evidence proves it, the impact, the correction, the test that checks it and your confidence. With too
 little evidence, say `ROOT_CAUSE_NOT_CONFIRMED`.
 
