@@ -100,16 +100,11 @@ nothing, and reads back one attribute gained and none lost. Then save again.
 
 ## When a question is answered wrongly
 
-Fix the cause where it lives, never by writing the question's answer into a rule.
+Trace and fix it by [answer-accuracy](../answer-accuracy/SKILL.md). In this platform:
 
-| The answer | Cause | Fix |
-|---|---|---|
-| Shows an identifier for a name | The lookup takes too many steps | A master view, or the attribute added to its dimension |
-| Reads "first", "every year", "each year" or a total another way | A business rule no view states | One general rule in the model's instructions |
-| Gives a loss or a fall as a negative number when the question asks how much was lost | The sign is left to the model | One general rule: state the amount asked for as a positive number |
-| Breaks a rule the instructions already state (run `check`: nothing missing) | The model did not follow it | Sharpen that rule's words and ask again; if it still breaks, say so. Never state the rule twice |
-| Computes a ratio over every company when the question says those reporting in one currency | A ratio carries no currency | One general rule: take the companies from an amount line in that currency |
-| Is right and the answer key disagrees | The key: a sign the question does not settle, or an unfiled part | Fix the key, after running the old and new key on the store |
+- A lookup that takes too many steps is a master view, or an attribute added to its dimension.
+- A general business rule goes in the model's instructions. `check` shows whether they are held.
+- An expected query is changed only after the old and the new one are both run on the store.
 
 ## Completion
 
