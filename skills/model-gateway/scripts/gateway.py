@@ -34,6 +34,7 @@ PORT = 4000
 GATEWAY = Service("gateway", PORT, "/health/liveliness", HOME / "proxy.log", HOME / "gateway.pid")
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 ET = ZoneInfo("America/New_York")
+PLAN = "claude-plan/"  # a Claude plan, through the signed-in `claude` command (claude_plan.py)
 
 
 def alias(model: str) -> str:
@@ -67,6 +68,9 @@ def init(args: argparse.Namespace) -> None:
         key = KEYS.get(model.split("/", 1)[0])
         if key:
             params["api_key"] = f"os.environ/{key}"
+        if model.startswith(PLAN):
+            params["num_retries"] = 0  # a call asked again spends the plan again
+            params["allowed_openai_params"] = ["reasoning_effort"]  # LiteLLM drops it for a provider it does not know
         models.append({"model_name": alias(model), "litellm_params": params})
     config = {
         "model_list": models,
@@ -75,6 +79,9 @@ def init(args: argparse.Namespace) -> None:
         "router_settings": {"retry_policy": {"RateLimitErrorRetries": 0}},
         "general_settings": {"master_key": "os.environ/LITELLM_MASTER_KEY"},
     }
+    if any(model.startswith(PLAN) for model in roles.values()):
+        config["litellm_settings"]["custom_provider_map"] = [
+            {"provider": PLAN.rstrip("/"), "custom_handler": "claude_plan_handler.handler"}]
     write_private(CONFIG, json.dumps(config, indent=2) + "\n")
     print(f"models: {len(models)}; config and keys file written to {HOME}")
     for key in KEYS.values():

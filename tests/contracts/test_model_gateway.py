@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 import time
 from pathlib import Path
 
@@ -324,3 +325,17 @@ def test_every_served_model_reasons_as_hard_as_init_was_told(tmp_path, monkeypat
     gateway.init(argparse.Namespace(role=roles, effort=effort, app_env=None, endpoint=""))
     models = json.loads((tmp_path / "config.yaml").read_text())["model_list"]
     assert [each["litellm_params"] for each in models] == [{"model": "chatgpt/larger-model"} | told, {"model": "chatgpt/smaller-model"} | told]
+
+
+def test_a_claude_plan_model_is_served_by_the_signed_in_command_and_never_asked_twice(tmp_path, monkeypatch):
+    for name in ("HOME", "ENV", "CONFIG"):
+        monkeypatch.setattr(gateway, name, tmp_path / {"HOME": "", "ENV": "gateway.env", "CONFIG": "litellm.yaml"}[name])
+    monkeypatch.setattr(gateway, "GATEWAY", SimpleNamespace(running=lambda: False))
+    gateway.init(argparse.Namespace(role=[("REASONING", "claude-plan/claude-sonnet-5-6")], effort="medium", app_env=None, endpoint=None))
+    config = json.loads((tmp_path / "litellm.yaml").read_text())
+    [served] = config["model_list"]
+    assert served["litellm_params"] == {"model": "claude-plan/claude-sonnet-5-6", "reasoning_effort": "medium", "num_retries": 0,
+                                        "allowed_openai_params": ["reasoning_effort"]}
+    assert config["litellm_settings"]["custom_provider_map"] == [
+        {"provider": "claude-plan", "custom_handler": "claude_plan_handler.handler"}]
+    assert "API_KEY" not in (tmp_path / "gateway.env").read_text().replace("MASTER_KEY", "")
