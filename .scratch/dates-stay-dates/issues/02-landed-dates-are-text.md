@@ -25,6 +25,7 @@ partition keys and the declared questions compare them with text, so they move i
 - [x] Termination date stored as the first of its month (operator, 2026-12-23): the source states month and year only; 1,029 rows read (2026-12-23 21:31 ET)
 - [x] 13F acceptance time typed `TIMESTAMP WITH TIME ZONE`: every capture read, 416,937 filings as held, every time parses with a zone (2026-12-23 21:31 ET)
 - [x] `bezalel silver drop <table>` drops one table and its registered spec together: tests in test_silver_writer_postgres.py (2026-12-23 21:31 ET)
+- [x] Semantic views and declared questions that compare these columns as text updated: the view names `report_ending_period` a date; the declared questions' `CAST(filing_date AS DATE)` holds for a date (2026-12-23 21:34 ET)
 - [ ] Review and merge
 - [ ] The seven tables taken out of the mirror, dropped, registered again and added back to the mirror, before the load
 - [ ] Forced load (operator, 2026-12-23: "drop, recreate and reload") of `ncen-filing-silver`, `ncen-fund-adviser-silver`, `ncen-fund-debt-default-silver`, `ncen-registrant-valuation-change-silver`, `ncen-unit-trust-divestment-silver`, `ncen-registrant-termination-silver` and `13f-filings`, with counts equal to those above
