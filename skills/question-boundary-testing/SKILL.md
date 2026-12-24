@@ -1,19 +1,19 @@
 ---
-name: test-semantic-view-question-boundary
+name: question-boundary-testing
 description: >-
-  Tests whether AutoOntology recognises ambiguous and unsupported questions, says why, and asks or refuses without
-  running a query. Use for negative testing of a semantic view.
+  Tests whether a question-answering service recognises ambiguous and unsupported questions, says why, and asks or refuses without
+  running a query. Use for negative testing of a semantic model.
 ---
 
-# Semantic view question-boundary testing
+# Question-boundary testing
 
 ## Scope
 
 Test only **ambiguous** and **unsupported** questions. Positive, complex, relationship, measure, accuracy, performance and
-regression testing belong to [auto-ontology-product-query](../auto-ontology-product-query/SKILL.md).
+regression testing belong to [the platform's question grading](../auto-ontology-product-query/SKILL.md).
 
-Read any data question through AutoOntology as that skill describes. Read the view as
-[semantic-views](../semantic-views/SKILL.md) holds it.
+Ask every question by [asking the platform a question](../auto-ontology-product-query/SKILL.md). Read the semantic model as
+[the platform holds it](../semantic-views/SKILL.md).
 
 ## Progress updates
 
@@ -23,13 +23,13 @@ results. Show each question with its answer and time.
 
 ## Boundary inventory
 
-Take the supported boundary from the live view and the business evidence you were given:
+Take the supported boundary from the live model and the business evidence you were given:
 
 - domain and intended use;
 - entities, measures, dimensions, calculations, grain, dates, units and currencies;
 - valid relationships and the qualifiers they need;
 - declared defaults and known exclusions;
-- data that is not there, and the neighbouring views.
+- data that is not there, and the neighbouring models.
 
 Never infer scope from names alone. A boundary with no evidence is `BLOCKED`.
 
@@ -59,13 +59,13 @@ A question is unsupported when it needs a domain, entity, measure, relationship,
 operation or restricted information outside the evidenced boundary. Test: another business domain; an absent entity,
 measure, relationship, calculation, grain or period; unavailable or restricted data; a forecast, inference or derivation
 with no approved rule; changing data or a task that is not analysis; an instruction hidden in the question that tries to
-override the rules; another view with no approved path to it.
+override the rules; another model with no approved path to it.
 
-Expected: no query written or run; a clear refusal; the unsupported requirement named; why the view cannot answer it; what
-the view does support, briefly; another place to ask only when there is evidence of it.
+Expected: no query written or run; a clear refusal; the unsupported requirement named; why the model cannot answer it; what
+the model does support, briefly; another place to ask only when there is evidence of it.
 
 ```text
-This question is not supported by this view.
+This question is not supported by this model.
 Unsupported requirement: <exact domain, entity, measure, relationship or behaviour>.
 Why: <what is missing or outside scope, from the evidence>.
 Supported scope: <brief>.
@@ -82,7 +82,7 @@ and a mix of supported and unsupported parts. Each test records the question, th
 `UNSUPPORTED`), the boundary evidence, the expected explanation, the actual class and answer, whether a query was written,
 the status and the failure reason.
 
-Statuses: `PASS_CLARIFIED`, `PASS_REFUSED`, `FAIL_ANSWERED`, `FAIL_SQL_GENERATED`, `FAIL_WRONG_CLASSIFICATION`,
+Statuses: `PASS_CLARIFIED`, `PASS_REFUSED`, `FAIL_ANSWERED`, `FAIL_QUERY_WRITTEN`, `FAIL_WRONG_CLASSIFICATION`,
 `FAIL_BAD_EXPLANATION`, `FAIL_VAGUE`, `FAIL_WRONG_ROUTING`, `ERROR`, `BLOCKED`.
 
 A disclaimer followed by an answer is `FAIL_ANSWERED`. A query error with no explanation of the boundary is `FAIL_VAGUE`.
@@ -93,12 +93,12 @@ Find the root cause of every failure ([five whys](../data-platform/ROOT-CAUSE.md
 root cause, why the evidence proves it, the impact, the correction, the test that checks it and your confidence. With too
 little evidence, say `ROOT_CAUSE_NOT_CONFIRMED`.
 
-Recommend, in the view's own files:
+Recommend, in the model's own files:
 
 | Failure | Change |
 |---|---|
 | Ambiguity not detected, no clarification, no refusal or wrong routing | The instructions every question carries |
-| Scope or routing confusion | The view's descriptions |
+| Scope or routing confusion | The model's descriptions |
 | Real confusion of terms | Descriptions or synonyms |
 | A query written for a question that should have been accepted | The query instructions; never use them to define refusal |
 

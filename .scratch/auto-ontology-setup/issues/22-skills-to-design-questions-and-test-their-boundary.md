@@ -2,8 +2,10 @@
 
 Status: resolved
 
-Two of the operator's skills, adapted to AutoOntology and naming no database.
+Skills for questions and their answers:, naming no product or database.
 
-- [x] `semantic-view-business-question-designer`: the skill lints pass (2026-12-24 11:12 ET)
-- [x] `test-semantic-view-question-boundary`: the skill lints pass (2026-12-24 11:12 ET)
-- [x] Learning → skill: the two skills above, their lines in `skills/README.md` and `skills/data-platform/OWNERSHIP.md` (2026-12-24 11:12 ET)
+- [x] `business-question-designer`: the skill lints pass (2026-12-24 11:12 ET)
+- [x] `question-boundary-testing`: the skill lints pass (2026-12-24 11:12 ET)
+- [x] The skills carry no product in their names or words; links point at how this platform does it (2026-12-24 11:23 ET)
+- [x] `answer-accuracy`: the skill lints pass (2026-12-24 11:23 ET)
+- [x] Learning → skill: the skills above, their lines in `skills/README.md` and `skills/data-platform/OWNERSHIP.md` (2026-12-24 11:12 ET)

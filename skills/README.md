@@ -49,8 +49,9 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - [data-availability](data-availability/SKILL.md) says whether MDM, RDM or Silver holds the data someone asks about.
 - [data-gap-audit](data-gap-audit/SKILL.md) finds missing or doubtful data by asking AutoOntology questions made from the rules, and tickets each cause.
 - [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers any question about the data by asking AutoOntology, and grades it. No general analyst workflow skill is maintained here.
-- [semantic-view-business-question-designer](semantic-view-business-question-designer/SKILL.md) creates checked business questions from a semantic view.
-- [test-semantic-view-question-boundary](test-semantic-view-question-boundary/SKILL.md) tests that ambiguous and unsupported questions are asked back or refused.
+- [business-question-designer](business-question-designer/SKILL.md) creates checked business questions from a semantic model.
+- [question-boundary-testing](question-boundary-testing/SKILL.md) tests that ambiguous and unsupported questions are asked back or refused.
+- [answer-accuracy](answer-accuracy/SKILL.md) raises the share of questions answered correctly, cause by cause.
 
 **BI Developer — production reporting**
 - [mdm-data-publication](mdm-data-publication/SKILL.md), [semantic-views](semantic-views/SKILL.md), [auto-ontology](auto-ontology/SKILL.md) and [aws-snowflake-operations](aws-snowflake-operations/SKILL.md) cover governed product exposure, scoped semantic/query and Snowflake/dbt work; [data-catalog](data-catalog/SKILL.md) and [openmetadata](openmetadata/SKILL.md) cover catalog publication and readback. No generic dashboard-builder skill is maintained in this repository.

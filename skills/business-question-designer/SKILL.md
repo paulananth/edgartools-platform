@@ -1,22 +1,22 @@
 ---
-name: semantic-view-business-question-designer
-description: Creates original business questions that span several subjects, from a semantic view, worded as a business person would ask them and checked to be answerable. Use when asked to generate, improve, check or de-duplicate business questions, a question set or a grading list.
+name: business-question-designer
+description: Creates original business questions that span several subjects, from a semantic model, worded as a business person would ask them and checked to be answerable. Use when asked to generate, improve, check or de-duplicate business questions, a question set or a grading list.
 ---
 
-# Semantic view business question designer
+# Business question designer
 
-Write questions AutoOntology can answer from the live semantic view, in the words of someone who has a decision to make and no
+Write questions the question-answering service can answer from the live semantic model, in the words of someone who has a decision to make and no
 idea how the data is held. Read `CONTEXT.md` for the business words first.
 
 **The output is the questions only.** Show no query, table, column, join key, model syntax or working notes unless asked for them.
 
 ## What you need
 
-- AutoOntology running with the semantic view ([auto-ontology](../auto-ontology/SKILL.md)).
-- A way to read that view's definition. Without it, say briefly that answerable questions cannot be guaranteed, and stop. Never
-  invent what the view holds.
+- A running question-answering service that holds the semantic model ([asking the platform a question](../auto-ontology-product-query/SKILL.md)).
+- A way to read that model's definition. Without it, say briefly that answerable questions cannot be guaranteed, and stop. Never
+  invent what the model holds.
 
-With several views and no clear target, ask which; with one, use it.
+With several models and no clear target, ask which; with one, use it.
 
 ## How a question is built
 
@@ -30,13 +30,13 @@ With several views and no clear target, ask which; with one, use it.
 
 Settle how many questions, for which audience or decision, on which subject, how complex, with named entities or generic
 wording, and in what form. Ask only what the conversation does not already answer, all in one short message, at most: how many,
-for which business area or audience, and real names or generic. Ask nothing the view itself can answer.
+for which business area or audience, and real names or generic. Ask nothing the model itself can answer.
 
-## 2. Read the live semantic view
+## 2. Read the live semantic model
 
 Take its current definition: purpose; subjects and their measures and dimensions, dates included; how each measure may be added
 up; relationships and keys; synonyms; verified questions and worked queries; instructions, required filters, units, rules
-against counting twice, joins not allowed and performance limits. The view's own instructions win over any description.
+against counting twice, joins not allowed and performance limits. The model's own instructions win over any description.
 
 ## 3. Map it to the business
 
@@ -50,8 +50,8 @@ Every kept question:
 - needs at least two subjects, joined by a declared relationship; a third or more only when each adds necessary meaning;
 - serves a decision someone would act on. A check of the data itself ("how many are missing a value") is data quality work;
 - says the measure, population, period, currency and how many answers are wanted;
-- can be answered with what the view holds, with no calculation or definition it does not support;
-- uses a real name or value only when the view or AutoOntology gives it;
+- can be answered with what the model holds, with no calculation or definition it does not support;
+- uses a real name or value only when the model or the service gives it;
 - differs in substance from the verified questions and those already asked;
 - reads naturally aloud.
 
@@ -60,13 +60,13 @@ Every kept question:
 | Check | The question passes when |
 |---|---|
 | Business value | The intended reader would care about the answer, and a decision it supports can be named |
-| Semantic support | The view supports every measure, noun, filter, time idea and calculation asked for |
+| Semantic support | The model supports every measure, noun, filter, time idea and calculation asked for |
 | Connection | A declared relationship path joins every subject it needs, with no forbidden join, direct or indirect |
-| Execution safety | Grain, adding up, double counting, dates, required filters, units and balances follow the view's instructions |
+| Execution safety | Grain, adding up, double counting, dates, required filters, units and balances follow the model's instructions |
 | Originality | Its business aim differs in substance from every verified question and every question already written |
 
 Replace a question that fails one. Wording that sounds plausible proves nothing: write the query for its expected answer, run
-it as the reader, and keep the question only when it returns a sensible result inside AutoOntology's time limit.
+it as the reader, and keep the question only when it returns a sensible result inside the service's time limit.
 
 ## 6. Check originality by business aim
 
@@ -105,28 +105,28 @@ By default, a numbered list of the questions. Asked for questions only, give at 
 checking.
 
 Asked whether a question already exists, answer **exact duplicate**, **near duplicate** or **original**, with a short reason in
-business words. Asked how a question was checked, give a short list: what the view supports, the subjects involved, whether
+business words. Asked how a question was checked, give a short list: what the model supports, the subjects involved, whether
 their relationships hold, and originality.
 
 To declare questions with their expected answers and grade them, follow
-[auto-ontology-product-query](../auto-ontology-product-query/SKILL.md#grade-it-on-declared-questions).
+[the platform's grading procedure](../auto-ontology-product-query/SKILL.md#grade-it-on-declared-questions).
 
 ## Quality rules
 
 - Depth over number, and as few clarifying questions as possible.
-- Use the live view, never what you remember of it.
+- Use the live model, never what you remember of it.
 - Never invent a measure, dimension, relationship, name, value or calculation.
 - Never add a relationship only to reach two subjects.
 - Never show a sensitive value or a restricted dimension, and respect each reader's access. A real name or value goes in chat
   only, never in a committed file.
-- Ask AutoOntology for a question's answer only when the answer is wanted.
+- Ask the service for a question's answer only when the answer is wanted.
 - Show a query only when asked for it, after the questions are accepted. Give conclusions, never private reasoning.
 
 ## When no good question can be made
 
 1. Say briefly what blocks it: a missing relationship, too few measures, a definition you cannot read, or a verified question
    that already asks it.
-2. Ask one clarification, or offer another business area the view supports.
+2. Ask one clarification, or offer another business area the model supports.
 3. Never lower the bar for answerable or original without saying so.
 
 Replace an unsupported idea only when the person's aim stays the same; otherwise say the limit and ask one question.
@@ -134,5 +134,5 @@ Replace an unsupported idea only when the person's aim stays the same; otherwise
 ## Done
 
 Every returned question is business-focused and friendly, original in its aim, meaningfully about more than one subject,
-supported by the live view, connected through declared relationships, in line with the view's instructions, short enough for a
+supported by the live model, connected through declared relationships, in line with the model's instructions, short enough for a
 business reader, and free of query or implementation words.
