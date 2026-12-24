@@ -14,8 +14,8 @@ embedding model, and no user sees a CUSIP. The backup file keeps them; a restore
 Each description is its own edit, so nothing is added, removed or renamed. An edit saves its text before it refreshes the search
 index, and only a table's or column's own index failure is answered as one: a term's, or that of a column's attribute, answers 200.
 So a table or column is edited first and last, and when any edit fails every edit of the run stays in a pending file for the next run
-to send again. When only a hidden one fails, AutoOntology's log alone shows it, and the same command with `--all` sends
-its descriptions again.
+to send again. When only a hidden one fails, AutoOntology's log alone shows it, and the same command with `--refused <log>` sends the items
+its `Failed to refresh` lines name again, and no other.
 An edit marks its term as generated and edited by the token's owner, which a restore does not undo. Prints counts and error types only.
 """
 
@@ -153,6 +153,13 @@ def clear(site, held, pending_file):
     return {"cusip_samples_cleared": len(paths)}
 
 
+def refused_in(log, wanted):
+    """The edit path of each item a `Failed to refresh` line of AutoOntology's log names."""
+    named = {name for line in log.splitlines() if "Failed to refresh" in line for name in re.findall(r"'([^']+)'", line)}
+    catalog, semantic = descriptions(wanted)
+    return {path for path in (*catalog, *semantic) if path.rsplit("/", 1)[1] in named}
+
+
 def write(site, wanted, held, pending_file, again=()):
     """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back.
     The paths in `again` are sent though unchanged, which refreshes their index."""
@@ -206,18 +213,6 @@ def fed(model, inventory, schema):
     return wanted, report
 
 
-def ours(model, inventory, schema):
-    """The edit path of every description the plan feeds, changed or not: what it fills in a model that describes nothing."""
-    blank = copy.deepcopy(model)
-    tables = [table for database in blank["data_layer"]["databases"] for one in database["schemas"] for table in one["tables"]]
-    terms = blank["semantic_layer"]["terms"]
-    for each in [*tables, *(column for table in tables for column in table["columns"]), *terms,
-                 *(attribute for term in terms for attribute in term.get("columns_attributes", []))]:
-        each["description"] = None
-    catalog, semantic = descriptions(fed(blank, inventory, schema)[0])
-    return {path for path, text in (catalog | semantic).items() if text}
-
-
 def status(model, inventory, schema, pending):
     """What an exported model lacks: definitions, index refreshes and cleared samples."""
     wanted, report = fed(model, inventory, schema)
@@ -244,14 +239,14 @@ def main(argv=None):
     commands.add_parser("token").add_argument("--days", type=int, default=7)
     feeding = commands.add_parser("feed")
     feeding.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
-    feeding.add_argument("--all", action="store_true", help="Send every definition of ours, changed or not, which refreshes its search index")
     feeding.add_argument("--rules", type=Path, default=Path("install/rules"))
     reading = commands.add_parser("status")
     reading.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
     reading.add_argument("--rules", type=Path, default=Path("install/rules"))
     restoring = commands.add_parser("restore")
     restoring.add_argument("backup", type=Path)
-    restoring.add_argument("--all", action="store_true", help="Send every description of the backup, changed or not, which refreshes its search index")
+    for each in (feeding, restoring):
+        each.add_argument("--refused", type=Path, help="AutoOntology's log: send again what its `Failed to refresh` lines name")
     args = parser.parse_args(argv)
     if not args.url:
         parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
@@ -273,16 +268,13 @@ def main(argv=None):
         backup = STATE / f"backup-{place}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.json"
         private(backup, json.dumps(held), over=False)
         print(f"Backup: {backup}", file=sys.stderr)
-        done, again = {}, ()
-        if args.command == "restore" and args.all:
-            catalog, semantic = descriptions(wanted)
-            again = {*catalog, *semantic}
+        done = {}
         if args.command == "feed":
             datasets = described(args.rules, args.schema)
             wanted, report = fed(held, datasets, args.schema)
-            again = ours(held, datasets, args.schema) if args.all else ()
             done = {"certified": len(report["certified"]), "not_imported": len(report["not_imported"]),
                     "not_certified": len(report["not_certified"])}
+        again = refused_in(args.refused.read_text(errors="replace"), wanted) if args.refused else ()
         done |= clear(site, held, pending_file)
         done |= write(site, wanted, held, pending_file, again)
     except Refused as error:
