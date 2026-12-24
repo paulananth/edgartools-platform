@@ -70,13 +70,12 @@ def _handle_migrate(args: argparse.Namespace) -> int:
 
 def _handle_views(args: argparse.Namespace) -> int:
     from bezalel.database_connections import owner_engine
-    from bezalel.gold.views import CONFIG
+    from bezalel.gold import views
     from bezalel.mdm.master_views import master_views
-    from bezalel.rules import files
 
     engine = owner_engine("mdm")
     try:
-        payload = {"master_views": master_views(engine, files.combined(CONFIG))}
+        payload = {"master_views": master_views(engine, views.load())}
     finally:
         engine.dispose()
     print(json.dumps(payload, indent=2, sort_keys=True))

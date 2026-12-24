@@ -15,7 +15,9 @@ CONFIG = {
     "objects": [{"name": "dim_company", "kind": "dimension", "master_kind": "company"},
                 {"name": "dim_security", "kind": "dimension", "master_kind": "security"},
                 {"name": "fact_ward_holding", "kind": "fact", "source": "silver.ward_holding", "key": ["ward", "line"],
-                 "links": [{"column": "cusip", "kinds": ["security"], "source_code": "ward.securities", "role": "held"}]}],
+                 "links": [{"column": "cusip", "kinds": ["security"], "source_code": "ward.securities", "role": "held"}]},
+                {"name": "fact_ward_position", "kind": "fact", "source": "silver.ward_position", "key": ["ward"],
+                 "links": [{"column": "security_key", "kinds": ["security"], "source_code": "ward.securities", "role": "held"}]}],
 }
 # an invented identifier whose shape holds
 HELD = "ZZZ00ZZ05"
@@ -26,11 +28,12 @@ def mastered(postgres):
     admin, app = postgres
     migrate(admin, application_role=app.url.username)
     masters = [("c1", "company", "c1", {"legal_name": "North Ward Co"}), ("c2", "company", "c1", {"name": "Old name"}),
-               ("s1", "security", "s1", {"name": f"North Ward bond {HELD} 5%"})]
+               ("s1", "security", "s1", {"name": f"North Ward bond {HELD.lower()} 5%"})]
     with admin.begin() as made:
         made.execute(text("CREATE SCHEMA IF NOT EXISTS silver"))
         made.execute(text("CREATE TABLE silver.master_binding (source_code text, source_key text, entity_type text, master_id text)"))
         made.execute(text("CREATE TABLE silver.ward_holding (ward text, line bigint, cusip text)"))
+        made.execute(text("CREATE TABLE silver.ward_position (ward text, security_key text)"))
         for entity, kind, canonical, fields in masters:
             body = json.dumps({"fields": {key: {"value": value} for key, value in fields.items()}})
             made.execute(text("INSERT INTO mdm.golden_record (entity_id, entity_type, canonical_id, status, body) "
@@ -42,6 +45,7 @@ def mastered(postgres):
         made.execute(text("INSERT INTO silver.master_binding VALUES ('ward.companies', 'k2', 'company', 'c2'), "
                           "('ward.securities', :held, 'security', 's1')"), {"held": HELD})
         made.execute(text("INSERT INTO silver.ward_holding VALUES ('a', 1, :held), ('a', 2, 'UNKNOWN')"), {"held": HELD})
+        made.execute(text("INSERT INTO silver.ward_position VALUES ('b', :held)"), {"held": HELD})
     master_views.master_views(admin, CONFIG)
     try:
         yield admin
@@ -76,8 +80,9 @@ def test_a_masked_identifier_shows_neither_as_a_value_nor_in_a_name(mastered):
         ("ward.companies", "k2", "c1")]
 
 
-def test_a_holding_keyed_by_a_masked_identifier_reaches_its_security_by_its_own_key(mastered):
+def test_a_row_whose_source_key_a_reader_cannot_use_reaches_its_security_by_its_own_key(mastered):
     assert rows(mastered, "SELECT ward, line, entity_id FROM master.ward_holding_held_security") == [("a", 1, "s1")]
+    assert rows(mastered, "SELECT ward, entity_id FROM master.ward_position_held_security") == [("b", "s1")]
 
 
 def test_a_view_no_longer_listed_is_dropped(mastered):

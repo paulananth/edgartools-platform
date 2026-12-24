@@ -15,7 +15,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from bezalel.mdm import identifier_types
-from bezalel.reader_views import set_views
+from bezalel.reader_views import replace_every, set_views
 
 SCHEMA = "master"
 
@@ -38,7 +38,7 @@ def _name(master, config: dict):
     if not hidden:
         return name
     patterns = "|".join(identifier_types.load()[n].pattern for n in config["masked_identifiers"])
-    masked = name.regexp_replace(f"(^|[^0-9A-Za-z])({patterns})([^0-9A-Za-z]|$)", rf"\1{config['mask']}\3", flags="g")
+    masked = replace_every(name, f"(^|[^0-9A-Za-z])({patterns})([^0-9A-Za-z]|$)", rf"\1{config['mask']}\3")
     return sa.case((master.c.entity_type.in_([_text(kind) for kind in hidden]), masked), else_=name)
 
 
@@ -66,17 +66,23 @@ def _cross_reference(config: dict):
 
 
 def _masked_links(config: dict) -> dict:
-    """A view per fact link whose column is a masked identifier: the fact's key and the surviving master's id."""
+    """A view per fact link by source key whose key a reader cannot use: the column is masked, or `cross_reference`
+    leaves out its entity type's keys. Each gives the fact's own key and the surviving master's id."""
+    hidden_keys = set((config.get("masked_source_keys") or {}).get("kinds", []))
     views = {}
     for fact in (item for item in config["objects"] if item["kind"] == "fact"):
         schema, table = fact["source"].split(".", 1)
         for link in fact.get("links", []):
-            if link["column"] not in config["masked_identifiers"] or not link.get("source_code"):
+            masked = [*config["masked_identifiers"], *fact.get("masked", [])]
+            if not link.get("source_code") or not (link["column"] in masked or hidden_keys & set(link["kinds"])):
                 continue
             rows = sa.table(table, *map(sa.column, [*fact["key"], link["column"]]), schema=schema)
             bound = sa.and_(_binding.c.source_code == _text(link["source_code"]), _binding.c.source_key == rows.c[link["column"]])
             joined, master = _surviving(rows.join(_binding, bound), _binding.c.master_id)
-            views[f"{table}_{link['role']}_{link['kinds'][0]}"] = sa.select(
+            named = [table, link["role"], link["kinds"][0]]
+            if link["role"] == link["kinds"][0]:
+                named.pop()
+            views["_".join(named)] = sa.select(
                 *(rows.c[k] for k in fact["key"]), master.c.entity_id).select_from(joined)
     return views
 
@@ -84,7 +90,7 @@ def _masked_links(config: dict) -> dict:
 def selects(config: dict) -> dict:
     """Every master view's select, by view name, from Gold's assembled configuration."""
     views = {}
-    for item in config["objects"]:
+    for item in config.get("objects", []):
         if item["kind"] != "dimension":
             continue
         kind = item["master_kind"]

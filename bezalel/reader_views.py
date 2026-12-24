@@ -8,6 +8,11 @@ import sqlalchemy as sa
 from bezalel.control_contract import sets_up
 
 
+def replace_every(column, pattern: str, replacement: str):
+    """`column` with every match of `pattern` replaced, whatever its case; `replacement` names a group as `\\1`."""
+    return column.regexp_replace(pattern, replacement, flags="gi")  # a store's own flags: they live here
+
+
 def set_views(engine, schema: str, selects: dict) -> list[str]:
     """Make the schema if it is missing and a view for each select, replacing one that exists so its grants stay, and drop
     a view it holds that is not listed, in one transaction; answer the views it holds."""

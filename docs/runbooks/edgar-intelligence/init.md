@@ -89,6 +89,8 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
    `bash infra/scripts/deploy-silver.sh ~/.config/bezalel/hosted/deployer.env`.
+   Then make the master views, which read MDM and silver: `bezalel mdm views` (with `owner.env` the first time, since the
+   deployment group creates no schema; then hand the new `master` schema over with `provision_hosted_store.py`).
    For a new source, Data Onboarding owns its Silver spec and first-time table
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;

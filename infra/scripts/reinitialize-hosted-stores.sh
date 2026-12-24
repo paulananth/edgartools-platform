@@ -51,13 +51,17 @@ rdm_init() {  # the reference views come from the assembled rules: one per publi
   run rdm init --runtime-role rdm_runtime && run rdm reference
 }
 
+silver_init() {  # the master views read MDM's masters and silver's tables, so they follow both
+  bash infra/scripts/deploy-silver.sh "$stores/owner.env" && run mdm views
+}
+
 progress
 set -a; . "$stores/owner.env"; set +a
 store_step mdm run mdm init --application-role mdm_runtime
 store_step rdm rdm_init
 store_step bookkeeping bookkeeping_init
 store_step change_journal run change-journal init --runtime-role change_journal_runtime
-store_step silver bash infra/scripts/deploy-silver.sh "$stores/owner.env"
+store_step silver silver_init
 
 # The schemas just made are the administrator's: the deployment login changes them only once the group owns them.
 echo "Next, hand the stores to the deployment group: provision_hosted_store.py --service <pg service> --confirm"
