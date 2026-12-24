@@ -170,6 +170,18 @@ dq_checks:
   - cash_flow
   on_fail: flag
   why: A line item belongs to one of the three financial statements; any other word in line-items.yaml lands flagged, never refused (validity).
+- id: revenue_has_no_larger_total_filed
+  check: in_set
+  column: revenue_quality_check
+  values: [false]
+  on_fail: flag
+  why: A larger revenue total filed for the period means the figure may be only part of revenue (accuracy).
+- id: figure_was_not_replaced_by_a_larger_total
+  check: stand_in
+  column: basis
+  values: [larger total filed]
+  on_fail: flag
+  why: A total over twice the order's first figure was taken in its place; a count that jumps means a filing habit or a concept order to read (consistency).
 - id: amount_under_500_times_its_nearest_years
   check: out_of_scale
   column: line_item_amount
@@ -217,7 +229,8 @@ build:
                 {name: concept, type: VARCHAR}, {name: concept_taxonomy, type: VARCHAR}, {name: line_item_ref, type: VARCHAR}]
       from: {file: line-items.yaml, at: terms}
     larger_total_check:
-      columns: [{name: line_item, type: VARCHAR}, {name: flag, type: VARCHAR}]
+      columns: [{name: line_item, type: VARCHAR}, {name: flag, type: VARCHAR}, {name: switch_over, type: BIGINT},
+                {name: switch_flag, type: VARCHAR}]
       from: {file: line-items.yaml, at: larger_total_check}
     flag:  # each flag's match type to the code set's meaning
       columns: [{name: flag, type: VARCHAR}, {name: match, type: VARCHAR}]
@@ -705,6 +718,74 @@ build:
       - concept: f.concept
       - accession_number: f.accession_number
       - filed: f.filed
+  # A plain total filed for the same period, in the same unit, more than `switch_over` times the order's first figure
+  # takes its place: a candidate ahead of the list (position 0), so every reader of the line item takes it.
+  - name: first_direct_ranked
+    query:
+      from: {source: direct, as: d}
+      join:
+      - {source: larger_total_check, as: k, 'on': {eq: [k.line_item, d.line_item]}}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - value: d.value
+      - unit: d.unit
+      - switch_over: k.switch_over
+      - switch_flag: k.switch_flag
+      - rank: {window: {function: row_number, partition_by: [d.company_key, d.fiscal_year, d.line_item],
+                        order_by: [{asc: d.position}]}}
+  - name: switched_ranked
+    query:
+      from: {source: first_direct_ranked, as: f}
+      join:
+      - source: direct
+        as: d
+        'on':
+          and:
+          - {eq: [d.company_key, f.company_key]}
+          - {eq: [d.fiscal_year, f.fiscal_year]}
+          - {eq: [d.line_item, f.line_item]}
+          - {eq: [d.unit, f.unit]}
+          - {gt: [d.value, {mul: [f.value, f.switch_over]}]}
+          - d.plain
+      where: {eq: [f.rank, 1]}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
+      - period_start: d.period_start
+      - concept: d.concept
+      - accession_number: d.accession_number
+      - filed: d.filed
+      - basis: f.switch_flag
+      - rank: {window: {function: row_number, partition_by: [d.company_key, d.fiscal_year, d.line_item],
+                        order_by: [{desc: d.value}, {asc: d.position}]}}
+  - name: switched
+    query:
+      from: {source: switched_ranked, as: s}
+      where: {eq: [s.rank, 1]}
+      columns:
+      - company_key: s.company_key
+      - fiscal_year: s.fiscal_year
+      - line_item: s.line_item
+      - position: 0
+      - value: s.value
+      - unit: s.unit
+      - currency: s.currency
+      - period_start: s.period_start
+      - concept: s.concept
+      - accession_number: s.accession_number
+      - filed: s.filed
+      - computed: false
+      - basis: s.basis
+      - industry_kind: {cast: [null, VARCHAR]}
+      - as_of: {cast: [null, VARCHAR]}
+      - read_concept: {cast: [null, VARCHAR]}
+      - read_date: {cast: [null, DATE]}
   # The rules language has no loop, so the line items are chosen in two passes: the first leaves out the terms that
   # name another line item, the second reads them from the first's figures. A line item so names only a line item
   # that names none (line-items.yaml is held to it).
@@ -752,6 +833,15 @@ build:
       - currency: {min: v.currency}
   - name: first_candidate
     union:
+    - from: {source: switched, as: d}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - position: d.position
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
     - from: {source: direct, as: d}
       columns:
       - company_key: d.company_key
@@ -870,6 +960,25 @@ build:
   # A line item's figure: the first entry of its list that gives one.
   - name: candidate
     union:
+    - from: {source: switched, as: d}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - position: d.position
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
+      - period_start: d.period_start
+      - concept: d.concept
+      - accession_number: d.accession_number
+      - filed: d.filed
+      - computed: d.computed
+      - basis: d.basis
+      - industry_kind: d.industry_kind
+      - as_of: d.as_of
+      - read_concept: d.read_concept
+      - read_date: d.read_date
     - from: {source: direct, as: d}
       columns:
       - company_key: d.company_key

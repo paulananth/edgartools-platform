@@ -20,6 +20,7 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 
 FOLDER = files.sources_root() / "sec.company-facts"
 US, EU, MARCH, NEXT = "0000000001", "0000000003", "0000000002", "0000000004"
+SMALL, GOODS = "0000000005", "0000000006"
 
 
 def fact(company, concept, value, end, start=None, *, taxonomy="us-gaap", unit="USD", accession_number="0000000001-26-000001",
@@ -40,6 +41,13 @@ def balance_2025(company, concept, value, **kw):
 
 
 FACTS = [
+    # A total filed for the year more than twice the list's first is the year's revenue, and gross profit reads it.
+    year_2025(SMALL, "Revenues", 100),
+    year_2025(SMALL, "RevenueFromContractWithCustomerExcludingAssessedTax", 1000),
+    year_2025(SMALL, "CostOfGoodsAndServicesSold", 400),
+    # Goods sales alone are the revenue, ahead of a bank's concept.
+    year_2025(GOODS, "SalesRevenueGoodsNet", 700),
+    year_2025(GOODS, "InterestAndDividendIncomeOperating", 3),
     # Revenue: the first concept present in the list, flagged when a later one is larger.
     year_2025(US, "RevenueFromContractWithCustomerExcludingAssessedTax", 500),
     year_2025(US, "SalesRevenueNet", 520),
@@ -136,8 +144,8 @@ def built(postgres, request):
 
 def test_one_row_per_company_line_item_and_fiscal_year(built):
     result, rows = built
-    assert result["inserted"] == len(rows) == 5 * 23
-    assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026)}
+    assert result["inserted"] == len(rows) == 7 * 23
+    assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026), (SMALL, 2025), (GOODS, 2025)}
     dps = rows[(US, 2025, "dps")]
     assert (dps["line_item_amount"], dps["null_reason"], dps["period_end"].isoformat()) == (None, "no concept filed", "2025-12-31")
     assert {r["rule_version"] for r in rows.values()} == {files.load(FOLDER / "line-items.yaml")["version"]}
@@ -174,6 +182,20 @@ def test_the_first_present_concept_s_latest_copy_wins(built):
         Decimal(7), "dei:EntityCommonStockSharesOutstanding", "cover-page date")
     assert shares["input_rows"][0]["as_of"].isoformat() == "2026-01-20"
     assert shares["period_end"].isoformat() == "2025-12-31"
+
+
+def test_a_total_more_than_twice_the_first_is_taken_and_marked(built):
+    _, rows = built
+    revenue, gross = rows[(SMALL, 2025, "revenue")], rows[(SMALL, 2025, "gross_profit")]
+    assert (revenue["line_item_amount"], revenue["concept"], revenue["basis"], revenue["revenue_quality_check"]) == (
+        Decimal(1000), "RevenueFromContractWithCustomerExcludingAssessedTax", "larger total filed", False)
+    assert gross["line_item_amount"] == Decimal(600)
+
+
+def test_goods_sales_alone_are_revenue_ahead_of_a_banks_concept(built):
+    _, rows = built
+    revenue = rows[(GOODS, 2025, "revenue")]
+    assert (revenue["line_item_amount"], revenue["computed"], revenue["industry_kind"]) == (Decimal(700), True, None)
 
 
 def test_a_proxy_statement_gives_no_figure(built):

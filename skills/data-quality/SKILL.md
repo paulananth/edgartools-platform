@@ -417,7 +417,7 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   or a table name in engine code is a defect. A rule no test type carries is a new
   test type ([how to make one](TEST-TYPES.md)), then declared in the rules.
 - **Read the column's type first.** A test type has a column type it accepts
-  (`in_set` reads a text column with text values, or a `BIGINT` column with
+  (`in_set` reads a text column with text values, a `BOOLEAN` column with true or false, or a `BIGINT` column with
   whole-number values, as every integer is `BIGINT`; the catalog refuses anything
   else). A numeric closed list on a decimal column needs its own test type, not a text copy of the column.
 - **The table's key already checks the key.** A silver table's `PRIMARY KEY`

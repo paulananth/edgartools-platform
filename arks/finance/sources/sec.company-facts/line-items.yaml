@@ -35,14 +35,16 @@
 # line items are built and listed.
 # `split_places`: the decimal places of a figure put on the latest share basis
 # (a split ratio such as 3 does not divide evenly).
-version: line-items-2026-10-29.cover-shares
+version: line-items-2026-12-24.larger-total
 # A line item whose chosen figure is smaller than another total of its list (an
 # unflagged concept: never an industry kind or a flagged figure) filed for the
 # same period, in the same unit, carries this flag for a steward;
 # the order is never switched silently (ticket 38: "Standard order + a quality
-# check (Recommended)").
+# check (Recommended)"). A total more than `switch_over` times the order's figure
+# is taken in its place, marked `switch_flag` (ticket data-gaps 32: "Yes, over
+# 2x (Recommended)").
 larger_total_check:
-  - {line_item: revenue, flag: revenue quality check}
+  - {line_item: revenue, flag: revenue quality check, switch_over: 2, switch_flag: larger total filed}
 split_places: 10
 flags:
   - {flag: includes NCI, match: broad}
@@ -56,6 +58,7 @@ flags:
   - {flag: excludes amortisation, match: narrow}
   - {flag: cash only, match: narrow}
   - {flag: cover-page date, match: close}
+  - {flag: larger total filed, match: close}
 periods:
   - {line_item: revenue, period: duration, statement: income_statement}
   - {line_item: net_income, period: duration, statement: income_statement}
@@ -193,7 +196,7 @@ computed_entries:
   - {line_item: liabilities, taxonomy: ifrs-full, position: 2, computed: difference}
 terms:
   - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 1, choice: 1, concept: SalesRevenueGoodsNet}
-  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 2, choice: 1, concept: SalesRevenueServicesNet}
+  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 2, choice: 1, concept: SalesRevenueServicesNet, optional: true}
   - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: ProfitLoss}
   - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: NetIncomeLossAttributableToNoncontrollingInterest}
   - {line_item: net_income, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: ProfitLoss}
