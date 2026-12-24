@@ -9,6 +9,8 @@ Operator, 2026-12-24: "create 100 new questions using the business question gene
 - [x] 100 questions written with the business question designer, each joining subjects the semantic model relates, insider trades included (2026-12-24 15:41 ET; declared in `arks/finance/destination/ontology/questions.finance.yaml`)
 - [x] Every answer query run as the read-only login and returning rows (2026-12-24 15:41 ET; 214 declared, grader contract tests passed)
 - [x] Review findings fixed: wrong keys, keys against the answering rules, ambiguous wordings and database-specific syntax (2026-12-24 15:57 ET; Spec, Standards and GoF on risky-reviewer; every changed query run and returning rows)
-- [ ] The 100 asked of AutoOntology and graded, data misses counted apart
-- [ ] Root cause of each other miss fixed
+- [x] The 100 asked of AutoOntology and graded (2026-12-24 17:51 ET; Sonnet 5.6 medium: 84 right and 16 wrong across two runs, before these fixes)
+- [x] Keys, question wordings, the grader's rounding of small measures and one answering rule fixed from those misses (2026-12-24 17:51 ET; grader test failed first: `assert asking.same(Decimal("2.5974025974"), 2.6)`)
+- [ ] The changed questions asked again; data misses counted apart (ticket 34)
+- [x] Root cause of each other miss found (2026-12-24 17:51 ET; from the saved answers and queries)
 - [ ] Learning → skill

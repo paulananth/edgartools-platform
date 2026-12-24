@@ -396,6 +396,7 @@ datasets:
       - Ranking advisers, or totalling what each adviser holds: each adviser's own latest published; one published only describes that month
         - "filings as of" a date is published = that date; a total over funds never takes each adviser's latest
       - A fund is fund_id, not reference_id; count or total each fund_id once
+        - leave out rows with no fund_id: they are no fund, in a count or a share
         - a yes or no about a fund reported several times is yes when any report says yes
         - several advisers, two filings or both adviser classes can report one fund
         - an adviser's total: one figure per adviser and fund_id, then sum
