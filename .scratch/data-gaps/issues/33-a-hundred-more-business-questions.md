@@ -14,4 +14,5 @@ Operator, 2026-12-24: "create 100 new questions using the business question gene
 - [ ] The changed questions asked again; data misses counted apart (ticket 34)
 - [x] Root cause of each other miss found (2026-12-24 17:51 ET; from the saved answers and queries)
 - [x] Review of these fixes, by the Sonnet reviewer for Standards and Spec (2026-12-24 17:54 ET; a public-repository defect in the test fixed; the four firm rankings and two monthly counts compare figures, not names or months)
+- [x] Grader: two figures in each other's place are wrong, and many tied rows no longer take minutes (2026-12-24 18:02 ET; both tests failed first; labels restored in three keys)
 - [ ] Learning → skill

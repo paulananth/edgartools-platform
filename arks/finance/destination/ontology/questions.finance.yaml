@@ -1248,9 +1248,9 @@ ontology_questions:
 
 - view: insider_ownership
   question: >-
-    Across all companies, how many US dollars of stock did insiders buy and how many did they sell on the open market in each of the first three months of 2026, counting only trades with a price of at most 1 million US dollars a share, and adding trades up as filed, even where two owners report the same one?
+    Across all companies, how many US dollars of stock did insiders buy and how many did they sell on the open market in each of the first three months of 2026, counting only trades with a price of at most 1 million US dollars a share, and adding trades up as filed, even where two owners report the same one? Show each month by its first day.
   sql: >-
-    SELECT SUM(CASE WHEN p.transaction_code = 'P' THEN p.transaction_shares * p.transaction_price_per_share END), SUM(CASE WHEN p.transaction_code = 'S' THEN p.transaction_shares * p.transaction_price_per_share END) FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_price_per_share <= 1000000 AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY EXTRACT(MONTH FROM p.transaction_date) ORDER BY EXTRACT(MONTH FROM p.transaction_date)
+    SELECT CASE EXTRACT(MONTH FROM p.transaction_date) WHEN 1 THEN DATE '2026-01-01' WHEN 2 THEN DATE '2026-02-01' WHEN 3 THEN DATE '2026-03-01' WHEN 4 THEN DATE '2026-04-01' WHEN 5 THEN DATE '2026-05-01' WHEN 6 THEN DATE '2026-06-01' WHEN 7 THEN DATE '2026-07-01' WHEN 8 THEN DATE '2026-08-01' WHEN 9 THEN DATE '2026-09-01' WHEN 10 THEN DATE '2026-10-01' WHEN 11 THEN DATE '2026-11-01' WHEN 12 THEN DATE '2026-12-01' END, SUM(CASE WHEN p.transaction_code = 'P' THEN p.transaction_shares * p.transaction_price_per_share END), SUM(CASE WHEN p.transaction_code = 'S' THEN p.transaction_shares * p.transaction_price_per_share END) FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_price_per_share <= 1000000 AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY EXTRACT(MONTH FROM p.transaction_date) ORDER BY EXTRACT(MONTH FROM p.transaction_date)
 
 - view: insider_ownership
   question: >-
@@ -1494,9 +1494,9 @@ ontology_questions:
 
 - view: registered_funds
   question: >-
-    What percentage of exchange-traded funds and of other funds lent securities, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report.
+    What percentage of exchange-traded funds and of other funds lent securities, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report. Give the two figures in one line, exchange-traded funds first.
   sql: >-
-    SELECT 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y') / COUNT(*) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f GROUP BY COALESCE(is_etf = 'Y', FALSE) ORDER BY 1
+    SELECT 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y' AND COALESCE(is_etf = 'Y', FALSE) = TRUE) / COUNT(*) FILTER (WHERE COALESCE(is_etf = 'Y', FALSE) = TRUE), 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y' AND COALESCE(is_etf = 'Y', FALSE) = FALSE) / COUNT(*) FILTER (WHERE COALESCE(is_etf = 'Y', FALSE) = FALSE) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f
 
 - view: registered_funds
   question: >-
@@ -1824,9 +1824,9 @@ ontology_questions:
 
 - view: public_offerings
   question: >-
-    In which months of 2025 did companies price their first public offering, and how many in each month?
+    In which months of 2025 did companies price their first public offering, and how many in each month? Show each month by its first day.
   sql: >-
-    SELECT COUNT(*) FROM (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f WHERE EXTRACT(YEAR FROM first) = 2025 GROUP BY EXTRACT(MONTH FROM first) ORDER BY EXTRACT(MONTH FROM first)
+    SELECT CASE EXTRACT(MONTH FROM first) WHEN 1 THEN DATE '2025-01-01' WHEN 2 THEN DATE '2025-02-01' WHEN 3 THEN DATE '2025-03-01' WHEN 4 THEN DATE '2025-04-01' WHEN 5 THEN DATE '2025-05-01' WHEN 6 THEN DATE '2025-06-01' WHEN 7 THEN DATE '2025-07-01' WHEN 8 THEN DATE '2025-08-01' WHEN 9 THEN DATE '2025-09-01' WHEN 10 THEN DATE '2025-10-01' WHEN 11 THEN DATE '2025-11-01' WHEN 12 THEN DATE '2025-12-01' END, COUNT(*) FROM (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f WHERE EXTRACT(YEAR FROM first) = 2025 GROUP BY EXTRACT(MONTH FROM first) ORDER BY EXTRACT(MONTH FROM first)
 
 - view: public_offerings
   question: >-
