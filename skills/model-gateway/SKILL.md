@@ -55,6 +55,10 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 roles and cannot pick a model per task, and nearly all its tasks ask for `REASONING`, so that role's model carries nearly every
 call.
 
+Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
+stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
+questions go to the providers the roles name.
+
 ## A Claude plan
 
 `claude-plan/<model>` is served by `scripts/claude_plan.py`, which runs `claude -p` once for each call: no tool, no project
@@ -67,10 +71,6 @@ the app runs itself.
 - **It spends the plan that Claude Code spends.** A used-up plan is `refused` in `usage.jsonl` and stops both until it resets.
   Grade a few questions first (`ask_questions.py --only <words>`) and count their tokens before a run of every question.
 - **LiteLLM drops a setting it does not know** for this provider: `init` allows `reasoning_effort` through by name.
-
-Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
-stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
-questions go to the providers the roles name.
 
 ## Answer a model usage question
 
@@ -137,7 +137,7 @@ run check --container auto-ontology --container auto-ontology-ingestion-service
 | `refused 401` | The provider key is empty or wrong | The operator sets it in `gateway.env`; `stop`, `up` |
 | `refused 400` on a `chatgpt/` model | No login, or the login expired | The operator runs `login`; `stop`, `up` |
 | `refused 500` or `refused 408` on a `claude-plan/` model | `claude` is not signed in, or gave no answer in time | The operator runs `claude` and `/login`; read `proxy.log` |
-| `refused 429` | The plan's usage limit, or the gateway cooling a model after errors | Wait, or move the role to an API-key model; the gateway retries three times |
+| `refused 429` | The plan's usage limit, or the gateway cooling a model after errors | Wait, or move the role to an API-key model; the gateway retries three times, except on a `claude-plan/` model, asked once |
 | plain `ok`, structured not | The model gives no structured output on the chat path | Choose another model for that role |
 | `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Recreate the app's containers with `catalog-services.sh sync-auto` |
 | structured `not the schema` or `empty answer` | The model answered outside the schema | Choose another model for that role |

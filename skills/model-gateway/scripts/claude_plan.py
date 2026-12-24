@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -70,7 +71,11 @@ def reply_shape(tools: list[dict], required: bool) -> dict:
 
 
 def ask(model: str, messages: list[dict], tools: list[dict] | None = None, tool_choice=None,
-        response_format: dict | None = None, effort: str | None = None) -> dict:
+        response_format: dict | None = None, effort: str | None = None, asked_at: float | None = None) -> dict:
+    """`asked_at` (`time.monotonic`) is when the request arrived: its wait to run counts against `TIMEOUT_S`."""
+    left = TIMEOUT_S if asked_at is None else TIMEOUT_S - (time.monotonic() - asked_at)
+    if left <= 0:
+        raise Refused(408, "waited too long to run; nothing was asked")
     system = [text_of(message["content"]) for message in messages if message["role"] == "system"]
     schema = None
     if tools:
@@ -84,13 +89,15 @@ def ask(model: str, messages: list[dict], tools: list[dict] | None = None, tool_
     with tempfile.TemporaryDirectory() as folder:
         prompt = Path(folder) / "system.txt"
         prompt.write_text("\n\n".join(system) or "You answer one request from a program.")
-        command = ["claude", "-p", "--model", model, "--safe-mode", "--tools", "", "--strict-mcp-config",
+        command = ["claude", "-p", "--model", model, "--safe-mode",
+                   # no settings file: one can name a key or an address, which would take the call off the plan
+                   "--setting-sources", "", "--tools", "", "--strict-mcp-config",
                    "--no-session-persistence", "--system-prompt-file", str(prompt), "--output-format", "json"]
         command += ["--json-schema", json.dumps(schema)] if schema else []
         command += ["--effort", effort] if effort else []
         try:
             done = subprocess.run(command, input=transcript(messages), capture_output=True, text=True, cwd=folder,
-                                  env={name: os.environ[name] for name in KEPT if name in os.environ}, timeout=TIMEOUT_S)
+                                  env={name: os.environ[name] for name in KEPT if name in os.environ}, timeout=left)
         except subprocess.TimeoutExpired:
             raise Refused(408, f"no answer in {TIMEOUT_S} seconds") from None
     return read_reply(done.stdout, done.returncode, tools, schema)
@@ -105,7 +112,8 @@ def read_reply(output: str, returncode: int, tools: list[dict] | None, schema: d
         said = str(reply.get("result", "")) if isinstance(reply, dict) else output
         if USED_UP.search(said):
             raise Refused(429, "the Claude plan's usage limit is reached")
-        raise Refused(500, f"claude gave no answer (exit {returncode})")
+        kind = reply.get("subtype") if isinstance(reply, dict) else "no JSON"  # the command's own fixed word, never its text
+        raise Refused(500, f"claude gave no answer (exit {returncode}, {kind})")
     usage = reply.get("usage") or {}
     answer = {"content": reply.get("result") or "", "tool_calls": [],
               "tokens_in": sum(usage.get(part) or 0 for part in

@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import stat
+import time
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,7 @@ def test_a_plain_question_comes_back_as_text_with_its_token_counts(claude):
     assert "Six by seven?" not in " ".join(given["argv"])  # a question can hold data, which a process list would show
     assert asked(given["argv"], "--model") == "claude-sonnet-5-6"
     assert asked(given["argv"], "--tools") == "" and "--safe-mode" in given["argv"]
+    assert asked(given["argv"], "--setting-sources") == ""  # a settings file can name another key or address
 
 
 def test_no_key_of_the_gateway_reaches_the_command_so_the_plan_sign_in_is_used(claude, monkeypatch):
@@ -118,3 +120,12 @@ def test_one_tool_of_several_need_not_be_called(claude):
     seen = claude(result="", structured_output={"content": "Done.", "tool_calls": []})
     plan.ask("claude-sonnet-5-6", [{"role": "user", "content": "Count."}], tools=[COUNT, other])
     assert "minItems" not in json.loads(asked(seen()["argv"], "--json-schema"))["properties"]["tool_calls"]
+
+
+def test_a_request_that_waited_past_the_apps_patience_is_not_asked(claude):
+    seen = claude(result="too late")
+    with pytest.raises(plan.Refused) as refused:
+        plan.ask("claude-sonnet-5-6", [{"role": "user", "content": "ok?"}], asked_at=time.monotonic() - 3600)
+    assert refused.value.status == 408
+    with pytest.raises(FileNotFoundError):  # the command never ran, so it kept nothing
+        seen()

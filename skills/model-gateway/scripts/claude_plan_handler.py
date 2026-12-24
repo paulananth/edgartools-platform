@@ -5,6 +5,7 @@ folder on its path.
 """
 
 import asyncio
+import time
 
 from litellm import CustomLLM
 from litellm.llms.custom_llm import CustomLLMError
@@ -18,7 +19,7 @@ class ClaudePlan(CustomLLM):
         try:
             reply = await asyncio.to_thread(
                 ask, model, messages, optional_params.get("tools"), optional_params.get("tool_choice"),
-                optional_params.get("response_format"), optional_params.get("reasoning_effort"))
+                optional_params.get("response_format"), optional_params.get("reasoning_effort"), time.monotonic())
         except Refused as refused:
             raise CustomLLMError(status_code=refused.status, message=str(refused)) from None
         choice = model_response.choices[0]
