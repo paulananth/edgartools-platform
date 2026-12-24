@@ -110,7 +110,7 @@ columns:
 - name: fund_type
   type: VARCHAR
   nullable: false
-  definition: The type of private fund (hedge fund, private equity fund and so on), as reported.
+  definition: "Hedge Fund, Private Equity Fund, Venture Capital Fund, Real Estate Fund, Securitized Asset Fund, Liquidity Fund, Other Private Fund"
   source: Fund Type
   sensitivity: none
 - name: fund_type_other

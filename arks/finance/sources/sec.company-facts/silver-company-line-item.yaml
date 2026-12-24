@@ -93,7 +93,7 @@ columns:
 - name: basis
   type: VARCHAR
   nullable: true
-  definition: "The one wording a reader must know about what the figure includes or excludes (includes NCI, continuing operations, cover-page date, cash only, ...); empty for a plain figure."
+  definition: "Empty for a plain figure; else a note on what it includes or excludes, or how it was chosen"
   source: "line-items.yaml"
   sensitivity: none
 - name: industry_kind

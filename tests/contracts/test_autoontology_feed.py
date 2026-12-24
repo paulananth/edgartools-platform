@@ -98,3 +98,22 @@ def test_an_empty_definition_is_a_gap_never_a_patch_and_a_term_of_several_tables
     assert report["columns_without_definition"] == {"visit": ["visit_id"]}
     assert fed["semantic_layer"]["terms"][0]["description"] == "generated"
     assert report["terms_of_several_tables"] == ["Both"]
+
+
+def test_a_column_with_more_values_than_the_query_writer_sees_is_reported_until_its_definition_names_them():
+    held = model()
+    ward = held["data_layer"]["databases"][0]["schemas"][0]["tables"][0]["columns"][1]
+    ward["sample_values"] = ["a1", "a2", "a3", "a4", "a5", "a6"]
+    named = [dataset(["visit"], table("visit", "One visit.", ward="Ward: a1, a2, a3, a4, a5, a6."))]
+    unnamed = [dataset(["visit"], table("visit", "One visit.", ward="The ward."))]
+
+    assert feed.overlay(copy.deepcopy(held), unnamed, "silver")[2]["values_not_in_definition"] == {"visit": ["ward"]}
+    assert feed.overlay(copy.deepcopy(held), named, "silver")[2]["values_not_in_definition"] == {}
+
+
+def test_a_value_inside_a_longer_word_of_the_definition_is_not_named():
+    held = model()
+    held["data_layer"]["databases"][0]["schemas"][0]["tables"][0]["columns"][1]["sample_values"] = ["a", "b", "c", "d", "e", "f"]
+    inside = [dataset(["visit"], table("visit", "One visit.", ward="Ward: abcdef, b, c, d, e, f."))]
+
+    assert feed.overlay(held, inside, "silver")[2]["values_not_in_definition"] == {"visit": ["ward"]}

@@ -12,10 +12,13 @@ Nothing is sent: the import and the patches are the caller's, in a declared scop
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 import yaml
+
+SHOWN = 5  # the most values of a column AutoOntology shows the model that writes its queries
 
 
 def certified(inventory):
@@ -69,6 +72,11 @@ def described(rules, schema):
     return reference_datasets(code_set_views(files.combined(CONFIG), rules), held, comments)
 
 
+def _names(definition, value):
+    """Whether the definition holds the value as a word of its own, not inside another."""
+    return re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", definition) is not None
+
+
 def overlay(model, inventory, schema):
     """(the model fed, the node patches, the report) for the tables of `schema` in an exported native model file."""
     held = certified(inventory)
@@ -99,8 +107,15 @@ def overlay(model, inventory, schema):
             definitions = {column["name"]: column["definition"] for column in held[place[0]]["columns"] if column["definition"]} if place else {}
             if place and place[1] in definitions:
                 attribute["description"] = definitions[place[1]]
+    unnamed = {}
+    for name in sorted(set(held) & set(tables)):
+        said = {column["name"]: column["definition"] or "" for column in held[name]["columns"]}
+        for column in tables[name]["columns"]:
+            values = [str(each) for each in column.get("sample_values") or [] if not str(each).startswith("[")]
+            if len(values) > SHOWN and not all(_names(said.get(column["name"], ""), each) for each in values):
+                unnamed.setdefault(name, []).append(column["name"])
     report = {"certified": sorted(held), "not_imported": sorted(set(held) - set(tables)),
-              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": without_definition, "terms_of_several_tables": sorted(several), "patches": len(patches)}
+              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": without_definition, "terms_of_several_tables": sorted(several), "patches": len(patches), "values_not_in_definition": unnamed}
     return model, patches, report
 
 
