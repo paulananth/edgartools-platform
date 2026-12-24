@@ -84,25 +84,8 @@ a change to the semantic views, and report the two counts side by side. A count 
   period can be the quarter a report was filed in, not the one it covers.
 - **No tie at the cut-off, and an answer in seconds:** run the SQL with one row more, and rewrite it when it is slow.
 
-**Keep a run fair.** From its first question to its last, change no data, rule or question, and run no heavy query on the store: a figure that
-moves or a query that times out reads as a wrong answer. A question reworded or an answer key corrected since the last run is no gain of
-the model's: count those apart when two runs are compared.
-
-**Fix a miss at its cause.** Set the expected rows, the answer's rows and its query side by side, and group the misses before changing anything:
-
-| The answer's query | Fix |
-|---|---|
-| Asks another reading of the question | The question's words |
-| Is right, and the declared SQL is not | The SQL |
-| Is right, and the verdict is wrong | The grader, with a failing test |
-| Lacks a rule every answer keeps (names, codes, rows with no name) | The model's instructions |
-| Lacks a rule of one domain (amended reports, the right table) | That domain's instructions |
-| Breaks a rule that is declared | First prove the rule reaches the model whole ([Saved is not shown](../auto-ontology/SKILL.md#lessons)), then its words |
-| Was cut off by a time limit | The view, index or worked query it reads |
-| Is right, on a figure no reader would believe | The rule or load that made the figure |
-
-Then ask every question again, not only the misses: a rule that mends one can break another. Move `REASONING` to the larger model only for the misses left: `--missed <the run's answers file>` asks
-those, and any question worded since, alone.
+Keep a run fair, and trace and fix each miss, by [answer-accuracy](../answer-accuracy/SKILL.md). `--missed <the run's
+answers file>` asks the misses, and any question worded since, alone: move `REASONING` to the larger model only for those left.
 
 ## See the runs
 

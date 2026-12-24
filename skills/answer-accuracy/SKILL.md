@@ -17,18 +17,22 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
 - State the target as a count over one declared question set, such as 99 of 100 right.
 - Compute each expected answer from the store when the run starts, by a query written apart from the service.
 - The score is one full run on one setup, reported with the answering model's name. Never add results of several runs together.
-- During a run change no data, rule, model or question. Stop what shares the machine and is not needed.
+- From a run's first question to its last, change no data, rule, model or question, and run no heavy query on the store: a
+  figure that moves or a query that times out reads as a wrong answer. Stop what shares the machine and is not needed.
+- A question reworded or an expected query corrected since the last run is no gain of the model's: count those apart.
 
 ## Trace every miss
 
-Read the question, the query the service wrote, its rows, its words and the expected rows. Name one cause:
+Set the expected rows, the answer's rows and its query side by side, read its words, and group the misses before changing
+anything. Name one cause for each:
 
 | Cause | Sign | Fix |
 |---|---|---|
 | The data is missing or wrong | The expected query also shows it | Fix the load or the source rule |
 | The model lacks a lookup, join or attribute | A long or invented join, an identifier shown for a name | Add it to the semantic model |
 | A business rule is stated nowhere | A sensible but different reading: a sign, "first time", "every year", a missing amount, an unnamed subject, a currency | One general rule in the instructions every question carries |
-| A stated rule was not followed | The instructions hold it, and the query ignores it | Sharpen its words; then a worked example; then a stronger model |
+| A stated rule was not followed | The instructions hold it, and the query ignores it | First prove the rule reaches the model whole ([saved is not shown](../auto-ontology/SKILL.md#lessons)); then sharpen its words, then a worked example, then a stronger model |
+| The figure is one no reader would believe | The query is right and the row behind it is not | Fix the rule or load that made the figure |
 | The expected answer is wrong | The words of the question do not settle what it demands | Fix the question or its expected query, after running both |
 | The grader refuses a right answer | Same facts, other wording | Change the grader only after a test of it fails on the old code |
 | A time limit or slowness | The query is stopped, or repeats after being stopped | Speed up the model or the store, from a measured query |
