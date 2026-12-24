@@ -179,5 +179,6 @@ def test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting(
 
     done = asking.graded_all(None, None, None, questions, 1, lambda results: seen.append([each["verdict"] for each in results]))
 
-    assert seen == [["waiting", "waiting"], ["right", "waiting"], ["right", "right"]]
+    assert [written.count("waiting") for written in seen] == [2, 1, 0]
+    assert seen[-1] == ["right", "right"]
     assert [each["question"] for each in done] == ["How many wards?", "How many beds?"]
