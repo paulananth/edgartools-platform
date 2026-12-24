@@ -21,6 +21,10 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
     migrate.set_defaults(handler=_logged_handler("init", _handle_migrate))
 
 
+    views = mdm_sub.add_parser("views", help="The master views, for readers that are not Gold: one per entity type, "
+                               "their identifiers and source keys")
+    views.set_defaults(handler=_logged_handler("views", _handle_views))
+
     capture = mdm_sub.add_parser("prepare-capture", help="Write a declared target's input manifest for one bundle of "
                                  "captured documents, from the source's Bookkeeping section (version 2)")
     capture.add_argument("--source", required=True, help="The source under sources/")
@@ -58,6 +62,20 @@ def _handle_migrate(args: argparse.Namespace) -> int:
     engine = owner_engine("mdm")
     try:
         payload = migrate(engine, application_role=args.application_role)
+    finally:
+        engine.dispose()
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def _handle_views(args: argparse.Namespace) -> int:
+    from bezalel.database_connections import owner_engine
+    from bezalel.gold import views
+    from bezalel.mdm.master_views import master_views
+
+    engine = owner_engine("mdm")
+    try:
+        payload = {"master_views": master_views(engine, views.load())}
     finally:
         engine.dispose()
     print(json.dumps(payload, indent=2, sort_keys=True))

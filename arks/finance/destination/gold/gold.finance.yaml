@@ -4,6 +4,9 @@ version: gold-first-build.holdings-by-manager-security-quarter
 # Each identifier namespace never shown to a user, and the kinds whose source key or name may carry one (the core's
 # `mask` replaces it).
 masked_identifiers: [cusip]
+# The master views also hide a CUSIP as filed. It has no check digit, so it is not searched for in other text. An ISIN shows
+# as it is (operator, 2026-12-23: "isin is fine").
+masked_in_master_views: [filed_cusip]
 # A source key is never shown on a row whose master is one of these kinds: a Security's key is a CUSIP, or an ISIN that
 # embeds one (operator, 2026-12-10: "cusip can be stored but can't be exposed"; "Every Security source's key").
 masked_source_keys: {kinds: [security], kind: entity_type, key: source_key}

@@ -46,6 +46,7 @@ bypass-selection = true
 "../../bezalel/context.py" = "bezalel/context.py"
 "../../bezalel/config_home.py" = "bezalel/config_home.py"
 "../../bezalel/database_connections.py" = "bezalel/database_connections.py"
+"../../bezalel/reader_views.py" = "bezalel/reader_views.py"
 "../../bezalel/database_types.py" = "bezalel/database_types.py"
 "../../bezalel/application" = "bezalel/application"
 "../../bezalel/gold" = "bezalel/gold"

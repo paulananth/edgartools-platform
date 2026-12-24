@@ -34,6 +34,8 @@ STORE_SCHEMAS = {
 }
 # Schemas that hold a store's own records beside its tables: reset with the store, never apart from it.
 ALSO = {"silver": ("config", "silver_change_journal")}
+# Views over both MDM and silver, made again by `bezalel mdm views`: a reset of either drops them.
+DERIVED = {"mdm": ("master",), "silver": ("master",)}
 
 
 class BlockedError(RuntimeError):
@@ -55,7 +57,7 @@ def quote(engine, identifier: str) -> str:
 
 
 def schemas(store: str) -> tuple[str, ...]:
-    return (STORE_SCHEMAS[store], *ALSO.get(store, ()))
+    return (STORE_SCHEMAS[store], *ALSO.get(store, ()), *DERIVED.get(store, ()))
 
 
 def live(conn, store: str) -> list[dict]:
