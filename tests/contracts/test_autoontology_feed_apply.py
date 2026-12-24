@@ -252,28 +252,23 @@ def test_a_schema_that_holds_no_certified_table_is_not_a_complete_feed(command):
     assert status == 1 and done["not_imported"] == 1
 
 
-def test_a_feed_of_all_indexes_a_term_again_whose_text_is_already_right(server, command):
+def log_naming(tmp_path, name):
+    log = tmp_path / "backend.log"
+    log.write_text(f"INFO edit '{TABLE.rsplit('/', 1)[1]}'\nWARNING Failed to refresh embeddings for '{name}'\n")
+    return str(log)
+
+
+def test_a_feed_sends_again_only_what_the_log_says_was_refused(server, command, tmp_path):
     server.broken = {TERM}  # answers 200, its index stale
     assert command("feed", "--schema", "silver")[0] == 0 and TERM not in server.index
 
-    server.broken = ()
-    assert command("feed", "--schema", "silver", "--all")[0] == 0
+    server.broken, server.sent[:] = (), []
+    assert command("feed", "--schema", "silver", "--refused", log_naming(tmp_path, "term-visit"))[0] == 0
     assert server.index[TERM] == "One visit of a patient."
-    assert not {"/api/nodes/t-draft", "/api/terms/term-draft"} & set(server.index)  # not ours to send
+    assert {path for path, _, _ in server.sent} <= {TERM, TABLE}  # the one named, and the table that shows an index failure
 
 
-def test_a_restore_of_all_indexes_the_backups_text_again(server, command, tmp_path):
-    assert command("feed", "--schema", "silver")[0] == 0
-    [backup] = backups(tmp_path)
-    server.broken = {TERM}  # answers 200, its index stale
-    assert command("restore", str(backup))[0] == 0 and server.index[TERM] == "One visit of a patient."
-
-    server.broken = ()
-    assert command("restore", str(backup), "--all")[0] == 0
-    assert server.index[TERM] == server.text(TERM) == "generated"
-
-
-def test_a_restore_of_all_indexes_a_blank_description_again(server, command, tmp_path):
+def test_a_restore_indexes_a_refused_item_again_with_the_backups_text(server, command, tmp_path):
     server.items()[TERM]["description"] = None
     assert command("feed", "--schema", "silver")[0] == 0
     [backup] = backups(tmp_path)
@@ -281,7 +276,7 @@ def test_a_restore_of_all_indexes_a_blank_description_again(server, command, tmp
     assert command("restore", str(backup))[0] == 0 and server.index[TERM] == "One visit of a patient."
 
     server.broken = ()
-    assert command("restore", str(backup), "--all")[0] == 0
+    assert command("restore", str(backup), "--refused", log_naming(tmp_path, "term-visit"))[0] == 0
     assert server.index[TERM] == ""
 
 
