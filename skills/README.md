@@ -48,7 +48,9 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 **Data Analyst — discovery and business questions**
 - [data-availability](data-availability/SKILL.md) says whether MDM, RDM or Silver holds the data someone asks about.
 - [data-gap-audit](data-gap-audit/SKILL.md) finds missing or doubtful data by asking AutoOntology questions made from the rules, and tickets each cause.
-- [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers any question about the data by asking AutoOntology, and grades it. No general analyst workflow skill is maintained here.
+- [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers any question about the data by asking AutoOntology, and grades it.
+- [data-storytelling](data-storytelling/SKILL.md) turns findings into a story that leads a reader to a decision.
+- No general analyst workflow skill is maintained here.
 - [business-question-designer](business-question-designer/SKILL.md) creates checked business questions from a semantic model.
 - [question-boundary-testing](question-boundary-testing/SKILL.md) tests that ambiguous and unsupported questions are asked back or refused.
 - [answer-accuracy](answer-accuracy/SKILL.md) raises the share of questions answered correctly, cause by cause.
