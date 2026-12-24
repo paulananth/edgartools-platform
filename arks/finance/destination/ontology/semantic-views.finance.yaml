@@ -21,7 +21,7 @@ ai_context:
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
     - "Every year", "N years in a row": each asked year needs a figure that passes; a missing figure fails, the year before the first one too
-      - count the passing years and require all N; never BOOL_AND, which skips an empty test
+      - count the passing years and require all N: an "all true" test skips an empty one and passes it
     - "In each year", "in each of": one row per year or date, never one figure over them; a group's year too, when the figure is from another year
       - each figure asked has its own column
       - it does not ask that one company passes in every year
@@ -320,9 +320,10 @@ datasets:
     instructions: |-
       - Filter one report_date before summing; never add quarters
       - 13F-HR/A can repeat the holdings it amends: say so with a total
-      - A holdings report is 13F-HR only; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
+      - Holdings are filed on 13F-HR and its amendment 13F-HR/A; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
       - A holding's security: JOIN master.thirteenf_holding_held_security s ON s.accession_number and s.holding_index, then master.security m ON m.entity_id = s.entity_id
         - sum or count by s.entity_id and show m.name; never group by a name
+        - a manager's total and count of securities keep a holding with no security master (LEFT JOIN; group it by its own cusip, never show it); a list of securities holds mastered ones only
       - One accession_number can name several managers: group filings by it before summing value, under its lowest cik; count every cik when counting managers
       - Managers with holdings: count cik only of filings that have a row in thirteenf_holding
       - Shares owned: share_type = 'SH' and put_call empty; put_call filled is an option
@@ -387,7 +388,7 @@ datasets:
   description: Private funds and custody as investment advisers report them on Form ADV.
   ai_context:
     instructions: |-
-      - Rank or total advisers: each adviser's own latest published; one published only describes that month
+      - Ranking advisers, or totalling what each adviser holds: each adviser's own latest published; one published only describes that month
         - "filings as of" a date is published = that date; a total over funds never takes each adviser's latest
       - A fund is fund_id, not reference_id; count or total each fund_id once
         - a yes or no about a fund reported several times is yes when any report says yes
