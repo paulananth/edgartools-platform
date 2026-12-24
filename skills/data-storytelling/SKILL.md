@@ -14,7 +14,8 @@ Work the steps in order. Each ends when its check holds.
 
 Ask who decides, what problem they are trying to solve, what they already know and what they want to know. Judge how
 technical they are: for people outside the subject, use everyday words and more pictures than numbers. A story for people who
-run the work (what to do this week) differs from one for people who are accountable for direction (what to commit to).
+run the work (operational: what to do this week, told with its detail) differs from one for people accountable for direction
+(strategic: what to commit to, told with its consequence).
 
 **Check:** one sentence names the reader and the decision. Ask the user if it cannot be written.
 
@@ -63,7 +64,7 @@ Lengthen or shorten a part to fit the form; a message of three lines still has a
 | A few exact values | A small table, rarely on a slide |
 
 A pie makes close values hard to compare: use a bar. A single number needs no chart. For colours, marks and accessibility,
-follow the `dataviz` skill.
+follow the `dataviz` skill where the agent has it.
 
 ## 6. Make each chart honest
 
@@ -94,8 +95,8 @@ is moved by what they did not understand. Prepare the questions the reader will 
 ## 9. Storyboard, then read it aloud
 
 Write the theme as one sentence that states the message ("Hiring has to change"), never a topic ("Hiring"). Lay the visuals
-out as beginning, middle and end, and try another order. Then describe each one aloud and ask: what does it make me feel, do
-I now know more, what should the reader think and feel here.
+out as beginning, middle and end, and try another order. Then say aloud what each one shows: a panel that is hard to say, that
+teaches nothing new or that leaves the wrong impression is redrawn.
 
 **Done when** the panels, read in order, give one problem, one message and one next step, and a panel that adds none of these
 is gone.
