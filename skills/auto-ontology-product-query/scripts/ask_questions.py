@@ -136,6 +136,9 @@ def masked(value):
     return re.sub(r"(?<![$€£A-Za-z0-9])(?!(?<=\d\.)\d+(?![A-Za-z0-9*@#]))[A-Za-z0-9*@#]+", lambda found: mask if hidden(found[0]) else found[0], value)
 
 
+END_OF_ANSWER = "[end of answer]"  # closes each printed answer, so the chat hook shows the answer and nothing else
+
+
 def shown(answer):
     """An answer to read: its words, its query and its rows, with no identifier users may not see."""
     if not answer["sql"]:
@@ -331,7 +334,7 @@ def answers(site, refused, args):
     with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
         given = list(pool.map(one, args.ask))
     for question, (_, said) in zip(args.ask, given):
-        print(f"## {question}\n{said}\n")
+        print(f"## {masked(question)}\n{said}\n{END_OF_ANSWER}\n")
     return 0 if all(answered for answered, _ in given) else 1
 
 

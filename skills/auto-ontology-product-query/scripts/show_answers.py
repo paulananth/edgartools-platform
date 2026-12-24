@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""A PostToolUse hook: after a question is asked with `ask_questions.py --ask`, show the person the question and
-AutoOntology's answer, as that script printed them (it masks what users may not see). Says nothing otherwise."""
+"""A hook on Bash, for a command that ran and one that failed: after a question is asked with `ask_questions.py --ask`,
+show the person each question and answer. Only the blocks that script prints are shown (it masks what users may not
+see), never other output of the same command. Says nothing otherwise."""
 import json
 import re
 import sys
 
 LIMIT = 9000  # a longer message is cut, and says so
+ANSWER = re.compile(r"^## .*?(?=^\[end of answer\]$)", re.MULTILINE | re.DOTALL)  # ask_questions.END_OF_ANSWER closes it
 
 
 def message(event):
     """What to show for one tool call, or None."""
     command = (event.get("tool_input") or {}).get("command") or ""
-    if not re.search(r"ask_questions\.py\b.*--ask\b", command, re.DOTALL):
+    if not re.search(r"ask_questions\.py\b.*--ask\b", str(command), re.DOTALL):
         return None
-    response = event.get("tool_response") or {}
-    printed = response.get("stdout", "") if isinstance(response, dict) else str(response)
-    start = printed.find("## ")
-    if start < 0:
+    response = event.get("tool_response")
+    printed = response.get("stdout") if isinstance(response, dict) else event.get("error")  # a failed command has `error`
+    said = "\n".join(block.strip() + "\n" for block in ANSWER.findall(str(printed or ""))).strip()
+    if not said:
         return None
-    said = printed[start:].strip()
     return said if len(said) <= LIMIT else said[:LIMIT] + "\n… cut; the rest is in the command's output"
 
 
