@@ -112,11 +112,13 @@ Standing rule, worked [adaptively](../adaptive-profiling/SKILL.md) and lean agai
   `findings.yaml`; `compare` reports a field whose shape counts moved, and only that field is checked again.
 
 **A date is never stored as text.** A text column whose every value is a date, in any spelling
-`scripts/profiling/date_formats.py` lists, is profiled as `DATE` (`TIMESTAMP` with a time), and its findings name
-the `date_formats` that hold it. Where the values do not settle it (`01/02/2026` reads day or month first, a
-two-digit year, a column mixing spellings), the profile asks it under "Questions for the operator": answer with
-the format the source documents. A spelling the list lacks is a line added there and a
-case in `tests/contracts/test_dates_stay_dates.py`.
+`scripts/profiling/date_formats.py` lists, is profiled as `DATE` (`TIMESTAMP` with a time, with its time zone),
+and its findings name the `date_formats` that hold it. A doubt is resolved before it is asked: a day above 12 in
+the column, then the day or month order of the table's other dates, then of the whole input; a two-digit year by
+the years of the other dates. `date_settled_by` says which. Only what stays in doubt is a question for the
+operator, answered with the format the source documents. Three short numbers with dots or dashes (`1.2.10`) and
+eight digits are dates only in a column named one. A spelling the list lacks is a line added there and a case in
+`tests/contracts/test_dates_stay_dates.py`.
 
 ## Periodic data sets and tables of people
 

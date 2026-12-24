@@ -37,9 +37,8 @@ def pattern(shape_expression: str) -> str:
 
 SEPARATORS = "-/_:"  # a pattern holding one may be a number issued under a prefix
 _PREFIX = f"^[^{SEPARATORS}]*"  # the text before the first separator ("-" first in the class, so literal)
-# Formats a separated value may be a date or a time in; such a value is never an identifier.
-DATE_FORMATS = ["%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%Y-%m-%d", "%m-%d-%Y", "%d-%m-%Y", "%Y-%m-%dT%H:%M",
-                "%Y-%m-%d %H:%M", "%H:%M", "%H:%M:%S", "%m/%d/%y", "%Y%m%d"]
+# A separated value in a date or a time is never an identifier.
+TIME_FORMATS = ["%H:%M", "%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
 
 
 def columns(con: duckdb.DuckDBPyConnection, part: str) -> list[dict]:
@@ -102,14 +101,17 @@ def column(con, part: str, name: str, kind: str, rows: int) -> dict:
         # the value a date or a time written without padding?
         prefix_count, dated = con.execute(
             f"SELECT (SELECT count(*) FROM {t} WHERE {real} GROUP BY regexp_extract({text}, '{_PREFIX}') "
-            f"ORDER BY 1 DESC LIMIT 1), (SELECT count(try_strptime({text}, {DATE_FORMATS})) FROM {t})").fetchone()
+            f"ORDER BY 1 DESC LIMIT 1), (SELECT count(try_strptime({text}, {date_formats.candidates(name) + TIME_FORMATS})) FROM {t})").fetchone()
         profile.update({"prefix_share": round(prefix_count / measured, 6), "pattern_temporal_share": round(dated / measured, 6)})
     if kind == "VARCHAR":
-        profile.update(_written_dates(con, t, text, real, measured))
+        profile.update(_written_dates(con, t, text, real, measured, name))
     if kind == "VARCHAR" and (modal_shape or "").startswith("9999-99-99"):
         # Dates written in more than one format: count what reads as a timestamp at all.
         converts = con.execute(f"SELECT count(TRY_CAST({c} AS TIMESTAMP)) FROM {t}").fetchone()[0]
         profile["temporal_share"] = round(converts / non_null, 6)
+        zoned = con.execute(f"SELECT count(*) FILTER (WHERE regexp_matches({c}, ':[0-9]{{2}}.*(Z|[+-][0-9]{{2}}:?[0-9]{{2}})$')) "
+                            f"FROM {t}").fetchone()[0]
+        profile["zoned_share"] = round(zoned / non_null, 6)
     if kind in INTEGERS | FLOATS | TEMPORAL or kind.startswith("DECIMAL"):
         low, high = con.execute(f"SELECT CAST(min({c}) AS VARCHAR), CAST(max({c}) AS VARCHAR) FROM {t}").fetchone()
         profile.update({"min": low, "max": high})
@@ -125,39 +127,61 @@ def column(con, part: str, name: str, kind: str, rows: int) -> dict:
     return profile
 
 
-def _written_dates(con, t: str, text: str, real: str, measured: int) -> dict:
-    """The formats a text column's values are written in, when every value is a date; ISO is judged by shape."""
-    forms = [f for f in date_formats.FORMATS if f not in ("%Y-%m-%d", date_formats.EIGHT_DIGITS)]
-    read = "coalesce(" + ", ".join(
-        f"CASE WHEN year(try_strptime({text}, '{f}')) >= 1000 THEN 1 END" for f in forms) + ")"
-    any_format = f"count(*) FILTER (WHERE {read} = 1 OR TRY_CAST({text} AS DATE) IS NOT NULL)"
+def _written_dates(con, t: str, text: str, real: str, measured: int, name: str) -> dict:
+    """The formats a text column's values are written in, when every value is a date."""
+    forms = date_formats.candidates(name)
+
+    def read(some: list[str]) -> str:  # whether a value is a date in one of these, or in ISO
+        return "(" + " OR ".join(f"year(try_strptime({text}, '{f}')) >= 1000" for f in some) + \
+            f" OR regexp_matches({text}, '{date_formats.ISO_TIME.pattern}'))"
+
     # One value first: a column that is not dates costs one row, not a pass.
     probe = f"(SELECT * FROM {t} WHERE {real} LIMIT 1)"
-    if not con.execute(f"SELECT {any_format} FROM {probe}").fetchone()[0]:
+    if not con.execute(f"SELECT count(*) FILTER (WHERE {read(forms)}) FROM {probe}").fetchone()[0]:
         return {}
-    if con.execute(f"SELECT {any_format} FROM {t} WHERE {real}").fetchone()[0] != measured:
+    if con.execute(f"SELECT count(*) FILTER (WHERE {read(forms)}) FROM {t} WHERE {real}").fetchone()[0] != measured:
         return {}
     counts = con.execute("SELECT " + ", ".join(
-        f"count(*) FILTER (WHERE year(try_strptime({text}, '{f}')) >= 1000)" for f in forms)
+        f"count(*) FILTER (WHERE year(try_strptime({text}, '{f}')) >= 1000), "
+        f"min(year(try_strptime({text}, '{f}'))), max(year(try_strptime({text}, '{f}')))" for f in forms)
         + f" FROM {t} WHERE {real}").fetchone()
-    every = [f for f, n in zip(forms, counts) if n == measured]
-    used = every or [f for f, n in zip(forms, counts) if n]
-    if not used:  # ISO spellings alone
+    used = {f: counts[3 * i + 1:3 * i + 3] for i, f in enumerate(forms) if counts[3 * i]}
+    if not used:  # ISO with a time alone
         return {}
-    if len(every) == 1 and not date_formats.two_digit_year(every[0]):
-        return {"date_formats": every}
-    if len(every) > 1:
-        doubt = f"every value reads as {' and as '.join(every)}: which is meant (day or month first)?"
-    elif every:
-        doubt = f"the year has two digits ({every[0]}): which century?"
-    else:
-        doubt = "the values are written in more than one format: which does the source document?"
-    return {"date_formats": used, "date_question": doubt}
+    orders = [o for o in ("DMY", "MDY") if con.execute(
+        f"SELECT count(*) FILTER (WHERE {read([f for f in used if date_formats.order(f) in (None, o)] or ['%Y-%m-%d'])}) "
+        f"FROM {t} WHERE {real}").fetchone()[0] == measured]
+    years = [int(y) for first_last in used.values() for y in first_last if y is not None and y >= 1000]
+    return {"date_formats": list(used), "date_orders": orders, "date_years": (min(years), max(years))}
+
+
+def settle_dates(parts: list[list[dict]]) -> None:
+    """Settle each date column's doubt by the other dates of its part, then of the whole input."""
+    def evidence(c: dict) -> dict:
+        return {"formats": c["date_formats"], "orders": c["date_orders"], "years": c["date_years"]}
+
+    dated = [[c for c in columns if "date_formats" in c] for columns in parts]
+    everywhere = [(c, evidence(c)) for columns in dated for c in columns]
+    settled = []
+    for columns in dated:
+        for c in columns:
+            formats, how, question = date_formats.settle(evidence(c), [evidence(o) for o in columns if o is not c])
+            if question:
+                formats, how, question = date_formats.settle(evidence(c), [e for o, e in everywhere if o is not c])
+            settled.append((c, formats, how, question))
+    for c, formats, how, question in settled:  # after every column is read, so evidence is never a guess's own
+        c["date_formats"] = formats
+        if how:
+            c["date_settled_by"] = how
+        if question:
+            c["date_question"] = question
 
 
 def logical_type(profile: dict) -> str:
     """The type a full read proves: text whose every value is a date (or a timestamp) is a date."""
     if profile["type"] == "VARCHAR" and profile.get("date_formats"):
+        if any("%z" in f for f in profile["date_formats"]):
+            return "TIMESTAMP WITH TIME ZONE"
         return "TIMESTAMP" if any(map(date_formats.has_time, profile["date_formats"])) else "DATE"
     if profile["type"] == "VARCHAR" and profile["shape_share"] == 1.0 and profile["fill"] > 0:
         if profile["shape"] == "9999-99-99":
@@ -165,7 +189,8 @@ def logical_type(profile: dict) -> str:
         if profile["shape"] in {"9999-99-99A99:99:99", "9999-99-99 99:99:99"}:
             return "TIMESTAMP"
     if profile["type"] == "VARCHAR" and profile.get("temporal_share") == 1.0:
-        return "TIMESTAMP"  # one column written with and without fractions of a second
+        # One column written with and without fractions of a second, or with a time zone.
+        return "TIMESTAMP WITH TIME ZONE" if profile.get("zoned_share") == 1.0 else "TIMESTAMP"
     return profile["type"]
 
 

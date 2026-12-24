@@ -107,16 +107,73 @@ def test_a_date_written_any_way_is_drafted_and_read_as_a_date(tmp_path, values, 
     assert rows[0]["filed"] == read_as
 
 
-@pytest.mark.parametrize("values", [["01-JAN-26"], ["1/2/26"], ["2026-03-31", "31/03/2026"]])
-def test_a_two_digit_year_or_two_formats_stop_the_draft(tmp_path, values):
+def read_back(columns, name, value):
+    import source_contract as engine
+    (kind, args), = columns[name].items()
+    contract = yaml.safe_dump({"read": {"format": "tsv", "tables": {
+        "t": {"each": "record", "columns": {"read": {kind: {**args, "path": "V"}}}}}}})
+    return engine.Engine(contract, {}).read(f"V\n{value}\n".encode(), {})["tables"]["t"][0]["read"]
+
+
+@pytest.mark.parametrize("values, other, expected", [
+    (["01/02/2026"], ["12/31/2025"], "2026-01-02"),          # another date is month first
+    (["01/02/2026"], ["31/12/2025"], "2026-02-01"),          # another date is day first
+    (["01/02/26"], ["12/31/2025"], "2026-01-02"),            # and the century
+    (["01-JAN-26"], ["2026-03-31"], "2026-01-01"),
+    (["2026-01-02", "31/03/2026"], ["12/31/2025"], "2026-01-02"),  # two spellings in one column
+])
+def test_a_doubt_is_settled_by_the_other_dates(tmp_path, values, other, expected):
+    other = other * len(values)
+    types, columns = draft(tmp_path, {"FILING_DATE": values, "PERIOD_END_DATE": other})
+    assert types["filing_date"] == "DATE"
+    assert read_back(columns, "filing_date", values[0]) == expected
+
+
+@pytest.mark.parametrize("values, other", [
+    (["01/02/2026"], ["12/31/2025", "31/12/2025"]),  # the other dates disagree with themselves
+    (["01-JAN-26"], ["apple", "pear"]),              # no other date
+    (["31/03/2026", "03/31/2026"], ["12/31/2025"]),  # one column, both orders
+])
+def test_a_doubt_no_other_date_settles_stops_the_draft(tmp_path, values, other):
+    width = max(len(values), len(other))
     with pytest.raises(SystemExit, match="filing_date"):
-        draft(tmp_path, {"FILING_DATE": values})
+        draft(tmp_path, {"FILING_DATE": (values * width)[:width],
+                         "OTHER_DATE" if other[0][0].isdigit() else "NAME": (other * width)[:width]})
 
 
-@pytest.mark.parametrize("values", [["2026"], ["Q1 2026"], ["1.5", "2.25"], ["Apple"]])
-def test_a_value_that_is_no_date_is_left_as_it_is(tmp_path, values):
-    types, _ = draft(tmp_path, {"NAME": values})
-    assert types["name"] not in ("DATE", "TIMESTAMP")
+@pytest.mark.parametrize("name, values", [
+    ("NAME", ["2026"]), ("NAME", ["Q1 2026"]), ("NAME", ["1.5", "2.25"]), ("NAME", ["Apple"]),
+    ("CODE", ["10-12-20"]), ("VERSION", ["1.2.10"]), ("RANGE_ID", ["20260331"]),
+])
+def test_a_value_that_is_no_date_is_left_as_it_is(tmp_path, name, values):
+    types, _ = draft(tmp_path, {name: values})
+    assert types[name.lower()] not in ("DATE", "TIMESTAMP")
+
+
+def test_the_plan_says_a_column_named_a_date_holds_none(tmp_path):
+    types, _ = draft(tmp_path, {"DATE_TYPE": ["A"]}, not_dates=["date_type"])
+    assert types["date_type"] == "VARCHAR"
+
+
+def test_a_filers_word_for_no_date_and_padding_are_read_as_no_date_and_a_date(tmp_path):
+    types, columns = draft(tmp_path, {"FILING_DATE": ["31-MAR-2026", "N/A"]})
+    assert types["filing_date"] == "DATE"
+    assert read_back(columns, "filing_date", "N/A") is None
+    assert read_back(columns, "filing_date", "  31-MAR-2026 ") == "2026-03-31"
+
+
+def test_a_date_in_a_second_member_types_the_column(tmp_path):
+    delivery = tmp_path / "delivery.zip"
+    with zipfile.ZipFile(delivery, "w") as archive:
+        archive.writestr("A.csv", "ID,FILED_ON\n1,\n")
+        archive.writestr("B.csv", "ID,FILED_ON\n2,31-MAR-2026\n")
+    draft_csv_tables.draft({
+        "source": "invented", "zip": str(delivery),
+        "parent": {"name": "id", "header": "ID", "definition": "The record."},
+        "tables": [{"name": "t", "definition": "d", "grain": "g", "why": "w", "members": {"a": "A.csv", "b": "B.csv"},
+                    "parent_kinds": [], "parent_source_code": "invented.v1", "parent_part": "p"}]}, tmp_path / "out")
+    spec = yaml.safe_load((tmp_path / "out" / "silver-t.yaml").read_text())
+    assert {c["name"]: c["type"] for c in spec["columns"]}["filed_on"] == "DATE"
 
 
 @pytest.mark.parametrize("values, kind, _", [w for w in WRITTEN if w[0][0] != "20260331"],
@@ -128,24 +185,28 @@ def test_the_profile_types_a_date_written_any_way(values, kind, _):
     con = duckdb.connect()
     con.execute("CREATE TABLE p (filed VARCHAR)")
     con.executemany("INSERT INTO p VALUES (?)", [[v] for v in values])
-    assert profile.logical_type(profile.columns(con, "p")[0]) == kind.removesuffix(" WITH TIME ZONE")
+    assert profile.logical_type(profile.columns(con, "p")[0]) == kind
 
 
-@pytest.mark.parametrize("values, doubt", [
-    (["01/02/2026", "03/04/2026"], "day or month first"),
-    (["01-JAN-26"], "two digits"),
-    (["2026-03-31", "31/03/2026"], "more than one format"),
-    (["01/02/2026", "31/03/2026"], None),
-    (["31-MAR-2026"], None),
+@pytest.mark.parametrize("values, other, doubt", [
+    (["01/02/2026", "03/04/2026"], None, "day first and month first"),
+    (["01-JAN-26"], None, "two digits"),
+    (["31/03/2026", "03/31/2026"], None, "others month first"),
+    (["01/02/2026"], "12/31/2025", None),
+    (["01-JAN-26"], "2026-03-31", None),
+    (["01/02/2026", "31/03/2026"], None, None),
+    (["2026-03-31", "31/03/2026"], None, None),
+    (["15-May-2026"], None, None),
 ])
-def test_the_profile_asks_about_a_date_the_values_do_not_settle(values, doubt):
+def test_the_profile_asks_only_what_no_other_date_settles(values, other, doubt):
     duckdb = pytest.importorskip("duckdb")
     from profiling import profile, run
 
     con = duckdb.connect()
-    con.execute("CREATE TABLE p (filed VARCHAR)")
-    con.executemany("INSERT INTO p VALUES (?)", [[v] for v in values])
-    part = {"part": "p", "proposed_kind": None, "parent_part": None, "record_key": {"found": True},
-            "columns": profile.columns(con, "p")}
+    con.execute("CREATE TABLE p (filed VARCHAR, other VARCHAR)")
+    con.executemany("INSERT INTO p VALUES (?, ?)", [[v, other] for v in values])
+    columns = profile.columns(con, "p")
+    profile.settle_dates([columns])
+    part = {"part": "p", "proposed_kind": None, "parent_part": None, "record_key": {"found": True}, "columns": columns}
     asked = [q["question"] for q in run._questions([part])]
     assert [doubt in q for q in asked] == ([True] if doubt else [])

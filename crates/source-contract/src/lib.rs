@@ -923,13 +923,16 @@ fn validate_expr(expr: &Value, steps: &Steps) -> Result<(), String> {
                 }
             }
             if let Some(format) = args.get("format") {
-                let written = format.as_str().is_some_and(|f| {
-                    (f.contains("%Y") || f.contains("%y"))
-                        && f.contains("%d")
-                        && (f.contains("%m") || f.contains("%b") || f.contains("%B"))
-                });
-                if kind != "calendar" || !written || args.get("basic_suffix").is_some() {
+                let formats = date_formats(format);
+                if kind != "calendar" || formats.is_empty() || !formats.iter().all(|f| declared_date_shape(f))
+                    || args.get("basic_suffix").is_some()
+                {
                     return Err("date format requires calendar, no basic_suffix, and a day, a month and a year".into());
+                }
+            }
+            if let Some(stands) = args.get("null_if") {
+                if kind != "calendar" || !stands.as_sequence().is_some_and(|v| v.iter().all(|s| s.as_str().is_some())) {
+                    return Err("date null_if requires calendar and a list of strings".into());
                 }
             }
             if let Some(policy) = args.get("on_invalid") {
@@ -1074,6 +1077,40 @@ fn instant(text: &str) -> Result<DateTime<Utc>, Rejected> {
         .map_err(|e| Rejected::new("invalid_value", format!("{text} is not a date with a time zone: {e}")))
 }
 
+fn date_formats(format: &Value) -> Vec<&str> {
+    match format {
+        Value::String(one) => vec![one],
+        Value::Sequence(many) if many.iter().all(|f| f.as_str().is_some()) => many.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A day, a month and a year, and only specifiers whose value is kept in what is returned.
+fn declared_date_shape(format: &str) -> bool {
+    let bare = format.replace(".%f", "");
+    let specifiers: Vec<char> = bare.split('%').skip(1).filter_map(|part| part.chars().next()).collect();
+    specifiers.iter().all(|c| "YymbBdHIMSpz".contains(*c))
+        && specifiers.iter().any(|c| "Yy".contains(*c))
+        && specifiers.contains(&'d')
+        && specifiers.iter().any(|c| "mbB".contains(*c))
+}
+
+/// A value read in one declared format: a date, or a date and time with its fraction and time zone kept.
+fn declared_date(text: &str, format: &str) -> Option<String> {
+    let format = format.replace(".%f", "%.f");
+    let real = |year: i32| (1000..=9999).contains(&year); // `%Y` would read `26` as the year 26
+    if format.contains("%z") {
+        let at = DateTime::parse_from_str(text, &format).ok().filter(|at| real(chrono::Datelike::year(at)))?;
+        Some(at.format("%Y-%m-%dT%H:%M:%S%.f%:z").to_string())
+    } else if format.contains("%H") || format.contains("%I") {
+        let at = NaiveDateTime::parse_from_str(text, &format).ok().filter(|at| real(chrono::Datelike::year(at)))?;
+        Some(at.format("%Y-%m-%dT%H:%M:%S%.f").to_string())
+    } else {
+        let date = NaiveDate::parse_from_str(text, &format).ok().filter(|date| real(chrono::Datelike::year(date)))?;
+        Some(date.format("%Y-%m-%d").to_string())
+    }
+}
+
 /// ISO calendar dates accepted by Python date.fromisoformat, including
 /// basic and week dates. No whitespace trimming or timezone interpretation.
 fn calendar_date(text: &str, args: &Value) -> Result<Val, Rejected> {
@@ -1103,18 +1140,19 @@ fn calendar_date(text: &str, args: &Value) -> Result<Val, Rejected> {
             && bytes.iter().enumerate().all(|(i, b)| i == 4 || b.is_ascii_digit()) => Some("%GW%V%u"),
         _ => None,
     };
-    if let Some(format) = setting(args, "format").filter(|f| f.contains("%H") || f.contains("%I")) {
-        // A date with a time keeps its time.
-        return match NaiveDateTime::parse_from_str(&text, format).ok().filter(|at| chrono::Datelike::year(at) >= 1000) {
-            Some(at) => Ok(Val::Str(at.format("%Y-%m-%dT%H:%M:%S").to_string())),
+    if let Some(format) = args.get("format") {
+        let text = text.trim();
+        let stands = args.get("null_if").and_then(Value::as_sequence);
+        if text.is_empty() || stands.is_some_and(|v| v.iter().any(|s| s.as_str() == Some(text))) {
+            return Ok(yaml_val(args.get("default")));
+        }
+        return match date_formats(format).iter().find_map(|f| declared_date(text, f)) {
+            Some(read) => Ok(Val::Str(read)),
             None if args.get("on_invalid").is_some_and(|v| v.is_null() || v.as_str() == Some("null")) => Ok(Val::Null),
-            None => Err(Rejected::new("invalid_value", "not a date and time in the declared shape")),
+            None => Err(Rejected::new("invalid_value", "not a date in a declared shape")),
         };
     }
-    let parsed = if let Some(format) = setting(args, "format") {
-        // The year floor refuses a two-digit year, which `%Y` would read as year 26.
-        NaiveDate::parse_from_str(&text, format).ok().filter(|date| chrono::Datelike::year(date) >= 1000)
-    } else if let Some(format) = shaped {
+    let parsed = if let Some(format) = shaped {
         NaiveDate::parse_from_str(&text, format).ok()
     } else if text.len() == 8 && text.as_bytes()[4..6] == *b"-W"
         && text.bytes().enumerate().all(|(i, b)| (4..=5).contains(&i) || b.is_ascii_digit()) {
@@ -1128,7 +1166,7 @@ fn calendar_date(text: &str, args: &Value) -> Result<Val, Rejected> {
     match parsed.filter(|date| chrono::Datelike::year(date) >= 1 && chrono::Datelike::year(date) <= 9999) {
         Some(date) => Ok(Val::Str(date.format("%Y-%m-%d").to_string())),
         None if args.get("on_invalid").is_some_and(|v| v.is_null() || v.as_str() == Some("null")) => Ok(Val::Null),
-        None => Err(Rejected::new("invalid_value", "not a calendar date in the declared shape")),
+        None => Err(Rejected::new("invalid_value", "not an ISO calendar date")),
     }
 }
 
@@ -1647,6 +1685,14 @@ mod declared_date_format {
     #[test]
     fn a_date_written_with_a_month_name_is_read_as_a_date() {
         assert_eq!(read("31-MAR-2026").as_deref(), Some("2026-03-31"));
+    }
+
+    #[test]
+    fn a_time_keeps_its_fraction_and_its_time_zone() {
+        let args: Value = serde_yaml::from_str("{format: ['%d/%m/%Y %H:%M:%S.%f', '%d/%m/%Y %H:%M:%S%z']}").unwrap();
+        let read = |text| match calendar_date(text, &args) { Ok(Val::Str(at)) => at, _ => "refused".to_string() };
+        assert_eq!(read("31/03/2026 14:05:09.123"), "2026-03-31T14:05:09.123");
+        assert_eq!(read("31/03/2026 14:05:09-0400"), "2026-03-31T14:05:09-04:00");
     }
 
     #[test]

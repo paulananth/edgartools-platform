@@ -581,8 +581,9 @@ filing_date:
   date: {path: FILING_DATE, kind: calendar, format: "%d-%b-%Y"}   # 31-MAR-2026
 ```
 
-With a time (`%H` or `%I`) the reader returns the date and time. A year below 1000 is refused, so a two-digit year
-needs `%y`, never `%Y`.
+`format` may be a list, tried in order, for a column written more than one way. With a time (`%H` or `%I`, a fraction
+as `.%f`, a time zone as `%z`) the reader returns the date, time, fraction and zone. A value is trimmed; an empty one,
+or one in `null_if`, is null. A year below 1000 is refused, so a two-digit year needs `%y`, never `%Y`.
 
 Without `format`, calendar mode accepts ISO calendar dates (`YYYY-MM-DD` or `YYYYMMDD`) and ISO
 week dates (`YYYY-Www-D`, `YYYYWwwD`, or the corresponding week without a day,

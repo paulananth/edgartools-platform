@@ -96,8 +96,9 @@ The standards are in [NAMING.md](../data-modeling/NAMING.md). A source of statem
 **Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables (`delimiter: tab` in the plan for tab-separated members), write a plan (table name, meaning,
 members, approved column names and definitions) and run `scripts/draft_csv_tables.py --plan <plan> --out sources/<source>`:
 it writes each member's reader and each table's silver spec, with column types measured over every row. A date column is typed `DATE` or `TIMESTAMP` and read with its own
-format; where the values cannot settle the format the draft stops, and the plan's `dates` states it. Never answer a
-stop by typing the column as text. Review and
+formats; a doubt is settled by the other dates of the delivery and printed. What no date settles stops the draft:
+the plan's `dates` states the format, or `not_dates` says the column holds no date. Never answer a stop by typing a
+date as text. Review and
 complete every draft by hand; a `TODO` definition is refused at review. When a table has more than one member (a
 registered and an exempt adviser's file), each numbers its rows from 1, so the plan's `flavor_column` goes in the key:
 without it an upsert keeps one of two rows silently. After the disposable load, compare every table's silver row count
