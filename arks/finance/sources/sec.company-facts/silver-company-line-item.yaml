@@ -718,11 +718,66 @@ build:
       - concept: f.concept
       - accession_number: f.accession_number
       - filed: f.filed
-  # A plain total the same filing states for the same period and unit, more than `switch_over` times the order's first figure
-  # takes its place: a candidate ahead of the list (position 0), so every reader of the line item takes it.
-  - name: first_direct_ranked
+  # The rules language has no loop, so the line items are chosen in two passes: the first leaves out the terms that
+  # name another line item, the second reads them from the first's figures. A line item so names only a line item
+  # that names none (line-items.yaml is held to it).
+  - name: first_term_value
     query:
-      from: {source: direct, as: d}
+      from: {source: fiscal, as: y}
+      join:
+      - {source: term_choice, as: t, 'on': {and: [{eq: [t.taxonomy, y.taxonomy]}, {eq: [t.choice, 1]}]}}
+      - source: fact_term
+        as: f
+        left: true
+        'on':
+          and:
+          - {eq: [f.company_key, y.company_key]}
+          - {eq: [f.fiscal_year, y.fiscal_year]}
+          - {eq: [f.line_item, t.line_item]}
+          - {eq: [f.position, t.position]}
+          - {eq: [f.term, t.term]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: t.line_item
+      - position: t.position
+      - sign: t.sign
+      - optional: t.optional
+      - value: f.value
+      - unit: f.unit
+      - currency: f.currency
+      - accession_number: f.accession_number
+  # A computed entry gives a value when every required term has one, all in one unit.
+  - name: first_computed
+    query:
+      from: {source: first_term_value, as: v}
+      group_by: [v.company_key, v.fiscal_year, v.line_item, v.position]
+      having:
+        and:
+        - {eq: [{sum: {case: {when: [[{and: [{is_null: v.value}, {not: v.optional}]}, 1]], else: 0}}}, 0]}
+        - {eq: [{count_distinct: v.unit}, 1]}
+      columns:
+      - company_key: v.company_key
+      - fiscal_year: v.fiscal_year
+      - line_item: v.line_item
+      - position: v.position
+      - value: {sum: {mul: [v.sign, v.value]}}
+      - unit: {min: v.unit}
+      - currency: {min: v.currency}
+      - accession_number: {max: v.accession_number}
+  # A plain total the same filing states for the same period and unit, more than `switch_over` times the order's first figure, computed or filed,
+  # takes its place: a candidate ahead of the list (position 0), so every reader of the line item takes it.
+  - name: unswitched
+    union:
+    - from: {source: direct, as: d}
+      columns: [{company_key: d.company_key}, {fiscal_year: d.fiscal_year}, {line_item: d.line_item}, {position: d.position},
+                {value: d.value}, {unit: d.unit}, {accession_number: d.accession_number}]
+    - from: {source: first_computed, as: c}
+      columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {position: c.position},
+                {value: c.value}, {unit: c.unit}, {accession_number: c.accession_number}]
+  - name: first_figure_ranked
+    query:
+      from: {source: unswitched, as: d}
       join:
       - {source: larger_total_check, as: k, 'on': {eq: [k.line_item, d.line_item]}}
       columns:
@@ -738,7 +793,7 @@ build:
                         order_by: [{asc: d.position}]}}
   - name: switched_ranked
     query:
-      from: {source: first_direct_ranked, as: f}
+      from: {source: first_figure_ranked, as: f}
       join:
       - source: direct
         as: d
@@ -750,6 +805,7 @@ build:
           - {eq: [d.unit, f.unit]}
           - {eq: [d.accession_number, f.accession_number]}
           - {gt: [d.value, 0]}
+          - {not: {lt: [f.value, 0]}}
           - {gt: [d.value, {mul: [f.value, f.switch_over]}]}
           - d.plain
       where: {eq: [f.rank, 1]}
@@ -789,51 +845,6 @@ build:
       - as_of: {cast: [null, VARCHAR]}
       - read_concept: {cast: [null, VARCHAR]}
       - read_date: {cast: [null, DATE]}
-  # The rules language has no loop, so the line items are chosen in two passes: the first leaves out the terms that
-  # name another line item, the second reads them from the first's figures. A line item so names only a line item
-  # that names none (line-items.yaml is held to it).
-  - name: first_term_value
-    query:
-      from: {source: fiscal, as: y}
-      join:
-      - {source: term_choice, as: t, 'on': {and: [{eq: [t.taxonomy, y.taxonomy]}, {eq: [t.choice, 1]}]}}
-      - source: fact_term
-        as: f
-        left: true
-        'on':
-          and:
-          - {eq: [f.company_key, y.company_key]}
-          - {eq: [f.fiscal_year, y.fiscal_year]}
-          - {eq: [f.line_item, t.line_item]}
-          - {eq: [f.position, t.position]}
-          - {eq: [f.term, t.term]}
-      columns:
-      - company_key: y.company_key
-      - fiscal_year: y.fiscal_year
-      - line_item: t.line_item
-      - position: t.position
-      - sign: t.sign
-      - optional: t.optional
-      - value: f.value
-      - unit: f.unit
-      - currency: f.currency
-  # A computed entry gives a value when every required term has one, all in one unit.
-  - name: first_computed
-    query:
-      from: {source: first_term_value, as: v}
-      group_by: [v.company_key, v.fiscal_year, v.line_item, v.position]
-      having:
-        and:
-        - {eq: [{sum: {case: {when: [[{and: [{is_null: v.value}, {not: v.optional}]}, 1]], else: 0}}}, 0]}
-        - {eq: [{count_distinct: v.unit}, 1]}
-      columns:
-      - company_key: v.company_key
-      - fiscal_year: v.fiscal_year
-      - line_item: v.line_item
-      - position: v.position
-      - value: {sum: {mul: [v.sign, v.value]}}
-      - unit: {min: v.unit}
-      - currency: {min: v.currency}
   - name: first_candidate
     union:
     - from: {source: switched, as: d}
