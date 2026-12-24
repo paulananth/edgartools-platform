@@ -20,7 +20,8 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [ ] ~~Comments in scripts and engine modules the name map did not list, and test names~~ deferred: they change no behaviour and no reader of the data sees them
 - [x] The code set, the view, the columns, the merge rule files and the code renamed, stored source records keeping their word; record ids unchanged (`test_record_ids_are_stable.py`); the digests of the merge policy and every source compared equal before and after; contract, PostgreSQL and MySQL storage, integration, installed-bundle and Rust tests pass (2026-12-23 16:24 ET)
 - [x] `claude/hundred-questions` merged first (#2992) (2026-12-23 16:24 ET)
-- [x] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; row counts per entity type equal before and after; done: columns renamed in place, so values did not move; rows counted per table (not per entity type) equal before and after (2026-12-23 20:14 ET)
+- [x] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; rows counted per table equal before and after (2026-12-23 20:14 ET)
+- [ ] ~~Row counts per entity type equal before and after~~ deferred: not counted per entity type before the rename, so it cannot be compared; a column renamed in place keeps its values
 - [x] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked; done: 124 tables imported, definitions sent, views check clean; three questions on the renamed things answered and equal to the store (2026-12-23 20:15 ET)
 - [x] The code list `mdm-kinds` is `entity-types` and its view `ref_entity_types` (operator's choice, "ref_entity_types (Recommended)"); contract and architecture tests pass (2026-12-23 10:32 ET)
 - [x] The hosted store holds `entity-types` and no `mdm-kinds`: RDM rebuilt from git ("Yes for both", 2026-12-23 10:39 ET); 14 versions, 7,866 codes, both readers read 14 views, mirror 101 tables replicating, `REF_ENTITY_TYPES` 7 rows, `REF_MDM_KINDS` dropped, AutoOntology verify passed (2026-12-23 11:36 ET)
@@ -50,7 +51,6 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   read again (contract tests, 2026-12-23 13:18 ET)
 - [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF leave it; Standards and Spec findings fixed (the data-sharing manifest's two columns, cutover steps, words replaced where they meant something else) (2026-12-23 16:48 ET)
 - [ ] `fund_adviser_role` keeps its name: no better one is proposed
-- [x] Learning → skill: data-platform STORES.md, "Rename a table or column in a held store" (2026-12-23 20:14 ET)
 
 ## The hosted cutover
 
@@ -64,7 +64,7 @@ since the Change Journal already holds its files. The mirror list changes under 
 - [x] 2. As owner, silver: create `config` and `silver_change_journal`; move `table_spec`, drop `silver.table_context`;
   rename `company_split`, `set_aside`, `report_filing`, `ncen_fund_security_item`, `fund_adviser_listed_17b` and `18b`
   in place, with their indexes and constraints, their `table_spec` row (`table_name` and `spec->>'table'` together)
-  and queued change rows; move `changed_partition` to `silver_change_journal.pending_recalculation` the same way; done: one transaction for the data database; the old `silver.table_context` view replaced by `config.table_context` (2026-12-23 20:14 ET)
+  and queued change rows; move `changed_partition` to `silver_change_journal.pending_recalculation` the same way; done: one transaction for the data database; the `silver.table_context` view dropped and created again as `config.table_context`, beside `table_spec` (2026-12-23 20:14 ET)
 - [x] 3. As owner, MDM: rename the tables, their indexes and constraints, and the sequence `mastering_number` to
   `change_number` (a new one would start below the stored change numbers); then the stamp table to
   `applied_schema_file`, its checksum last; done: the same transaction (2026-12-23 20:14 ET)
@@ -78,13 +78,16 @@ since the Change Journal already holds its files. The mirror list changes under 
   indexes and constraints, and the Change Journal's table keeping its index and constraint names. Replace every
   Bookkeeping function that names a renamed table (`authority`, `claim_unit`, `finish`, `finish_expand`,
   `finish_resource`, `release_unit`, `renew_unit`, `start_run`). Record the new checksum of each changed SQL file,
-  both of the Change Journal's. Read each table's row count before and after its store's init; done: one transaction each for control (3 tables, 1,273,019 rows equal) and config (3 tables, 42 rows equal); no run open (2026-12-23 20:14 ET)
+  both of the Change Journal's. Read each table's row count before and after its store's init; done: one transaction each for control (3 tables, 1,273,019 rows equal) and config (3 tables, 42 rows equal); no run open; each store's init then accepts its recorded checksums (2026-12-23 20:14 ET)
 - [x] 4b. As owner, silver: `adv_custody`, `ncen_fund_master` and `ncen_fund_feeder` in place, as in step 2; done: data database: 24 tables, 28,513,622 rows equal before and after (2026-12-23 20:14 ET)
-- [x] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install; done: provision and all seven inits exit 0, silver register 99 unchanged; the hosted catalog compared with a store built from main: 2,355 objects, 0 differences (2026-12-23 20:14 ET)
-- [ ] 6. ~~Deploy the image~~ deferred to the next AWS deploy: AWS holds the old names, so no AWS load until the image of main is deployed. The changed silver specs are registered (step 5)
+- [x] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install; done: provision and the inits (MDM, RDM, RDM reference views, Bookkeeping, Change Journal, silver, rules) exit 0, silver register 99 unchanged; the hosted catalog compared with a store built from main: 2,355 objects, 0 differences (2026-12-23 20:14 ET)
+- [x] 6a. Register every silver spec that changed; done: step 5's silver register, 99 unchanged (2026-12-23 20:18 ET)
+- [ ] 6. ~~Deploy the image~~ deferred to this ticket's next change: AWS holds the old names, so no AWS load until the image of main is deployed
 - [x] 7. Mirror: add back every table removed in step 1, under its new name where renamed (`master_binding` keeps its
   name), read back, set `verified: true`; done: 101 tables, exactly the record, all REPLICATING; `verified: true` (2026-12-23 20:14 ET)
 - [x] 8. Build Gold and drop the old views; row counts equal old against new; done: 118 views built; 11 link tests fail, the same checks as the build before the rename; 9 old views dropped, and the 9 new views hold the store's row counts (2026-12-23 20:14 ET)
 - [x] 9. AutoOntology synced, views applied; done: as above (2026-12-23 20:15 ET)
-- [ ] ~~The shared local store the same~~ deferred to its next use: it is not running, and `init` with a fresh store covers it
-
+- [ ] ~~The shared local store the same~~ deferred to this ticket's next change: it is not running, and `init` with a fresh store covers it
+- [ ] ~~The 11 Gold link tests that fail, as they did before the rename~~ deferred to this ticket's next change: each needs its share declared or its cause fixed
+- [ ] ~~A script for renaming a held table (the method is in STORES.md)~~ deferred to the next rename, if one comes
+- [x] Learning → skill: data-platform STORES.md, "Rename a table or column in a held store" (2026-12-23 20:14 ET)
