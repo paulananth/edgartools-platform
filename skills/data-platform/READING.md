@@ -573,7 +573,18 @@ filing_date:
     on_invalid: null
 ```
 
-Calendar mode accepts ISO calendar dates (`YYYY-MM-DD` or `YYYYMMDD`) and ISO
+A source that writes dates another way states how, with `format` (chrono's specifiers: `%Y` or `%y`, `%d`, and
+`%m`, `%b` or `%B`), so the value is read as a date and never as text:
+
+```yaml
+filing_date:
+  date: {path: FILING_DATE, kind: calendar, format: "%d-%b-%Y"}   # 31-MAR-2026
+```
+
+With a time (`%H` or `%I`) the reader returns the date and time. A year below 1000 is refused, so a two-digit year
+needs `%y`, never `%Y`.
+
+Without `format`, calendar mode accepts ISO calendar dates (`YYYY-MM-DD` or `YYYYMMDD`) and ISO
 week dates (`YYYY-Www-D`, `YYYYWwwD`, or the corresponding week without a day,
 which means Monday). Years are 1–9999. It returns `YYYY-MM-DD` text. Missing,
 null or empty values return the declared `default`, otherwise null.

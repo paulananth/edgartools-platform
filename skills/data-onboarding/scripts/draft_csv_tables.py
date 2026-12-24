@@ -26,22 +26,73 @@ A top-level `flavor_column: {name, definition, source, values: {ia: ..., era: ..
 member's own value and puts it in the key of every table that has more than one member, since two members of one
 parent record each number their rows from 1.
 
-Writes `<name>-<flavor>-csv.yaml` per member and `silver-<name>.yaml` per table. Each value is read as text;
-the silver column type is measured over every row of the first member: BIGINT when every value is a whole
-number, DECIMAL(p,s) when every value is a number with at most the measured digits, VARCHAR otherwise.
+Writes `<name>-<flavor>-csv.yaml` per member and `silver-<name>.yaml` per table. The silver column type is
+measured over every row of the first member: DATE (TIMESTAMP with a time) when every value is a date in one format, BIGINT when every value is
+a whole number, DECIMAL(p,s) when every value is a number with at most the measured digits, VARCHAR otherwise.
+A date is stored as a date, never as text. Where the values cannot settle its format (day or month first, a
+two-digit year, no value, more than one format, a column named a date that holds something else), the draft stops; `dates: {column_name: "%m/%d/%Y"}`, at the
+top level or on a table, states it.
 """
 import argparse
 import csv
+import datetime as dt
 import fnmatch
 import io
 import re
+import sys
 import zipfile
 from pathlib import Path
 
 import yaml
 
+sys.path.append(str(Path(__file__).resolve().parents[2] / "data-profiling" / "scripts"))
+from profiling.date_formats import EIGHT_DIGITS, FORMATS, has_time, two_digit_year  # noqa: E402
+
 INTEGER = re.compile(r"^-?\d+$")
 DECIMAL = re.compile(r"^-?\d+\.\d+$")
+
+
+DATE_NAME = re.compile(r"(^|_)date(time)?(_|$)")
+ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$")
+ISO_TIMES = ("TIMESTAMP", "TIMESTAMP WITH TIME ZONE")
+
+
+def parses(value: str, form: str) -> bool:
+    try:
+        return dt.datetime.strptime(value, form).year >= 1000
+    except ValueError:
+        return False
+
+
+def iso_instant(value: str) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(value) if ISO_TIME.match(value) else None
+    except ValueError:
+        return None
+
+
+def date_type(name: str, values: list[str], declared: str | None) -> tuple[str, str | None] | None:
+    """A date column's silver type and the format its reader states (None: the value is ISO with a time and is
+    read as written). None for another column. A date is never stored as text: a column that holds dates the
+    values alone cannot settle stops the draft until the plan's `dates` states its format."""
+    filled = [v.strip() for v in values if v.strip() != ""]
+    named = bool(DATE_NAME.search(name)) and not name.startswith(("is_", "has_"))
+    if declared:
+        if not all(parses(v, declared) for v in filled):
+            raise SystemExit(f"{name}: not every value is a date written {declared}")
+        return ("TIMESTAMP" if has_time(declared) else "DATE"), declared
+    instants = [iso_instant(v) for v in filled]
+    if filled and all(instants) and len({i.tzinfo is None for i in instants}) == 1:
+        return ISO_TIMES[instants[0].tzinfo is not None], None
+    found = [f for f in FORMATS if (named or f != EIGHT_DIGITS) and filled and all(parses(v, f) for v in filled)]
+    if len(found) == 1 and not two_digit_year(found[0]):
+        return ("TIMESTAMP" if has_time(found[0]) else "DATE"), found[0]
+    some_are = any(instants) or any(parses(v, f) for v in filled for f in FORMATS if f != EIGHT_DIGITS)
+    # A column that mixes dates with other text is not a date unless it is named one; all dates, or named, must settle.
+    if named or found or (filled and some_are and all(iso_instant(v) or any(parses(v, f) for f in FORMATS) for v in filled)):
+        raise SystemExit(f"{name}: a date whose format the values do not settle (day or month first, a two-digit "
+                         "year, no value, or more than one format); state it under `dates` in the plan")
+    return None
 
 
 def column_name(header: str) -> str:
@@ -84,7 +135,8 @@ def keys(plan: dict, flavor: str) -> list[str]:
     return [parent, split["name"], "row"] if split and flavor else [parent, "row"]
 
 
-def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, flavor: str, plan: dict, split_by: str) -> dict:
+def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, flavor: str, plan: dict, split_by: str,
+           dates: dict[str, tuple]) -> dict:
     columns = {plan["parent"]["name"]: {"text": {"path": plan["parent"]["header"], "path_mode": "member"}}}
     split = plan.get("flavor_column")
     if split and split_by:
@@ -92,7 +144,13 @@ def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, 
     columns["row"] = {"ordinal": {}}
     for head in header:
         if head != plan["parent"]["header"]:
-            columns[names[head]] = {"text": {"path": head, "path_mode": "member", "null_if": [""]}}
+            name = names[head]
+            form = dates.get(name, (None, None))[1]
+            if form is None:
+                columns[name] = {"text": {"path": head, "path_mode": "member", "null_if": [""]}}
+            else:
+                columns[name] = {"date": {"path": head, "path_mode": "member", "kind": "calendar",
+                                          **({} if form == "%Y-%m-%d" else {"format": form})}}
     columns["published"] = {"context": {"name": "published"}}
     return {
         "execution": {"profile": "source.read", "workers": 1, "max_artifacts": 512},
@@ -107,7 +165,8 @@ def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, 
     }
 
 
-def spec(table: dict, header: list[str], names: dict[str, str], rows: list[list[str]], plan_wide: dict, flavored: bool) -> dict:
+def spec(table: dict, header: list[str], names: dict[str, str], rows: list[list[str]], plan_wide: dict, flavored: bool,
+         dates: dict[str, tuple]) -> dict:
     definitions = {**plan_wide.get("definitions", {}), **table.get("definitions", {})}
     columns = [
         {"name": plan_wide["parent"]["name"], "type": "VARCHAR", "nullable": False,
@@ -125,9 +184,10 @@ def spec(table: dict, header: list[str], names: dict[str, str], rows: list[list[
             continue
         kind, nullable = measure([r[index] for r in rows])
         name = names[head]
+        kind = dates[name][0] if name in dates else kind
         columns.append({"name": name, "type": kind, "nullable": nullable,
                         "definition": definitions.get(name, f"TODO: {head}"), "source": head, "sensitivity": "none"})
-    columns.append({"name": "published", "type": "VARCHAR", "nullable": False,
+    columns.append({"name": "published", "type": "TIMESTAMP WITH TIME ZONE", "nullable": False,
                     "definition": "The end of the month the bulk file covers, from the run (an ISO 8601 instant).",
                     "source": "the run's published fact", "sensitivity": "none"})
     return {
@@ -153,13 +213,16 @@ def draft(plan: dict, out: Path) -> list[str]:
             for flavor, pattern in members.items():
                 header, rows = read_member(archive, pattern, "\t" if plan.get("delimiter") == "tab" else ",")
                 names = {h: {**plan.get("names", {}), **table.get("names", {})}.get(h, column_name(h)) for h in header}
+                declared = {**plan.get("dates", {}), **table.get("dates", {})}
+                dates = {names[h]: found for i, h in enumerate(header) if h != plan["parent"]["header"]
+                         and (found := date_type(names[h], [r[i] for r in rows], declared.get(names[h])))}
                 suffix = f"-{flavor}" if flavor else ""
                 path = out / f"{table['name']}{suffix}-csv.yaml"
-                path.write_text(yaml.safe_dump(reader(table, header, names, pattern, flavor, plan, flavor if len(members) > 1 else ""), sort_keys=False, width=120))
+                path.write_text(yaml.safe_dump(reader(table, header, names, pattern, flavor, plan, flavor if len(members) > 1 else "", dates), sort_keys=False, width=120))
                 written.append(path.name)
                 if first:
                     path = out / f"silver-{table['name']}.yaml"
-                    path.write_text(yaml.safe_dump(spec(table, header, names, rows, plan, len(members) > 1), sort_keys=False, width=120))
+                    path.write_text(yaml.safe_dump(spec(table, header, names, rows, plan, len(members) > 1, dates), sort_keys=False, width=120))
                     written.append(path.name)
                     first = False
     return written

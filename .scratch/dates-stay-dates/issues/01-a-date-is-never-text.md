@@ -1,0 +1,21 @@
+# A date is never stored as text
+
+Status: open
+
+Operator, 2026-12-23: "fix the data onboarding and data profiling to never convert date fields to text", "test
+with diffrant formated dates it must work with any date".
+
+Root cause: the drafting script typed a column as a number or as text, never as a date; the profiler knew only ISO
+shapes; the reader could read only ISO dates.
+
+## Checklist
+
+- [x] The engine's `date` reads a declared `format`, with or without a time; a two-digit year under `%Y` and a day that does not exist are refused (cargo tests) (2026-12-23 21:06 ET)
+- [x] Drafting types a date `DATE` or `TIMESTAMP`, the publication instant included, and stops where the values do not settle the format (`tests/contracts/test_dates_stay_dates.py`; on the old code the month-name date drafted as `VARCHAR`) (2026-12-23 21:06 ET)
+- [x] The profiler types date text in any listed spelling as a date (same test file) (2026-12-23 21:06 ET)
+- [x] Each spelling drafted, read by the engine and checked, end to end (same test file) (2026-12-23 21:06 ET)
+- [x] The profile asks the operator where the values do not settle a date (`01/02/2026`, two-digit year, mixed spellings), in the report's questions (same test file) (2026-12-23 21:06 ET)
+- [x] Skills: reading, data-profiling, data-onboarding (`READING.md`, `SKILL.md`, `TARGETS.md`) (2026-12-23 21:06 ET)
+- [ ] Review (Standards, Spec, GoF), merge
+- [ ] `ticket 02`: the date columns already landed as text
+- [ ] Learning → skill

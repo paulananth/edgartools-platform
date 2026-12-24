@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import duckdb
 
+from . import date_formats
 from .identifiers import stand_in_sql
 from .inputs import PARENT, POSITION, ROW, sql_name
 
@@ -103,6 +104,8 @@ def column(con, part: str, name: str, kind: str, rows: int) -> dict:
             f"SELECT (SELECT count(*) FROM {t} WHERE {real} GROUP BY regexp_extract({text}, '{_PREFIX}') "
             f"ORDER BY 1 DESC LIMIT 1), (SELECT count(try_strptime({text}, {DATE_FORMATS})) FROM {t})").fetchone()
         profile.update({"prefix_share": round(prefix_count / measured, 6), "pattern_temporal_share": round(dated / measured, 6)})
+    if kind == "VARCHAR":
+        profile.update(_written_dates(con, t, text, real, measured))
     if kind == "VARCHAR" and (modal_shape or "").startswith("9999-99-99"):
         # Dates written in more than one format: count what reads as a timestamp at all.
         converts = con.execute(f"SELECT count(TRY_CAST({c} AS TIMESTAMP)) FROM {t}").fetchone()[0]
@@ -122,13 +125,47 @@ def column(con, part: str, name: str, kind: str, rows: int) -> dict:
     return profile
 
 
+def _written_dates(con, t: str, text: str, real: str, measured: int) -> dict:
+    """The formats a text column's values are written in, when every value is a date; ISO is judged by shape."""
+    forms = [f for f in date_formats.FORMATS if f not in ("%Y-%m-%d", date_formats.EIGHT_DIGITS)]
+    read = "coalesce(" + ", ".join(
+        f"CASE WHEN year(try_strptime({text}, '{f}')) >= 1000 THEN 1 END" for f in forms) + ")"
+    any_format = f"count(*) FILTER (WHERE {read} = 1 OR TRY_CAST({text} AS DATE) IS NOT NULL)"
+    # One value first: a column that is not dates costs one row, not a pass.
+    probe = f"(SELECT * FROM {t} WHERE {real} LIMIT 1)"
+    if not con.execute(f"SELECT {any_format} FROM {probe}").fetchone()[0]:
+        return {}
+    if con.execute(f"SELECT {any_format} FROM {t} WHERE {real}").fetchone()[0] != measured:
+        return {}
+    counts = con.execute("SELECT " + ", ".join(
+        f"count(*) FILTER (WHERE year(try_strptime({text}, '{f}')) >= 1000)" for f in forms)
+        + f" FROM {t} WHERE {real}").fetchone()
+    every = [f for f, n in zip(forms, counts) if n == measured]
+    used = every or [f for f, n in zip(forms, counts) if n]
+    if not used:  # ISO spellings alone
+        return {}
+    if len(every) == 1 and not date_formats.two_digit_year(every[0]):
+        return {"date_formats": every}
+    if len(every) > 1:
+        doubt = f"every value reads as {' and as '.join(every)}: which is meant (day or month first)?"
+    elif every:
+        doubt = f"the year has two digits ({every[0]}): which century?"
+    else:
+        doubt = "the values are written in more than one format: which does the source document?"
+    return {"date_formats": used, "date_question": doubt}
+
+
 def logical_type(profile: dict) -> str:
     """The type a full read proves: text whose every value is a date (or a timestamp) is a date."""
+    if profile["type"] == "VARCHAR" and profile.get("date_formats"):
+        return "TIMESTAMP" if any(map(date_formats.has_time, profile["date_formats"])) else "DATE"
     if profile["type"] == "VARCHAR" and profile["shape_share"] == 1.0 and profile["fill"] > 0:
         if profile["shape"] == "9999-99-99":
             return "DATE"
         if profile["shape"] in {"9999-99-99A99:99:99", "9999-99-99 99:99:99"}:
             return "TIMESTAMP"
+    if profile["type"] == "VARCHAR" and profile.get("temporal_share") == 1.0:
+        return "TIMESTAMP"  # one column written with and without fractions of a second
     return profile["type"]
 
 

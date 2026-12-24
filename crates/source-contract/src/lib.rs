@@ -64,7 +64,7 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
-use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use serde_yaml::Value;
 
 use crate::tree::{Child, El, ScalarKind};
@@ -922,6 +922,16 @@ fn validate_expr(expr: &Value, steps: &Steps) -> Result<(), String> {
                     return Err("date prefix_length requires calendar and an integer 1..32".into());
                 }
             }
+            if let Some(format) = args.get("format") {
+                let written = format.as_str().is_some_and(|f| {
+                    (f.contains("%Y") || f.contains("%y"))
+                        && f.contains("%d")
+                        && (f.contains("%m") || f.contains("%b") || f.contains("%B"))
+                });
+                if kind != "calendar" || !written || args.get("basic_suffix").is_some() {
+                    return Err("date format requires calendar, no basic_suffix, and a day, a month and a year".into());
+                }
+            }
             if let Some(policy) = args.get("on_invalid") {
                 if kind != "calendar" || !(policy.is_null() || matches!(policy.as_str(), Some("error" | "null"))) {
                     return Err("date on_invalid requires calendar and error or null".into());
@@ -1093,7 +1103,18 @@ fn calendar_date(text: &str, args: &Value) -> Result<Val, Rejected> {
             && bytes.iter().enumerate().all(|(i, b)| i == 4 || b.is_ascii_digit()) => Some("%GW%V%u"),
         _ => None,
     };
-    let parsed = if let Some(format) = shaped {
+    if let Some(format) = setting(args, "format").filter(|f| f.contains("%H") || f.contains("%I")) {
+        // A date with a time keeps its time.
+        return match NaiveDateTime::parse_from_str(&text, format).ok().filter(|at| chrono::Datelike::year(at) >= 1000) {
+            Some(at) => Ok(Val::Str(at.format("%Y-%m-%dT%H:%M:%S").to_string())),
+            None if args.get("on_invalid").is_some_and(|v| v.is_null() || v.as_str() == Some("null")) => Ok(Val::Null),
+            None => Err(Rejected::new("invalid_value", "not a date and time in the declared shape")),
+        };
+    }
+    let parsed = if let Some(format) = setting(args, "format") {
+        // The year floor refuses a two-digit year, which `%Y` would read as year 26.
+        NaiveDate::parse_from_str(&text, format).ok().filter(|date| chrono::Datelike::year(date) >= 1000)
+    } else if let Some(format) = shaped {
         NaiveDate::parse_from_str(&text, format).ok()
     } else if text.len() == 8 && text.as_bytes()[4..6] == *b"-W"
         && text.bytes().enumerate().all(|(i, b)| (4..=5).contains(&i) || b.is_ascii_digit()) {
@@ -1107,7 +1128,7 @@ fn calendar_date(text: &str, args: &Value) -> Result<Val, Rejected> {
     match parsed.filter(|date| chrono::Datelike::year(date) >= 1 && chrono::Datelike::year(date) <= 9999) {
         Some(date) => Ok(Val::Str(date.format("%Y-%m-%d").to_string())),
         None if args.get("on_invalid").is_some_and(|v| v.is_null() || v.as_str() == Some("null")) => Ok(Val::Null),
-        None => Err(Rejected::new("invalid_value", "not an ISO calendar date")),
+        None => Err(Rejected::new("invalid_value", "not a calendar date in the declared shape")),
     }
 }
 
@@ -1608,5 +1629,29 @@ fn yaml_val(value: Option<&Value>) -> Val {
             .unwrap_or(Val::Null),
         Some(Value::String(text)) => Val::Str(text.clone()),
         Some(_) => Val::Null,
+    }
+}
+
+#[cfg(test)]
+mod declared_date_format {
+    use super::{calendar_date, Val, Value};
+
+    fn read(text: &str) -> Option<String> {
+        let args: Value = serde_yaml::from_str("{format: '%d-%b-%Y'}").unwrap();
+        match calendar_date(text, &args) {
+            Ok(Val::Str(date)) => Some(date),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_date_written_with_a_month_name_is_read_as_a_date() {
+        assert_eq!(read("31-MAR-2026").as_deref(), Some("2026-03-31"));
+    }
+
+    #[test]
+    fn a_two_digit_year_and_a_day_that_does_not_exist_are_refused() {
+        assert_eq!(read("01-JAN-26"), None);
+        assert_eq!(read("31-FEB-2026"), None);
     }
 }
