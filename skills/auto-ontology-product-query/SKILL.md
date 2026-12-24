@@ -24,6 +24,11 @@ PYTHONPATH=. uv run --extra mdm python <this skill's folder>/scripts/ask_questio
 
 SQL written by hand checks an answer or replaces a failed one; it never comes first.
 
+**The person sees every question and answer** (operator, 2026-12-23: "i need to see the question and output in the chat"). The repo's
+hook `scripts/show_answers.py` shows what `--ask` printed; run it in the foreground, unpiped, so there is something to show.
+Where no hook runs, put the question, the answer and its rows in your reply. A graded run saves its answers to its folder:
+report each question with its verdict when it ends.
+
 ## Interface contract
 
 Use AutoOntology's existing Chat UI and read-only MCP tools; this skill does not create a new web UI, CLI, or query service. The product list and table membership come from the side-effect-free `bezalel rules catalog plan`, not live OpenMetadata state or manually copied names. OpenMetadata remains the Rules-derived catalog. Read [AutoOntology setup](../auto-ontology/SKILL.md), [data catalog](../data-catalog/SKILL.md), and NVIDIA's [query skill](https://github.com/NVIDIA/auto-ontology/blob/main/skills/nvidia-ontology-query/SKILL.md) first.

@@ -161,7 +161,7 @@ class Refused(Exception):
 ])
 def test_a_question_no_answer_came_to_gives_the_reason_there_is(capsys, reply, said):
     assert asking.answers(Site(reply), Refused, SimpleNamespace(ask=["How many wards?"], at_once=1)) == 1
-    assert capsys.readouterr().out == f"## How many wards?\n{said}\n\n"
+    assert capsys.readouterr().out == f"## How many wards?\n{said}\n{asking.END_OF_ANSWER}\n\n"
 
 
 def test_the_questions_a_run_missed_are_those_not_right_in_it_and_those_worded_since(tmp_path):
