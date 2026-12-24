@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
+from bezalel.control_contract import Blocked
 from bezalel.rules import files
 from bezalel.silver_writer import database as silver
 from bezalel.silver_writer import derived
@@ -21,6 +22,7 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 FOLDER = files.sources_root() / "sec.company-facts"
 US, EU, MARCH, NEXT = "0000000001", "0000000003", "0000000002", "0000000004"
 SMALL, GOODS = "0000000005", "0000000006"
+INSURER, SERVICES, NEGATIVE, OTHER_FILING = "0000000007", "0000000008", "0000000009", "0000000010"
 
 
 def fact(company, concept, value, end, start=None, *, taxonomy="us-gaap", unit="USD", accession_number="0000000001-26-000001",
@@ -41,6 +43,18 @@ def balance_2025(company, concept, value, **kw):
 
 
 FACTS = [
+    # An insurer's premiums stay its revenue beside a small sale of goods.
+    year_2025(INSURER, "PremiumsEarnedNet", 1000),
+    year_2025(INSURER, "SalesRevenueGoodsNet", 5),
+    # Services sales alone are revenue too.
+    year_2025(SERVICES, "SalesRevenueServicesNet", 700),
+    year_2025(SERVICES, "InterestAndDividendIncomeOperating", 3),
+    # A negative figure is over twice no figure.
+    year_2025(NEGATIVE, "Revenues", -100),
+    year_2025(NEGATIVE, "RevenueFromContractWithCustomerExcludingAssessedTax", -90),
+    # Only a total of the same filing takes the figure's place.
+    year_2025(OTHER_FILING, "Revenues", 400, accession_number="0000000001-27-000009", filed="2027-02-01"),
+    year_2025(OTHER_FILING, "RevenueFromContractWithCustomerExcludingAssessedTax", 1000),
     # A total filed for the year more than twice the list's first is the year's revenue, and gross profit reads it.
     year_2025(SMALL, "Revenues", 100),
     year_2025(SMALL, "RevenueFromContractWithCustomerExcludingAssessedTax", 1000),
@@ -144,8 +158,9 @@ def built(postgres, request):
 
 def test_one_row_per_company_line_item_and_fiscal_year(built):
     result, rows = built
-    assert result["inserted"] == len(rows) == 7 * 23
-    assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026), (SMALL, 2025), (GOODS, 2025)}
+    assert result["inserted"] == len(rows) == 11 * 23
+    assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026), (SMALL, 2025), (GOODS, 2025),
+                                           (INSURER, 2025), (SERVICES, 2025), (NEGATIVE, 2025), (OTHER_FILING, 2025)}
     dps = rows[(US, 2025, "dps")]
     assert (dps["line_item_amount"], dps["null_reason"], dps["period_end"].isoformat()) == (None, "no concept filed", "2025-12-31")
     assert {r["rule_version"] for r in rows.values()} == {files.load(FOLDER / "line-items.yaml")["version"]}
@@ -195,7 +210,19 @@ def test_a_total_more_than_twice_the_first_is_taken_and_marked(built):
 def test_goods_sales_alone_are_revenue_ahead_of_a_banks_concept(built):
     _, rows = built
     revenue = rows[(GOODS, 2025, "revenue")]
-    assert (revenue["line_item_amount"], revenue["computed"], revenue["industry_kind"]) == (Decimal(700), True, None)
+    assert (revenue["line_item_amount"], revenue["concept"], revenue["industry_kind"]) == (Decimal(700), "SalesRevenueGoodsNet", None)
+
+
+@pytest.mark.parametrize("company, amount, concept", [
+    (INSURER, 1000, "PremiumsEarnedNet"),
+    (SERVICES, 700, "SalesRevenueServicesNet"),
+    (NEGATIVE, -100, "Revenues"),
+    (OTHER_FILING, 400, "Revenues"),
+])
+def test_revenue_is_replaced_only_by_a_total_over_twice_it_in_its_filing(built, company, amount, concept):
+    _, rows = built
+    revenue = rows[(company, 2025, "revenue")]
+    assert (revenue["line_item_amount"], revenue["concept"]) == (Decimal(amount), concept)
 
 
 def test_a_proxy_statement_gives_no_figure(built):
@@ -308,3 +335,20 @@ def test_a_changed_list_changes_the_chosen_concept(postgres, tmp_path):
             chosen = conn.execute(text("SELECT concept, line_item_amount FROM silver.company_line_item WHERE company_key = :c "
                                        "AND fiscal_year = 2025 AND line_item = 'revenue'"), {"c": US}).one()
     assert (chosen.concept, chosen.line_item_amount) == ("SalesRevenueNet", Decimal("520"))
+
+
+@pytest.mark.parametrize("wrong", ["switch_over: 1", "switch_flag: a flag no list names"])
+def test_a_switch_that_names_no_limit_or_no_flag_is_refused(tmp_path, wrong):
+    folder = tmp_path / "sec.company-facts"
+    shutil.copytree(FOLDER, folder)
+    lists = folder / "line-items.yaml"
+    right = "switch_over: 2" if wrong.startswith("switch_over") else "switch_flag: larger total filed"
+    assert right in lists.read_text()
+    lists.write_text(lists.read_text().replace(right, wrong, 1))
+
+    def rules_check():
+        specs = {spec["table"]: spec for spec in (spec_file(path, None) for path in folder.glob("silver-*.yaml"))}
+        derived.check(specs["company_line_item"], specs.get)
+
+    with pytest.raises(Blocked, match="larger_total_check"):
+        rules_check()

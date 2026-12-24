@@ -92,6 +92,10 @@ entries:
   - {line_item: revenue, taxonomy: us-gaap, position: 7, concept: InterestAndDividendIncomeOperating, kind: bank}
   - {line_item: revenue, taxonomy: us-gaap, position: 8, concept: RegulatedAndUnregulatedOperatingRevenue, kind: utility}
   - {line_item: revenue, taxonomy: us-gaap, position: 9, concept: PremiumsEarnedNet, kind: insurer}
+  # Goods or services sales filed alone: after every other total, so they stand where nothing else is filed, or
+  # take the place of a total less than half of them (`switch_over`).
+  - {line_item: revenue, taxonomy: us-gaap, position: 10, concept: SalesRevenueGoodsNet}
+  - {line_item: revenue, taxonomy: us-gaap, position: 11, concept: SalesRevenueServicesNet}
   - {line_item: revenue, taxonomy: ifrs-full, position: 1, concept: Revenue}
   - {line_item: revenue, taxonomy: ifrs-full, position: 2, concept: RevenueFromContractsWithCustomers}
   - {line_item: revenue, taxonomy: ifrs-full, position: 3, concept: RevenueFromInterest, kind: bank}
@@ -196,7 +200,7 @@ computed_entries:
   - {line_item: liabilities, taxonomy: ifrs-full, position: 2, computed: difference}
 terms:
   - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 1, choice: 1, concept: SalesRevenueGoodsNet}
-  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 2, choice: 1, concept: SalesRevenueServicesNet, optional: true}
+  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 2, choice: 1, concept: SalesRevenueServicesNet}
   - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: ProfitLoss}
   - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: NetIncomeLossAttributableToNoncontrollingInterest}
   - {line_item: net_income, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: ProfitLoss}

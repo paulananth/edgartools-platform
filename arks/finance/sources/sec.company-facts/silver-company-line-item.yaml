@@ -718,7 +718,7 @@ build:
       - concept: f.concept
       - accession_number: f.accession_number
       - filed: f.filed
-  # A plain total filed for the same period, in the same unit, more than `switch_over` times the order's first figure
+  # A plain total the same filing states for the same period and unit, more than `switch_over` times the order's first figure
   # takes its place: a candidate ahead of the list (position 0), so every reader of the line item takes it.
   - name: first_direct_ranked
     query:
@@ -731,6 +731,7 @@ build:
       - line_item: d.line_item
       - value: d.value
       - unit: d.unit
+      - accession_number: d.accession_number
       - switch_over: k.switch_over
       - switch_flag: k.switch_flag
       - rank: {window: {function: row_number, partition_by: [d.company_key, d.fiscal_year, d.line_item],
@@ -747,6 +748,8 @@ build:
           - {eq: [d.fiscal_year, f.fiscal_year]}
           - {eq: [d.line_item, f.line_item]}
           - {eq: [d.unit, f.unit]}
+          - {eq: [d.accession_number, f.accession_number]}
+          - {gt: [d.value, 0]}
           - {gt: [d.value, {mul: [f.value, f.switch_over]}]}
           - d.plain
       where: {eq: [f.rank, 1]}
@@ -1244,6 +1247,13 @@ build:
       from: {source: flag_row, as: f}
       where: {is_null: f.flag}
       columns: [{list: f.list}]
+  - refuse: "line-items.yaml's larger_total_check switches over more than once the figure, marked with a flag its list names"
+    query:
+      from: {source: larger_total_check, as: k}
+      join:
+      - {source: flag, as: f, left: true, 'on': {eq: [f.flag, k.switch_flag]}}
+      where: {or: [{is_null: k.switch_over}, {lt: [k.switch_over, 2]}, {is_null: f.flag}]}
+      columns: [{line_item: k.line_item}]
   - refuse: "line-items.yaml's flags name each flag once"
     query:
       from: {source: flag, as: f}
