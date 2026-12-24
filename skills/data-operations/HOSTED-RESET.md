@@ -147,7 +147,7 @@ RDM is rebuilt from git without a reset: the other stores keep their rows and th
 4. **Tables**, as the owner login, from a checkout with the rules assembled: `bezalel rdm init --runtime-role rdm_runtime`.
 5. **Hand over**, so the group owns the new schema: the data-platform skill's `provision_hosted_store.py --service <pg service>` (lists), then `--confirm`.
 6. **Codes**, as the loader: `scripts/dev/reload_rdm.py`.
-7. **Views**, as the deployment login: `bezalel rdm reference`.
+7. **Views**, as the deployment login: `bezalel rdm reference`, and `bezalel mdm views` once silver's tables are registered.
 8. **Readers.** The drop takes the grants with it. Run the auto-ontology skill's `catalog-readers.py --config infra/catalog-sources.json
    --owner-env <owner.env> --reader-env <catalog reader file>`: it keeps the password the file holds.
 9. **Mirror.** Add the table back and read the mirror back.

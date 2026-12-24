@@ -93,4 +93,4 @@ owner_engine = store_engine  # the owner file's URLs are read the same way: the 
 
 
 # The store each schema of the platform's databases belongs to.
-SCHEMA_STORES = {"mdm": "mdm", "rdm": "rdm", "silver": "silver", "config": "silver", "silver_change_journal": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}
+SCHEMA_STORES = {"mdm": "mdm", "master": "mdm", "rdm": "rdm", "silver": "silver", "config": "silver", "silver_change_journal": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}
