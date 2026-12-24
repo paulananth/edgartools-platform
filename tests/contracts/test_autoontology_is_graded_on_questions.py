@@ -3,6 +3,7 @@ import datetime
 import http.client
 import importlib.util
 import json
+import time
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -196,3 +197,38 @@ def test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting(
     assert [written.count("waiting") for written in seen] == [2, 1, 0]
     assert seen[-1] == ["right", "right"]
     assert [each["question"] for each in done] == ["How many wards?", "How many beds?"]
+
+
+def test_a_measure_may_be_rounded_to_two_places():
+    assert asking.same(Decimal("3.4979123"), 3.5)
+    assert asking.same(Decimal("0.5813777"), 0.58)
+    assert asking.same(Decimal("0.2458123"), 0.25)  # two digits, more than one in a hundred off
+    assert not asking.same(Decimal("1.7449123"), 1.76)  # near, and no rounding of it
+    assert not asking.same(Decimal("3.4979123"), 3)  # fewer places than two
+    assert not asking.same(Decimal("0.0058247"), 0.01)  # one digit says too little of so small a measure
+
+
+def test_two_figures_in_each_others_place_are_wrong():
+    question, wanted = {"question": "How much was bought and how much sold?"}, [(100, 200)]
+    graded = lambda row: asking.verdict(question, wanted, asking.answer_of(answered([row])))
+    assert graded({"bought": 200, "sold": 100}) == "wrong"
+    assert graded({"bought": 100, "sold": 200}) == "right"
+
+
+def test_a_name_may_stand_before_or_after_its_figure():
+    question, wanted = {"question": "Which company sold most?"}, [("Acme", 100)]
+    assert asking.verdict(question, wanted, asking.answer_of(answered([{"sold": 100, "company": "Acme"}]))) == "right"
+
+
+def test_many_tied_rows_with_one_wrong_are_graded_at_once():
+    began = time.monotonic()
+    assert not asking.paired([(7,)] * 9 + [(8,)], [[7]] * 10)
+    assert asking.paired([(7, "b"), (7, "a")], [[7, "a"], [7, "b"]])
+    assert time.monotonic() - began < 1
+
+
+def test_an_identifier_keeps_its_zeros():
+    assert not asking.same("0001234", "1234")
+    assert not asking.same("0001234", 1234)
+    assert asking.same("0001234", "0001234")
+    assert asking.same("0.50", 0.5)  # a figure the store holds as text is still a figure

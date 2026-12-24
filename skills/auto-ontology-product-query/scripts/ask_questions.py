@@ -71,21 +71,52 @@ def same(one, other):
         return one is other
     if isinstance(one, date):
         return MIDNIGHT.sub("", str(other).strip()) == MIDNIGHT.sub("", str(one))
+    if isinstance(one, str) and re.match(r"0\d", one):  # an identifier: its zeros are part of it
+        return str(other).strip() == one
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
         if isinstance(one, int):
             return left == right
-        return rounded(left, right) if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)
+        if left == left.to_integral_value():
+            return rounded(left, right)
+        off = abs(left - right) / abs(left)
+        return off <= CLOSE or (len(right.normalize().as_tuple().digits) >= 2 and right == left.quantize(Decimal(1).scaleb(min(right.as_tuple().exponent, -2)), ROUND_HALF_UP))
     except InvalidOperation:
         return str(one).strip().casefold() == str(other).strip().casefold()
 
 
+def figure(value):
+    return isinstance(value, (int, float, Decimal)) or (isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?(E[+-]?\d+)?", value) is not None)
+
+
+def held_by(wanted, row):
+    """Whether the row holds each wanted value in a place of its own, figures in the store's order and names in the store's order:
+    an answer may hold more, and may set a name before or after its figures."""
+    for kind in (True, False):
+        places = iter(row)
+        if not all(any(same(value, held) for held in places) for value in wanted if figure(value) is kind):
+            return False
+    return True
+
+
 def paired(wanted, rows):
-    """Whether each wanted row has a row of its own among as many rows, in any order."""
-    if not wanted or len(wanted) != len(rows):
-        return not wanted and not rows
-    return any(all(any(same(value, held) for held in row) for value in wanted[0]) and paired(wanted[1:], rows[:at] + rows[at + 1:])
-               for at, row in enumerate(rows))
+    """Whether each wanted row has a row of its own among as many rows, in any order. A wanted row that finds its rows taken moves
+    their holders to other rows, so many alike rows cost no more than a few."""
+    if len(wanted) != len(rows):
+        return False
+    holds = [[held_by(each, row) for row in rows] for each in wanted]
+    taker = {}
+
+    def place(one, seen):
+        for at in range(len(rows)):
+            if holds[one][at] and at not in seen:
+                seen.add(at)
+                if at not in taker or place(taker[at], seen):
+                    taker[at] = one
+                    return True
+        return False
+
+    return all(place(one, set()) for one in range(len(wanted)))
 
 
 def admits(text, says):
