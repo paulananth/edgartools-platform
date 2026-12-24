@@ -1,27 +1,36 @@
 """Say whether the stores hold the data named by some words: `python data_available.py <words>...`.
 
-A table or a column matches when its schema, name and definition together hold every word. A match is held when
-a row has a value for it, and empty when none has. The stores are the schemas the source list names, read with
-the login in DATA_URL. Only names, definitions and counts are read out, never a value. Exit 0: something is
-held. Exit 1: nothing is held. Exit 2: the store was not read.
+A table matches when its name and definition hold every word. A column matches when its table and itself hold
+every word and itself holds one. A word matches the start of a word, `_` being a space. A match is held when a
+row has a value for it, and empty when none has. The stores are the schemas the source list names, in the data
+database of the sourced duty file. Only names, definitions and counts are read out, never a value.
+Exit 0: something is held. Exit 1: every match is empty, or nothing matches. Exit 2: something was not read.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
+import re
 import sys
 from pathlib import Path
 
 import sqlalchemy as sa
 from sqlalchemy.engine import reflection
 
+SOURCES = Path("infra/catalog-sources.json")
+
+
+def spelled(*parts):
+    return " ".join(part or "" for part in parts).lower().replace("_", " ")
+
 
 def matching(engine, stores, words):
-    """(schema, table, column or None, definition) for every match; a table that matches does not list its columns."""
-    words = [word.lower() for word in words]
-    holds = lambda *parts: all(word in " ".join(part or "" for part in parts).lower() for word in words)
+    """(schema, table, column or None, definition) for every match."""
+    wanted = [re.compile(r"\b" + re.escape(word)) for given in words for word in spelled(given).split()]
     inspector = sa.inspect(engine)
+    missing = sorted(set(stores) - set(inspector.get_schema_names()))
+    if missing:  # another database, or a store never made: that is not "nothing matches"
+        raise LookupError("no schema " + ", ".join(missing))
     for schema in stores:
         everything = dict(schema=schema, kind=reflection.ObjectKind.ANY)
         try:
@@ -30,11 +39,12 @@ def matching(engine, stores, words):
             remarks = {}
         for key, columns in sorted(inspector.get_multi_columns(**everything).items(), key=lambda item: item[0][1]):
             table, remark = key[1], (remarks.get(key) or {}).get("text")
-            if holds(schema, table, remark):
+            if all(word.search(spelled(table, remark)) for word in wanted):
                 yield schema, table, None, remark
-                continue
             for column in columns:
-                if holds(schema, table, remark, column["name"], column.get("comment")):
+                own = spelled(column["name"], column.get("comment"))
+                if any(word.search(own) for word in wanted) and all(
+                        word.search(spelled(table, remark) + " " + own) for word in wanted):
                     yield schema, table, column["name"], column.get("comment")
 
 
@@ -53,31 +63,37 @@ def held(engine, schema, table, column, count=False):
 
 
 def available(engine, stores, words, count=False):
-    return [{"store": schema, "table": table, "column": column, "definition": definition,
-             **held(engine, schema, table, column, count)}
-            for schema, table, column, definition in matching(engine, stores, words)]
+    """Each match with whether it is held; one that cannot be read (too slow, not permitted) says so."""
+    found = []
+    for schema, table, column, definition in matching(engine, stores, words):
+        item = {"store": schema, "table": table, "column": column, "definition": definition}
+        try:
+            item.update(held(engine, schema, table, column, count))
+        except sa.exc.DBAPIError as error:
+            item.update(held=None, not_read=type(error.orig).__name__)
+        found.append(item)
+    return found
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("words", nargs="+", help="business words or names; a match holds them all")
-    parser.add_argument("--sources", type=Path, default=Path("infra/catalog-sources.json"),
-                        help="the source list that names the stores")
+    parser.add_argument("--sources", type=Path, default=SOURCES, help="the source list that names the stores")
     parser.add_argument("--count", action="store_true", help="count rows and filled values (reads whole tables)")
     args = parser.parse_args(argv)
-    stores = [store for source in json.loads(args.sources.read_text())["sources"] for store in source["stores"]]
-    url = os.environ.get("DATA_URL")
-    if not url:
-        print("Set DATA_URL to the read-only login of the data store.", file=sys.stderr)
-        return 2
     try:
-        engine = sa.create_engine(url)
-        found = available(engine, stores, args.words, args.count)
-    except Exception as error:  # a driver's message can quote the URL, password included
-        print(f"The store was not read: {type(error).__name__}", file=sys.stderr)
+        from bezalel.database_connections import store_engine
+
+        stores = [store for source in json.loads(args.sources.read_text())["sources"] for store in source["stores"]]
+        found = available(store_engine("silver"), stores, args.words, args.count)
+    except Exception as error:  # a driver's message can quote the address
+        why = f": {error}" if type(error) is LookupError else ""
+        print(f"The stores were not read: {type(error).__name__}{why}", file=sys.stderr)
         return 2
     print(json.dumps({"words": args.words, "stores": stores, "found": found}, indent=1))
-    return 0 if any(item["held"] for item in found) else 1
+    if any(item["held"] for item in found):
+        return 0
+    return 2 if any(item["held"] is None for item in found) else 1
 
 
 if __name__ == "__main__":

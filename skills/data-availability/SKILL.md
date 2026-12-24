@@ -5,31 +5,33 @@ description: Checks whether the data someone asks about is held in MDM, RDM or S
 
 # Data availability
 
-From a checkout, with `DATA_URL` set to a read-only login of the data store ([connection setup](../data-platform/CONNECTIONS.md)):
+From a checkout, with the data store's read-only duty file sourced ([connection setup](../data-platform/CONNECTIONS.md)):
 
 ```sh
 uv run --extra mdm python <this skill's folder>/scripts/data_available.py <words>...
 ```
 
-A match holds every word, in its schema, table, column or definition. Add `--count` for rows and filled values;
-it reads whole tables. The stores searched are the ones `infra/catalog-sources.json` names.
+Each word matches the start of a word in a table's or column's name or definition. A column with no value can
+take a full read; `--count` reads every match whole. The stores searched are the ones `infra/catalog-sources.json`
+names: RDM is its published code-set views.
 
-## Answer in three states, for each store
+## Answer for each store
 
 | The output | Say |
 |---|---|
 | A match with `held: true` | Held, with where and, with `--count`, how much |
 | Matches, all `held: false` | Declared and empty: nothing is loaded for it |
-| No match | No name or definition holds the words |
+| A match with `held: null` | Not read: give the reason, and ask again with fewer words or later |
+| No match | Not found by name. This is not yet a "no" |
 
-A store with no match is not yet a "no": the business word may differ from the name. Try the glossary's word
-(`CONTEXT.md`), a shorter stem and the standard's own term before saying the platform does not hold it.
+A table held says it has rows, not that each column is filled: read its column matches.
 
-- **A code or a code list** is in RDM: a code set's view is named for it.
-- **A type of golden record** (a company, a fund) is a row, not a table. Ask AutoOntology how many there are.
-- **Held is not complete.** How much should be there is [data-gap-audit](../data-gap-audit/SKILL.md)'s question.
-- **A held item with no load behind the question** (one period, one company) is a figure: ask
-  [auto-ontology-product-query](../auto-ontology-product-query/SKILL.md).
+**Only names and definitions are searched.** What a store keeps as a value in a row is not found: a golden
+record's fields, an identifier type, a code list's title, a type of golden record. Before saying "we do not have
+it", try the glossary's word (`CONTEXT.md`) and the standard's own term, then ask
+[auto-ontology-product-query](../auto-ontology-product-query/SKILL.md), which reads the values.
+
+**Held is not complete.** How much should be there is [data-gap-audit](../data-gap-audit/SKILL.md)'s question.
 
 ## Handshake
 
