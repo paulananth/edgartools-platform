@@ -1,6 +1,6 @@
 # Dates already landed as text
 
-Status: open
+Status: resolved
 
 Columns of `silver` holding dates as text, found on the hosted store by value (2,000 filled values a column,
 at least nine in ten a date, 732 text columns read, 2026-12-23).
@@ -29,8 +29,9 @@ partition keys and the declared questions compare them with text, so they move i
 - [x] Review and merge: PR #3004; Standards, Spec and GoF with `risky-reviewer`, findings fixed; CI green; Tessl did not review (2026-12-23 21:56 ET)
 - [x] The six yearly fund report tables taken out of the mirror, dropped, registered again and added back; the mirror read back exact at 101 tables. Approval recorded as given by the operator, 2026-12-23: "drop, recreate and reload" (2026-12-23 21:56 ET)
 - [x] Forced load of the six fund report subpipelines, in the loader image (run `retype-ncen-20261223`): rows and filled counts of every column equal to before; the eight date columns are `date` (2026-12-23 21:56 ET)
-- [ ] `thirteenf_filing` rebuilt and reloaded (a forced `13f-filings` load reads 127,238 files, 3 to 7 hours: the way to reload it is with the operator)
-- [ ] `discovery_reader` grants back on the six rebuilt tables (AutoOntology sync), and semantic views applied
+- [x] `thirteenf_filing` rebuilt (operator, 2026-12-24: the rows written straight from the captured files): 127,238 files read, all 7 columns of 416,937 rows equal to the held table before the drop and after the write (`silver land`, under a minute; quality: 1 row flagged, 0 refused); mirror read back exact at 101 tables (2026-12-24 07:51 ET)
+- [x] `discovery_reader` may select all seven rebuilt tables (AutoOntology sync); semantic views applied: 50 joins, none missing, the two joins refused before (2026-12-24 07:51 ET)
+- [x] Gold read back: `readiness.py --gold` passed, yet the 13F holdings view read a table under a name the mirror does not hold; rebuilt, all 119 views read (2026-12-24 07:51 ET)
 - [ ] ~~The relationship columns traced to their writer and typed~~ deferred to ticket 03: `valid_from` is part of a key and the linking code matches periods on it
 - [ ] ~~`period` and `published` typed as instants~~ deferred to ticket 03: keys, with dependents to list
-- [ ] Learning → skill
+- [x] Learning → skill: data-operations "A load creates no table" (rebuild a table from its captures with `silver land`, compare by value first, mirror and grants); aws-snowflake-operations "Build Gold as the deployer" (the gate proves view names only) (2026-12-24 07:51 ET)
