@@ -51,11 +51,10 @@ not fix, and say which questions it answered.
 
 ## Repeat
 
-1. Before using a stronger model, ask the misses again on the same setup: only a question missed again is a steady miss, and a
-   steady miss is what a stronger model is for.
-2. Ask the missed questions again to check each fix. This tests a fix; it is not a score.
-3. Run the whole set again. A fix can break a question that was right.
-4. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
-5. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
+1. Ask the missed questions again on the same setup, to check each fix. This tests a fix; it is not a score. Only a question
+   missed again is a steady miss, and a steady miss is what a stronger model is for.
+2. Run the whole set again. A fix can break a question that was right.
+3. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
+4. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
 
 Record each run's score, model and causes with the work's ticket, and put each general learning into the skill that owns it.
