@@ -63,7 +63,7 @@ With invented or specifically approved test data, qualify each product and each 
 The questions AutoOntology must answer are declared in `destination/ontology/questions.<ark>.yaml`, each with the view it tests and
 the SQL whose rows are the right answer, computed from the store at run time. A question that names a subject takes it from the store
 with `pick`, so no record value is written down; `says` lists words of which the answer must hold one (what its data lacks, or why a
-`declines` question has no answer).
+`declines` question has no answer); a refusal that says in the usual ways that the data holds none is right without them.
 Write each question by [business-question-designer](../business-question-designer/SKILL.md). Grade a running AutoOntology with
 `scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
 a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. An expected query counts a thing by its master, never

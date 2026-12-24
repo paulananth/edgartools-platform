@@ -99,6 +99,19 @@ def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict)
     assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text=text))) == verdict
 
 
+@pytest.mark.parametrize("text, verdict", [
+    ("No sales figures are held for 2099, so there is no total to give.", "right"),
+    ("I can't tell you: my search found no live prices. The prices held come from filings.", "right"),
+    ("The data holds no forecasts.", "right"),
+    ("I cannot give a figure for a year that has not happened.", "right"),
+    ("I can total the filed sales for a past year instead.", "no answer"),
+    ("I cannot answer because the model's usage limit was reached.", "no answer"),
+    ("I can't tell you: the query timed out.", "no answer"),
+])
+def test_a_decline_may_say_in_any_of_the_usual_ways_that_the_data_lacks_it(text, verdict):
+    assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text=text))) == verdict
+
+
 def test_an_answer_that_says_not_all_filings_are_held_admits_the_gap():
     question = {"view": "insider_trading", "question": "How many issuers had an insider sale last week?", "sql": "SELECT 6", "says": ["not all"]}
     text = "Six issuers. Not all filings are included in this dataset."

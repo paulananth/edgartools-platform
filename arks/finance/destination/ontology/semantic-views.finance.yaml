@@ -17,6 +17,7 @@ ai_context:
     - Rows with no name
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
+      - a place in a ranking: work it out over every row that has the figure, named or not; filter names only from what is then listed
     - Ranking: leave out rows with no figure; group by the thing's own key (cik, series_id, entity_id), never by its name
       - order by the asked figure first; the key comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
