@@ -1,6 +1,6 @@
 ---
 name: model-gateway
-description: Serve OpenAI (ChatGPT plan or API key) and Anthropic models to an app that speaks OpenAI chat, such as AutoOntology, through a local LiteLLM gateway, and serve AutoOntology's embedding model on this machine. Use when choosing or changing the models AutoOntology or another app calls, signing in a ChatGPT plan, when a model call is refused, or when an embedding call fails or the hosted embedding service is down.
+description: Serve Claude (the operator's Claude plan or an API key) and OpenAI (ChatGPT plan or API key) models to an app that speaks OpenAI chat, such as AutoOntology, through a local LiteLLM gateway, and serve AutoOntology's embedding model on this machine. Use when choosing or changing the models AutoOntology or another app calls, signing in a ChatGPT plan, when a model call is refused, or when an embedding call fails or the hosted embedding service is down.
 ---
 
 # Model gateway
@@ -8,7 +8,7 @@ description: Serve OpenAI (ChatGPT plan or API key) and Anthropic models to an a
 AutoOntology calls each model role (`REASONING`, `NON_REASONING`, `EMBED`, `RERANK`) through `<ROLE>_ENDPOINT`, `<ROLE>_API_KEY`
 and `<ROLE>_MODEL` in its `.env`, as an OpenAI chat request with structured output, and uses its OpenAI client only for a model
 name that starts with `openai/`. A LiteLLM gateway on the machine takes those requests and sends each to its provider: a
-ChatGPT plan by device login, Anthropic or OpenAI by API key. Every model it serves is named `openai/<model>`.
+Claude plan through the signed-in `claude` command, a ChatGPT plan by device login, Anthropic or OpenAI by API key. Every model it serves is named `openai/<model>`.
 
 One script does every step: `scripts/gateway.py`, run as
 
@@ -22,7 +22,7 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 
 ## Set it up
 
-1. **Pick the models.** A model's name is LiteLLM's: `chatgpt/<model>` for a ChatGPT plan, `anthropic/<model>` or
+1. **Pick the models.** A model's name is LiteLLM's: `claude-plan/<model>` for a Claude plan, `chatgpt/<model>` for a ChatGPT plan, `anthropic/<model>` or
    `openai/<model>` for an API key. LiteLLM's model list (`model_prices_and_context_window_backup.json` in the installed
    package) names what each provider serves; use only a name it lists with structured output. Keep `EMBED` and `RERANK` on
    their current endpoint; on an Apple silicon Mac, `EMBED` can be served [on that machine](#serve-the-embedding-model-on-this-machine).
@@ -34,6 +34,7 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    `--effort <low|medium|high|xhigh>` says how hard every served model reasons; `init` writes what it is given, so give it
    again with each change of model. A higher effort answers more slowly and uses more of the plan.
 3. **The operator signs in, in their own terminal.** Hand over each step as a `!` command; never run one for them.
+   - Claude plan: the operator is signed in to Claude Code on this machine (`claude`, `/login`). Nothing else is set.
    - ChatGPT plan: run `gateway.py login`; the operator opens the address it prints and enters its code. It waits for
      them past the shell's two minutes and ends with `ChatGPT login saved`. A personal plan signs in with no setting; if the
      code is refused, turn on device code login under Settings → Security on chatgpt.com (the Mac app has no such switch;
@@ -50,14 +51,26 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    `gateway.pid`, and `check` and `stop` act only on that process while it listens on the port as this user: another
    service on the port is never signalled and never sent the master key, whatever its command line says.
 
-**Both roles run the smaller model** (for AutoOntology, `chatgpt/gpt-6-luna`; operator ruling). The larger one (`chatgpt/gpt-6.2-sol`)
-takes the `REASONING` role only when grading on the declared questions shows the smaller one loses answers the larger one got. The app
-has two roles and cannot pick a model per task, and nearly all its tasks (the question loop, compilation, checks, audits) ask for
-`REASONING`, so that role's model carries nearly every call.
+**Both roles run `claude-plan/claude-sonnet-5-6` at `--effort medium`** (for AutoOntology; operator ruling). The app has two
+roles and cannot pick a model per task, and nearly all its tasks ask for `REASONING`, so that role's model carries nearly every
+call.
 
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
 questions go to the providers the roles name.
+
+## A Claude plan
+
+`claude-plan/<model>` is served by `scripts/claude_plan.py`, which runs `claude -p` once for each call: no tool, no project
+file, none of the gateway's keys, and no longer than AutoOntology waits. A tool the app offers is a shape of the reply, which
+the app runs itself.
+
+- **For the operator's own use alone.** Anthropic lets a plan serve its owner through `claude -p`; it forbids storing or passing
+  on the sign-in token, and offering a plan sign-in to others. Never put the token in `gateway.env`. An app that serves other
+  people takes an API key (`anthropic/<model>`).
+- **It spends the plan that Claude Code spends.** A used-up plan is `refused` in `usage.jsonl` and stops both until it resets.
+  Grade a few questions first (`ask_questions.py --only <words>`) and count their tokens before a run of every question.
+- **LiteLLM drops a setting it does not know** for this provider: `init` allows `reasoning_effort` through by name.
 
 ## Answer a model usage question
 
@@ -123,7 +136,8 @@ run check --container auto-ontology --container auto-ontology-ingestion-service
 | --- | --- | --- |
 | `refused 401` | The provider key is empty or wrong | The operator sets it in `gateway.env`; `stop`, `up` |
 | `refused 400` on a `chatgpt/` model | No login, or the login expired | The operator runs `login`; `stop`, `up` |
-| `refused 429` | The plan's usage limit, or the gateway cooling a model after errors | Wait, or move the role to an API-key model; the gateway retries three times |
+| `refused 500` or `refused 408` on a `claude-plan/` model | `claude` is not signed in, or gave no answer in time | The operator runs `claude` and `/login`; read `proxy.log` |
+| `refused 429` | The plan's usage limit, or the gateway cooling a model after errors | Wait, or move the role to an API-key model; the gateway retries three times, except on a `claude-plan/` model, asked once |
 | plain `ok`, structured not | The model gives no structured output on the chat path | Choose another model for that role |
 | `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Recreate the app's containers with `catalog-services.sh sync-auto` |
 | structured `not the schema` or `empty answer` | The model answered outside the schema | Choose another model for that role |
