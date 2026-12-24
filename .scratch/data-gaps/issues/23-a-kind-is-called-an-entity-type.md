@@ -21,7 +21,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
 - [x] The code set, the view, the columns, the merge rule files and the code renamed, stored source records keeping their word; record ids unchanged (`test_record_ids_are_stable.py`); the digests of the merge policy and every source compared equal before and after; contract, PostgreSQL and MySQL storage, integration, installed-bundle and Rust tests pass (2026-12-23 16:24 ET)
 - [x] `claude/hundred-questions` merged first (#2992) (2026-12-23 16:24 ET)
 - [x] The hosted store's columns renamed once by its owner, after a backup, with no load running and no open run; row counts per entity type equal before and after; done: columns renamed in place, so values did not move; rows counted per table (not per entity type) equal before and after (2026-12-23 20:14 ET)
-- [ ] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked
+- [x] AutoOntology synced, the semantic views applied, and the three questions on the renamed list asked; done: 124 tables imported, definitions sent, views check clean; three questions on the renamed things answered and equal to the store (2026-12-23 20:15 ET)
 - [x] The code list `mdm-kinds` is `entity-types` and its view `ref_entity_types` (operator's choice, "ref_entity_types (Recommended)"); contract and architecture tests pass (2026-12-23 10:32 ET)
 - [x] The hosted store holds `entity-types` and no `mdm-kinds`: RDM rebuilt from git ("Yes for both", 2026-12-23 10:39 ET); 14 versions, 7,866 codes, both readers read 14 views, mirror 101 tables replicating, `REF_ENTITY_TYPES` 7 rows, `REF_MDM_KINDS` dropped, AutoOntology verify passed (2026-12-23 11:36 ET)
 - [x] Skill rule "never a nonsense or a common name" in data-modeling NAMING.md, read back in the file; contract and architecture tests pass (2026-12-23 10:32 ET)
@@ -85,5 +85,6 @@ since the Change Journal already holds its files. The mirror list changes under 
 - [x] 7. Mirror: add back every table removed in step 1, under its new name where renamed (`master_binding` keeps its
   name), read back, set `verified: true`; done: 101 tables, exactly the record, all REPLICATING; `verified: true` (2026-12-23 20:14 ET)
 - [x] 8. Build Gold and drop the old views; row counts equal old against new; done: 118 views built; 11 link tests fail, the same checks as the build before the rename; 9 old views dropped, and the 9 new views hold the store's row counts (2026-12-23 20:14 ET)
-- [ ] 9. AutoOntology synced, views applied; the shared local store the same
+- [x] 9. AutoOntology synced, views applied; done: as above (2026-12-23 20:15 ET)
+- [ ] ~~The shared local store the same~~ deferred to its next use: it is not running, and `init` with a fresh store covers it
 
