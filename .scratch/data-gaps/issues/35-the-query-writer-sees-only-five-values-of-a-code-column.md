@@ -11,7 +11,8 @@ descriptions, expose every value, and make it a rule.
 - [x] The feed report names a column whose definition lacks a sampled value (`values_not_in_definition`) (2026-12-24 18:42 ET; its test failed first with `KeyError`)
 - [x] Rule in the auto-ontology skill (2026-12-24 18:42 ET)
 - [x] The `custody_type` definition gives the words the column holds, in place of the numbers 1 to 9 (2026-12-24 18:42 ET)
-- [ ] Commit, pull request and review
+- [x] Three reviews (reviewer, Haiku: Standards, Spec, GoF); wrong meanings, the full `basis` notes and whole-word matching fixed (2026-12-24 18:46 ET; 291 tests passed, the new one failed first)
+- [ ] Pull request and merge
 - [ ] After the revenue rebuild: register the changed specs (a definition only, no reload), feed, apply the views
 - [ ] `basis` spells one note "amortisation" and "amortization" (line-items.yaml): one spelling, then derive again
 - [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload

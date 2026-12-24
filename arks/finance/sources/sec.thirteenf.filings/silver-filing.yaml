@@ -24,7 +24,7 @@ columns:
 - name: form
   type: VARCHAR
   nullable: false
-  definition: "Form as filed: 13F-HR holdings, 13F-NT notice, 13F-E exemption, 13FCONP confidential; each with /A is its amendment"
+  definition: "13F-HR holdings, 13F-HR/A, 13F-NT notice, 13F-NT/A, 13F-E exemption, 13F-E/A, 13FCONP confidential, 13FCONP/A; /A is an amendment"
   source: filings.recent.form
   sensitivity: none
 - name: filing_date

@@ -93,7 +93,7 @@ columns:
 - name: basis
   type: VARCHAR
   nullable: true
-  definition: "Empty = plain. continuing operations, cash only, cover-page date, larger total filed, includes ..., excludes amorti... (both spellings: LIKE 'excludes amorti%')"
+  definition: "Empty for a plain figure; else a note on what it includes or excludes, or how it was chosen"
   source: "line-items.yaml"
   sensitivity: none
 - name: industry_kind

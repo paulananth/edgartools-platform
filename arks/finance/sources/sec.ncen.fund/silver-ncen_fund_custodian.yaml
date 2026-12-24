@@ -60,7 +60,7 @@ columns:
 - name: custody_type
   type: VARCHAR
   nullable: false
-  definition: "Words, match the start: Bank; Member national securities exchange; Self; Securities depository; Foreign custodian; Futures; Foreign securities; Insurance; Other"
+  definition: "The custody type in the form's words, each starting: Bank, Member national securities exchange, Self, Securities depository, Foreign, Futures, Insurance, Other"
   source: CUSTODY_TYPE
   sensitivity: none
 - name: other_custodian_desc

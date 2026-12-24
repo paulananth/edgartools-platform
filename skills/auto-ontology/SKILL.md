@@ -245,7 +245,7 @@ descriptions only; a table or column description is written once, when its row i
 **Every value of a code column is shown (25 or fewer distinct text values).** The model that writes a query sees only five of a
 column's values, so the rest are said where it reads them: each value with what it means in the column's definition, within 160
 characters (the cut), or, for a list too long for that or a column no silver spec defines, in the model's instructions
-([semantic-views](../semantic-views/SKILL.md#declare-a-domain)). Values come from the rules and code sets, never copied from filers'
+([semantic-views](../semantic-views/SKILL.md#declare-a-domain)). Values come from the rules, code sets or a form's published choices, never copied from filers'
 text: a free-text column is no code column. The feed report's `values_not_in_definition` names each column to check against this.
 
 **Feed a running AutoOntology** with one command, from a checkout with the rules assembled:
