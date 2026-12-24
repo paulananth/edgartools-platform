@@ -1,6 +1,6 @@
 # A date is never stored as text
 
-Status: open
+Status: resolved
 
 Operator, 2026-12-23: "fix the data onboarding and data profiling to never convert date fields to text", "test
 with diffrant formated dates it must work with any date".
@@ -20,6 +20,6 @@ shapes; the reader could read only ISO dates.
 - [x] Skills: reading, data-profiling, data-onboarding (`READING.md`, `SKILL.md`, `TARGETS.md`) (2026-12-23 21:06 ET)
 - [x] Second Spec review fixed: file readers type ISO alone, a time zone survives a file, placeholder years and another separator are no evidence, every draft also reads (same test file and cargo tests) (2026-12-23 21:17 ET)
 - [x] Review: Standards, Spec (twice) and GoF, all `risky-reviewer` (2026-12-23 21:17 ET)
-- [ ] Merge
-- [ ] `ticket 02`: the date columns already landed as text
-- [ ] Learning → skill
+- [x] Merge: PR #3003, CI green; Tessl did not review (out of credits) (2026-12-23 21:31 ET)
+- [ ] ~~`ticket 02`: the date columns already landed as text~~ deferred to ticket 02: it is that ticket
+- [x] Learning → skill: the date rules in data-platform READING.md (Calendar dates), data-profiling SKILL.md and data-onboarding TARGETS.md (2026-12-23 21:31 ET)

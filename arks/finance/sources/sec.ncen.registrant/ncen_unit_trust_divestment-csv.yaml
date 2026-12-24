@@ -58,11 +58,11 @@ read:
             null_if:
             - ''
         divested_date:
-          text:
+          date:
             path: DIVESTED_DATE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         statute_name:
           text:
             path: STATUTE_NAME

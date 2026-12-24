@@ -27,9 +27,9 @@ columns:
   source: SERIES_ID
   sensitivity: none
 - name: termination_date
-  type: VARCHAR
+  type: DATE
   nullable: false
-  definition: Date of termination (month/year)
+  definition: Date of termination (month/year). The source states the month and year; the day is the first of the month.
   source: TERMINATION_DATE
   sensitivity: none
 - name: period

@@ -45,11 +45,29 @@ read:
             null_if:
             - ''
         termination_date:
-          text:
-            path: TERMINATION_DATE
-            path_mode: member
-            null_if:
-            - ''
+          concat:
+          - text:
+              path: TERMINATION_DATE
+              path_mode: member
+              null_if:
+              - ''
+              transforms:
+              - regex_replace:
+                  pattern: '^.*/'
+                  with: ''
+          - const:
+              value: '-'
+          - text:
+              path: TERMINATION_DATE
+              path_mode: member
+              null_if:
+              - ''
+              transforms:
+              - regex_replace:
+                  pattern: '/.*$'
+                  with: ''
+          - const:
+              value: '-01'
         period:
           context:
             name: period

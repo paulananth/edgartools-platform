@@ -39,7 +39,7 @@ columns:
   source: DIVESTED_NUM_SHARES
   sensitivity: none
 - name: divested_date
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Date that the securities were divested
   source: DIVESTED_DATE

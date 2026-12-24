@@ -28,13 +28,13 @@ columns:
   source: CIK
   sensitivity: none
 - name: filing_date
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Date filed with the Commission sourced from EDGAR
   source: FILING_DATE
   sensitivity: none
 - name: report_ending_period
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Report for period ending
   source: REPORT_ENDING_PERIOD
@@ -58,7 +58,7 @@ columns:
   source: REGISTRANT_SIGNED_NAME
   sensitivity: personal
 - name: date_signed
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Signed date
   source: DATE_SIGNED
