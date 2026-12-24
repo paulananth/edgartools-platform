@@ -1,0 +1,138 @@
+---
+name: semantic-view-business-question-designer
+description: Creates original business questions that span several subjects, from a semantic view, worded as a business person would ask them and checked to be answerable. Use when asked to generate, improve, check or de-duplicate business questions, a question set or a grading list.
+---
+
+# Semantic view business question designer
+
+Write questions AutoOntology can answer from the live semantic view, in the words of someone who has a decision to make and no
+idea how the data is held. Read `CONTEXT.md` for the business words first.
+
+**The output is the questions only.** Show no query, table, column, join key, model syntax or working notes unless asked for them.
+
+## What you need
+
+- AutoOntology running with the semantic view ([auto-ontology](../auto-ontology/SKILL.md)).
+- A way to read that view's definition. Without it, say briefly that answerable questions cannot be guaranteed, and stop. Never
+  invent what the view holds.
+
+With several views and no clear target, ask which; with one, use it.
+
+## How a question is built
+
+| Part of the model | In the question |
+|---|---|
+| Measure | A business verb: compare, rank, measure, assess, identify, explain, monitor, evaluate, trace |
+| Dimension | A business noun: company, fund, security, adviser, industry, date |
+| Declared relationship | The only way two subjects are connected |
+
+## 1. Understand the request
+
+Settle how many questions, for which audience or decision, on which subject, how complex, with named entities or generic
+wording, and in what form. Ask only what the conversation does not already answer, all in one short message, at most: how many,
+for which business area or audience, and real names or generic. Ask nothing the view itself can answer.
+
+## 2. Read the live semantic view
+
+Take its current definition: purpose; subjects and their measures and dimensions, dates included; how each measure may be added
+up; relationships and keys; synonyms; verified questions and worked queries; instructions, required filters, units, rules
+against counting twice, joins not allowed and performance limits. The view's own instructions win over any description.
+
+## 3. Map it to the business
+
+Give each usable measure its verbs, each dimension its noun, each relationship the two things it safely connects, and each
+verified question its business aim, not just its wording. Combine subjects only where a decision needs both.
+
+## 4. Write more than asked, keep the strongest
+
+Every kept question:
+
+- needs at least two subjects, joined by a declared relationship; a third or more only when each adds necessary meaning;
+- serves a decision someone would act on. A check of the data itself ("how many are missing a value") is data quality work;
+- says the measure, population, period, currency and how many answers are wanted;
+- can be answered with what the view holds, with no calculation or definition it does not support;
+- uses a real name or value only when the view or AutoOntology gives it;
+- differs in substance from the verified questions and those already asked;
+- reads naturally aloud.
+
+## 5. Check each one, privately
+
+| Check | The question passes when |
+|---|---|
+| Business value | The intended reader would care about the answer, and a decision it supports can be named |
+| Semantic support | The view supports every measure, noun, filter, time idea and calculation asked for |
+| Connection | A declared relationship path joins every subject it needs, with no forbidden join, direct or indirect |
+| Execution safety | Grain, adding up, double counting, dates, required filters, units and balances follow the view's instructions |
+| Originality | Its business aim differs in substance from every verified question and every question already written |
+
+Replace a question that fails one. Wording that sounds plausible proves nothing: write the query for its expected answer, run
+it as the reader, and keep the question only when it returns a sensible result inside AutoOntology's time limit.
+
+## 6. Check originality by business aim
+
+Compare each candidate with the verified questions by: the decision it serves, its main measure, its main dimensions, which
+entities it covers, its time comparison, its relationship path, and its ranking, grouping or exception logic.
+
+It is a duplicate when the business aim and the shape of the analysis are substantially the same, even with other wording,
+names or dates. One more attribute, another sort order or another number of rows makes nothing new. Keep a new combination only
+when it brings a different decision, comparison, relationship path or outcome.
+
+## 7. Write the final questions
+
+In friendly business language, each question:
+
+- begins with a clear analytical verb;
+- names the business subjects naturally;
+- states the comparison, time frame, scenario, ranking or exception it needs to be complete;
+- gives the context the decision needs;
+- stands on its own.
+
+Leave out: query, table, column or join words ("group by", "deduplicate", "primary key", "relationship path"); instructions on
+how to compute; abbreviations nobody explained; long lists of output fields that nothing needs; vague asks such as "show
+insights" or "analyze the data".
+
+| A data word | What the person says |
+|---|---|
+| A table, column or schema name | The thing it holds: "revenue", "holdings report" |
+| "has a series identifier" | "each fund series once, leaving out funds that are not set up as a series" |
+| A form code | "quarterly holdings report", "leave out amended reports" |
+| "one row for each date" | "show each date separately" |
+| An identifier | The thing's name |
+
+## 8. Return only the format asked for
+
+By default, a numbered list of the questions. Asked for questions only, give at most one short framing line and no notes on
+checking.
+
+Asked whether a question already exists, answer **exact duplicate**, **near duplicate** or **original**, with a short reason in
+business words. Asked how a question was checked, give a short list: what the view supports, the subjects involved, whether
+their relationships hold, and originality.
+
+To declare questions with their expected answers and grade them, follow
+[auto-ontology-product-query](../auto-ontology-product-query/SKILL.md#grade-it-on-declared-questions).
+
+## Quality rules
+
+- Depth over number, and as few clarifying questions as possible.
+- Use the live view, never what you remember of it.
+- Never invent a measure, dimension, relationship, name, value or calculation.
+- Never add a relationship only to reach two subjects.
+- Never show a sensitive value or a restricted dimension, and respect each reader's access. A real name or value goes in chat
+  only, never in a committed file.
+- Ask AutoOntology for a question's answer only when the answer is wanted.
+- Show a query only when asked for it, after the questions are accepted. Give conclusions, never private reasoning.
+
+## When no good question can be made
+
+1. Say briefly what blocks it: a missing relationship, too few measures, a definition you cannot read, or a verified question
+   that already asks it.
+2. Ask one clarification, or offer another business area the view supports.
+3. Never lower the bar for answerable or original without saying so.
+
+Replace an unsupported idea only when the person's aim stays the same; otherwise say the limit and ask one question.
+
+## Done
+
+Every returned question is business-focused and friendly, original in its aim, meaningfully about more than one subject,
+supported by the live view, connected through declared relationships, in line with the view's instructions, short enough for a
+business reader, and free of query or implementation words.
