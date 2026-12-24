@@ -128,6 +128,11 @@ and hides a column filled with empty text.
 
 "No answer" with no 429 in AutoOntology's log is a question its model could not place: ask it once more before reading it as a gap.
 
+**A data problem is not a failure of accuracy** (operator: "data issue is not a failure"). A miss counts apart from the score
+only when a named fault in the store makes the expected rows themselves wrong or unreliable, shown by the figures and filed as
+a ticket; a model that chose wrong filters, joins or words on sound data failed. Report both: right of all, and right of those
+with sound data.
+
 ## Publish the interface
 
 Hand users the AutoOntology Chat/MCP entry point, supported product names, example business questions, and validated limitations. MCP signs in each caller and is read-only; use the current handshake/tool list. Keep connection management, semantic edits, model import, and compilation reset out of ordinary query access. Model import defaults to replacement and compilation reset is destructive; use neither as an automatic product sync.
