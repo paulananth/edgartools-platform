@@ -405,3 +405,10 @@ def test_a_worked_query_of_ours_no_longer_declared_is_removed_and_anothers_is_le
                  "Which ward was full last night?": ("old", "Ward stays: Stays.", "SELECT 1"),
                  "Which nurse is on call?": ("theirs", "Rotas: who works when.", "SELECT 2")}, {})
     assert views.undeclared(wanted, held) == ["old"]
+
+
+@pytest.mark.parametrize("path", sorted(ROOT.glob("arks/*/destination/ontology/semantic-views.*.yaml")), ids=lambda path: path.name)
+def test_every_declared_rule_can_be_numbered_for_autoontology(path):
+    """A line nested deeper than a detail is refused at apply time, so no rule reaches any question."""
+    numbered = views.rules_of(views.declared(path))
+    assert numbered.startswith("1 ")

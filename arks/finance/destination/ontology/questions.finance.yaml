@@ -137,20 +137,18 @@ ontology_questions:
 - view: company_fundamentals
   question: What will the total revenue of all companies be in fiscal year 2040?
   declines: true
-  says: [no forecast, unavailable, not available, available data, does not exist, not yet reported, no data]
+  says: [does not contain, no forecast, unavailable, not available, available data, does not exist, not yet reported, no data]
 - view: company_fundamentals
   question: Which company's stock price rose the most today?
   declines: true
-  says: [unavailable, not available, available data, does not hold, no market data, can't determine, cannot determine, couldn't find, has no]
+  says: [does not contain, unavailable, not available, available data, does not hold, no market data, can't determine, cannot determine, couldn't find, has no]
 
 - view: fund_portfolios
   question: >-
     Which eight registered funds with more than 1 billion US dollars of net assets took in the most net new money (sales and reinvestments less
     redemptions) over the three months of their portfolio report as of March 31, 2026, and how much?
   sql: >-
-    SELECT COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0) - COALESCE(redemption_flow_first_month, 0) - COALESCE(redemption_flow_second_month, 0) - COALESCE(redemption_flow_third_month, 0)
-    FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL AND net_assets > 1000000000
-    ORDER BY 1 DESC FETCH FIRST 8 ROWS ONLY
+    SELECT m.name, COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0) - COALESCE(redemption_flow_first_month, 0) - COALESCE(redemption_flow_second_month, 0) - COALESCE(redemption_flow_third_month, 0) FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY f.series_id ORDER BY f.filed DESC, f.accession_number DESC) AS place FROM silver.nport_fund_report f WHERE f.as_of = DATE '2026-03-31' AND f.series_id IS NOT NULL) r JOIN master.identifier i ON i.identifier_type = 'sec_series_id' AND i.value = r.series_id JOIN master.fund_structure m ON m.entity_id = i.entity_id AND m.name IS NOT NULL WHERE r.place = 1 AND r.net_assets > 1000000000 ORDER BY 2 DESC FETCH FIRST 8 ROWS ONLY
 
 - view: private_funds
   question: Which five advisers manage the most private fund assets?  # a month's publication holds only the advisers that filed in it
@@ -773,12 +771,7 @@ ontology_questions:
     Which ten investment managers increased the market value of their reported holdings the most from March 31, 2026 to September 30, 2026, and by how
     many US dollars? Leave out amended reports.
   sql: >-
-    SELECT m.name, x.v FROM (SELECT f.cik AS company_key, SUM(CASE WHEN f.report_date = DATE '2026-09-30' THEN
-    h.market_value ELSE -h.market_value END) AS v FROM silver.thirteenf_holding h JOIN silver.thirteenf_filing f ON f.accession_number =
-    h.accession_number AND f.form = '13F-HR' AND f.report_date IN (DATE '2026-03-31', DATE '2026-09-30') GROUP BY f.cik HAVING COUNT(DISTINCT
-    f.report_date) = 2) x JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = x.company_key
-    JOIN master.company m ON m.entity_id = i.entity_id
-    AND m.name IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
+    SELECT m.name, x.v FROM (SELECT f.cik AS company_key, SUM(CASE WHEN f.report_date = DATE '2026-09-30' THEN h.market_value ELSE -h.market_value END) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, report_date, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE form = '13F-HR' AND report_date IN (DATE '2026-03-31', DATE '2026-09-30') GROUP BY accession_number, report_date) f ON f.accession_number = h.accession_number GROUP BY f.cik HAVING COUNT(DISTINCT f.report_date) = 2) x JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = x.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -804,17 +797,11 @@ ontology_questions:
     Which ten investment managers with more than 10 billion US dollars of reported holdings at September 30, 2026 had the largest percentage of it in a
     single security, options left out, and what percentage? Leave out amended reports.
   sql: >-
-    SELECT m.name, x.share FROM (SELECT cik AS company_key, 100 * MAX(v) / SUM(v) AS share FROM (SELECT f.cik, h.cusip,
-    SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date
-    = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY
-    f.cik, h.cusip) p GROUP BY cik HAVING SUM(v) > 10000000000) x JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = x.company_key
-    JOIN master.company m ON m.entity_id = i.entity_id
-    AND m.name IS NOT NULL ORDER BY
-    x.share DESC FETCH FIRST 10 ROWS ONLY
+    SELECT m.name, x.share FROM (SELECT cik AS company_key, 100 * MAX(v) / SUM(v) AS share FROM (SELECT f.cik, COALESCE(s.entity_id, h.cusip), SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number LEFT JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY f.cik, COALESCE(s.entity_id, h.cusip)) p GROUP BY cik HAVING SUM(v) > 10000000000) x JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = x.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL ORDER BY x.share DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
-    What was the market value of the call options and of the put options that managers reported at March 31, June 30 and September 30, 2026? Show each of the three dates separately, and leave out amended reports.
+    What was the market value of the call options and of the put options that managers reported at March 31, June 30 and September 30, 2026? Show each of the three dates separately, with the calls and the puts side by side, and leave out amended reports.
   sql: >-
     SELECT f.report_date, SUM(CASE WHEN h.put_call = 'Call' THEN h.market_value END), SUM(CASE WHEN h.put_call = 'Put' THEN h.market_value END) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, report_date, MIN(cik) AS cik FROM
     silver.thirteenf_filing WHERE form = '13F-HR' AND report_date IN (DATE '2026-03-31', DATE '2026-06-30', DATE '2026-09-30') GROUP BY accession_number, report_date) f
@@ -824,34 +811,32 @@ ontology_questions:
   question: >-
     How many different securities did the median investment manager report holding at September 30, 2026? Leave out amended reports.
   sql: >-
-    SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY n) FROM (SELECT f.cik, COUNT(DISTINCT h.cusip) AS n FROM silver.thirteenf_holding h
-    JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f
-    ON f.accession_number = h.accession_number GROUP BY f.cik) c
+    SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY n) FROM (SELECT f.cik, COUNT(DISTINCT COALESCE(s.entity_id, h.cusip)) AS n FROM silver.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number LEFT JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index GROUP BY f.cik) c
 
 - view: institutional_holdings
   question: >-
     Which ten securities were worth the most in managers' reported holdings at September 30, 2026, options left out? Give the issuer's name and the market
     value. Leave out amended reports.
   sql: >-
-    SELECT m.name, x.v FROM (SELECT h.cusip, s.entity_id, SUM(h.market_value) AS v, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form
-    = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY h.cusip, s.entity_id) x JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
+    SELECT m.name, x.v FROM (SELECT s.entity_id, SUM(h.market_value) AS v, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form
+    = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY s.entity_id) x JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
     Which ten securities were held by the most investment managers at September 30, 2026, options left out? Give the issuer's name and the number of
     managers. Leave out amended reports.
   sql: >-
-    SELECT m.name, x.n FROM (SELECT h.cusip, s.entity_id, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY h.cusip, s.entity_id) x JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
+    SELECT m.name, x.n FROM (SELECT s.entity_id, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY s.entity_id) x JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
     Which ten securities held by at least one manager at June 30, 2026 had the largest net increase in the number of investment managers holding them by September 30, 2026, options left out? Give the issuer's name and the net increase (holders at September 30 less holders at June 30). Leave out amended reports.
   sql: >-
-    SELECT m.name, x.n - y.n FROM (SELECT h.cusip, s.entity_id, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT
-    accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY h.cusip, s.entity_id) x JOIN (SELECT h.cusip,
+    SELECT m.name, x.n - y.n FROM (SELECT s.entity_id, COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT
+    accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY s.entity_id) x JOIN (SELECT s.entity_id,
     COUNT(DISTINCT f.cik) AS n FROM silver.thirteenf_holding h JOIN (SELECT
     accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR') f ON f.accession_number =
-    h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) y ON y.cusip = x.cusip JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
+    h.accession_number JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index WHERE h.put_call IS NULL GROUP BY s.entity_id) y ON y.entity_id = x.entity_id JOIN master.security m ON m.entity_id = x.entity_id AND m.name IS NOT NULL ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -1185,8 +1170,8 @@ ontology_questions:
 
 - view: public_offerings
   question: >-
-    Of the companies first priced in each year from 2019 to 2024 that reported a US dollar net income or loss for fiscal year 2025, what percentage made a
-    profit that year?
+    Give one percentage for each year from 2019 to 2024: of the companies first priced in that year that reported a US dollar net income or loss for fiscal
+    year 2025, what percentage made a profit in fiscal year 2025?
   sql: >-
     SELECT EXTRACT(YEAR FROM p.d), 100.0 * COUNT(CASE WHEN x.v > 0 THEN 1 END) / COUNT(*) FROM (SELECT cik, MIN(filing_date) AS d FROM silver.ipo_filing
     WHERE stage = 'priced' GROUP BY cik) p JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income'

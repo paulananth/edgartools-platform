@@ -16,6 +16,8 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
 
 - State the target as a count over one declared question set, such as 99 of 100 right.
 - Compute each expected answer from the store when the run starts, by a query written apart from the service.
+- The expected query keeps the rules the service is told: what one thing is, what counts, which report. Where they
+  differ, one of the two is wrong; settle it on the store before grading.
 - The score is one full run on one setup, reported with each answering model's name and the questions it answered. A setup
   that gives named questions to a stronger model is set before the run starts. Never add results of several runs together.
 - From a run's first question to its last, change no data, rule, model or question, and run no heavy query on the store: a
@@ -24,20 +26,27 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
 
 ## Trace every miss
 
-Set the expected rows, the answer's rows and its query side by side, read its words, and group the misses before changing
-anything. Name one cause for each, by [root-cause analysis](../root-cause-analysis/SKILL.md):
+Set the expected rows, the answer's rows and its query side by side, read its words, which often say which reading it took, and
+group the misses before changing anything. Name one cause for each run of a question (the same question can fail two ways), by [root-cause analysis](../root-cause-analysis/SKILL.md):
 
 | Cause | Sign | Fix |
 |---|---|---|
 | The data is missing or wrong | The expected query also shows it | Fix the load or the source rule |
 | The model lacks a lookup, join or attribute | A long or invented join, an identifier shown for a name | Add it to the semantic model |
 | A business rule is stated nowhere | A sensible but different reading: a sign, "first time", "every year", a missing amount, an unnamed subject, a currency | One general rule in the instructions every question carries |
+| Two rules collide, or one lacks the deciding condition or misleads | Following the rule as worded gives the wrong query | Say which wins, add the condition, or name the trap: an empty name, a masked value, rows a join repeats |
 | A stated rule was not followed | The instructions hold it, and the query ignores it | First prove the rule reaches the model whole ([saved is not shown](../auto-ontology/SKILL.md#lessons)); then sharpen its words, then a worked example, then a stronger model |
 | The figure is one no reader would believe | The query is right and the row behind it is not | Fix the rule or load that made the figure |
-| The expected answer is wrong | The words of the question do not settle what it demands | Fix the question or its expected query, after running both |
+| The expected answer is wrong | It breaks a rule the service follows, or the question does not settle what it demands | Fix the question or its expected query, after running both |
 | The grader refuses a right answer | Same facts, other wording | Change the grader only after a test of it fails on the old code |
 | A time limit or slowness | The query is stopped, or repeats after being stopped | Speed up the model or the store, from a measured query |
 | The service failed | No answer and no query, a usage limit in its log | Ask again later; it grades nothing |
+
+Two signs need a second look:
+
+- An answer built from a few typed identifiers or a sample avoided a join or a time limit. Time the full query.
+- A list that keeps only named rows can hide a data gap, in the answer and in the expected one. Count the nameless rows
+  and ticket them.
 
 Fix in that order: data, model, rules, then the answering model. A stronger model costs more, so use it for what the rest did
 not fix, and say which questions it answered.
