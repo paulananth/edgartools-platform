@@ -422,5 +422,6 @@ def test_the_companies_dealt_out_to_workers_build_what_one_worker_builds(listed_
     dealt, two = held(listed_store), list(shares)
     silver_derive.rebuild(listed_store, Master(), every=True)
 
-    assert two == [["0000000001", "0000000003"], ["0000000002", "0000000004"]]
+    every = sorted({row["company_key"] for row in line_tests.FACTS})
+    assert len(every) > 2 and two == [every[0::2], every[1::2]]  # dealt out in turn, one share each
     assert held(listed_store) == dealt
