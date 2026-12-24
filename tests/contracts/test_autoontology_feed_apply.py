@@ -252,9 +252,9 @@ def test_a_schema_that_holds_no_certified_table_is_not_a_complete_feed(command):
     assert status == 1 and done["not_imported"] == 1
 
 
-def log_naming(tmp_path, name):
+def log_naming(tmp_path, name, what="Term embeddings for"):
     log = tmp_path / "backend.log"
-    log.write_text(f"INFO edit '{TABLE.rsplit('/', 1)[1]}'\nWARNING Failed to refresh embeddings for '{name}'\n")
+    log.write_text(f"INFO edit '{TABLE.rsplit('/', 1)[1]}'\nWARNING Failed to refresh {what} '{name}'\n")
     return str(log)
 
 
@@ -266,6 +266,14 @@ def test_a_feed_sends_again_only_what_the_log_says_was_refused(server, command, 
     assert command("feed", "--schema", "silver", "--refused", log_naming(tmp_path, "term-visit"))[0] == 0
     assert server.index[TERM] == "One visit of a patient."
     assert {path for path, _, _ in server.sent} <= {TERM, TABLE}  # the one named, and the table that shows an index failure
+
+
+def test_a_column_whose_attribute_index_was_refused_is_sent_again(server, command, tmp_path):
+    assert command("feed", "--schema", "silver")[0] == 0
+    server.sent.clear()
+    log = log_naming(tmp_path, "c-visit-ward", "semantic ColumnAttribute embeddings for column")
+    assert command("feed", "--schema", "silver", "--refused", log)[0] == 0
+    assert WARD in {path for path, _, _ in server.sent}  # editing the column is what refreshes its attribute's index
 
 
 def test_a_restore_indexes_a_refused_item_again_with_the_backups_text(server, command, tmp_path):
