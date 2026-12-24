@@ -32,7 +32,6 @@ import sqlalchemy as sa
 
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
-ROUNDING = Decimal("0.01")  # the most a measure rounded to two places or more may be off
 MIDNIGHT = re.compile(r"[T ]00:00:00(?:\.0+)?(?:Z|\+00:00)?$")
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
 # how any answer says the data lacks what was asked, whatever words its question lists
@@ -79,7 +78,7 @@ def same(one, other):
         if left == left.to_integral_value():
             return rounded(left, right)
         off = abs(left - right) / abs(left)
-        return off <= CLOSE or (off <= ROUNDING and right == left.quantize(Decimal(1).scaleb(min(right.as_tuple().exponent, -2)), ROUND_HALF_UP))
+        return off <= CLOSE or (len(right.normalize().as_tuple().digits) >= 2 and right == left.quantize(Decimal(1).scaleb(min(right.as_tuple().exponent, -2)), ROUND_HALF_UP))
     except InvalidOperation:
         return str(one).strip().casefold() == str(other).strip().casefold()
 

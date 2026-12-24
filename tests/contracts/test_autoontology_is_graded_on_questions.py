@@ -201,6 +201,7 @@ def test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting(
 def test_a_measure_may_be_rounded_to_two_places():
     assert asking.same(Decimal("3.4979123"), 3.5)
     assert asking.same(Decimal("0.5813777"), 0.58)
+    assert asking.same(Decimal("0.2458123"), 0.25)  # two digits, more than one in a hundred off
     assert not asking.same(Decimal("1.7449123"), 1.76)  # near, and no rounding of it
     assert not asking.same(Decimal("3.4979123"), 3)  # fewer places than two
-    assert not asking.same(Decimal("0.0058247"), 0.01)  # two places leave nothing of so small a measure
+    assert not asking.same(Decimal("0.0058247"), 0.01)  # one digit says too little of so small a measure
