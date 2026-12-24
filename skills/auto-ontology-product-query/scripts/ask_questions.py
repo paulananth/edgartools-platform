@@ -71,6 +71,8 @@ def same(one, other):
         return one is other
     if isinstance(one, date):
         return MIDNIGHT.sub("", str(other).strip()) == MIDNIGHT.sub("", str(one))
+    if isinstance(one, str) and re.match(r"0\d", one):  # an identifier: its zeros are part of it
+        return str(other).strip() == one
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
         if isinstance(one, int):

@@ -225,3 +225,10 @@ def test_many_tied_rows_with_one_wrong_are_graded_at_once():
     assert not asking.paired([(7,)] * 9 + [(8,)], [[7]] * 10)
     assert asking.paired([(7, "b"), (7, "a")], [[7, "a"], [7, "b"]])
     assert time.monotonic() - began < 1
+
+
+def test_an_identifier_keeps_its_zeros():
+    assert not asking.same("0001234", "1234")
+    assert not asking.same("0001234", 1234)
+    assert asking.same("0001234", "0001234")
+    assert asking.same("0.50", 0.5)  # a figure the store holds as text is still a figure
