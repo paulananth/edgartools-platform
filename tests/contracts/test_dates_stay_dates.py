@@ -210,3 +210,65 @@ def test_the_profile_asks_only_what_no_other_date_settles(values, other, doubt):
     part = {"part": "p", "proposed_kind": None, "parent_part": None, "record_key": {"found": True}, "columns": columns}
     asked = [q["question"] for q in run._questions([part])]
     assert [doubt in q for q in asked] == ([True] if doubt else [])
+
+
+def profiled(tmp_path, name, text):
+    """The columns of a delivered file, read as the profiler reads it."""
+    duckdb = pytest.importorskip("duckdb")
+    from profiling import inputs, profile
+
+    file = tmp_path / name
+    file.write_text(text)
+    con = duckdb.connect()
+    (part,) = inputs.register(con, "d", str(file), tmp_path)
+    columns = profile.columns(con, part.name)
+    profile.settle_dates([columns])
+    return {c["name"]: c for c in columns}
+
+
+@pytest.mark.parametrize("written", ["01/02/2026", "01/02/26", "01-02-2026"])
+def test_a_delivered_file_never_has_its_day_and_month_guessed(tmp_path, written):
+    import json
+
+    for name, text in [("a.csv", f"filed_date\n{written}\n"), ("a.json", json.dumps({"filed_date": written}) + "\n")]:
+        column = profiled(tmp_path, name, text)["filed_date"]
+        assert "date_question" in column, (name, column)
+
+
+def test_a_date_the_file_reader_typed_settles_another(tmp_path):
+    column = profiled(tmp_path, "a.csv", "period_date,filed_date\n2025-12-31,25-Mar-25\n")["filed_date"]
+    assert "date_question" not in column
+
+
+def test_a_time_zone_in_a_delivered_file_is_kept(tmp_path):
+    from profiling import profile
+
+    column = profiled(tmp_path, "a.json", '{"filed_date": "2026-03-31T14:05:09-04:00"}\n')["filed_date"]
+    assert profile.logical_type(column) == "TIMESTAMP WITH TIME ZONE"
+    assert column["top"][0]["value"] == "2026-03-31T14:05:09-04:00"
+
+
+def test_eight_digits_in_a_column_named_a_date_profile_as_a_date(tmp_path):
+    from profiling import profile
+
+    assert profile.logical_type(profiled(tmp_path, "a.csv", "filing_date\n20260331\n")["filing_date"]) == "DATE"
+
+
+@pytest.mark.parametrize("values, others", [
+    (["25-Mar-25"], {"END_DATE": ["31-DEC-9999"], "START_DATE": ["01-JAN-1900"]}),  # words for no date
+    (["01/02/2026"], {"EU_DATE": ["31.12.2025"]}),                                  # another style
+])
+def test_weak_evidence_settles_nothing(tmp_path, values, others):
+    with pytest.raises(SystemExit, match="filing_date"):
+        draft(tmp_path, {"FILING_DATE": values, **others})
+
+
+@pytest.mark.parametrize("value", ["03/31/2026 14:05:09Z", " N/A "])
+def test_what_drafts_also_reads(tmp_path, value):
+    _, columns = draft(tmp_path, {"FILING_DATE": [value, "03/31/2026 14:05:09Z"]})
+    assert read_back(columns, "filing_date", value) in (None, "2026-03-31T14:05:09+00:00")
+
+
+def test_a_format_the_reader_refuses_stops_the_draft(tmp_path):
+    with pytest.raises(SystemExit, match="does not take"):
+        draft(tmp_path, {"FILING_DATE": ["31/03/2026 EST"]}, dates={"filing_date": "%d/%m/%Y %Z"})

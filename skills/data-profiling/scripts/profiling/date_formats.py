@@ -36,6 +36,23 @@ def candidates(name: str) -> list[str]:
     return [f for f in FORMATS if f != EIGHT_DIGITS and not _CODE_LIKE.match(f)]
 
 
+def real_year(year: int) -> bool:
+    """A year that dates the data: not the 1900 or the 9999 a filer writes for no date."""
+    return 1900 < year < 2100
+
+
+def real_year_sql(text: str, form: str) -> str:
+    return f"year(try_strptime({text}, '{form}')) BETWEEN 1901 AND 2099"
+
+
+def declarable(form: str) -> bool:
+    """Whether the reader takes this format: a day, a month, a year, and nothing it would drop."""
+    bare = form.replace(".%f", "")
+    specifiers = [part[0] for part in bare.split("%")[1:] if part]
+    return (all(s in "YymbBdHIMSpz" for s in specifiers) and "d" in specifiers
+            and any(s in "Yy" for s in specifiers) and any(s in "mbB" for s in specifiers))
+
+
 def has_time(form: str) -> bool:
     return "%H" in form or "%I" in form
 
@@ -45,6 +62,10 @@ def order(form: str) -> str | None:
     if "%b" in form or "%B" in form or form.startswith("%Y"):
         return None
     return "DMY" if form.index("%d") < form.index("%m") else "MDY"
+
+
+def _separator(form: str) -> str:
+    return form[2:3]  # the character after the first of `%d` and `%m`
 
 
 def settle(column: dict, others: list[dict]) -> tuple[list[str], str | None, str | None]:
@@ -60,8 +81,10 @@ def settle(column: dict, others: list[dict]) -> tuple[list[str], str | None, str
         if not choices:
             return formats, None, "some values are day first and others month first: which does the source document?"
         if len(choices) > 1:
+            # Only a date written with the same separator: `31.12.2025` says nothing about `01/02/2026`.
+            mine = {_separator(f) for f in formats if order(f)}
             seen = {o["orders"][0] for o in others
-                    if len(o["orders"]) == 1 and any(order(f) for f in o["formats"])}
+                    if len(o["orders"]) == 1 and any(order(f) and _separator(f) in mine for f in o["formats"])}
             if len(seen) != 1:
                 return formats, None, (f"every value reads day first and month first ({' or '.join(formats)}), and no "
                                        "other date settles it: which is meant?")
@@ -70,7 +93,9 @@ def settle(column: dict, others: list[dict]) -> tuple[list[str], str | None, str
         formats = [f for f in formats if order(f) in (None, choices[0])]
     if any("%y" in f for f in formats):
         years = [y for o in others if o["years"] and not any("%y" in f for f in o["formats"]) for y in o["years"]]
-        if not years or column["years"][0] < min(years) - 5 or column["years"][1] > max(years) + 5:
+        # Dates half a century apart would hold either century.
+        if (not years or max(years) - min(years) >= 50 or not column["years"]
+                or column["years"][0] < min(years) - 5 or column["years"][1] > max(years) + 5):
             return formats, None, "the year has two digits and no other date settles the century: which is meant?"
         how.append("century from the other dates")
     return formats, ", ".join(how) or None, None

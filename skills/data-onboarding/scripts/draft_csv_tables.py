@@ -49,7 +49,8 @@ from pathlib import Path
 import yaml
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "data-profiling" / "scripts"))
-from profiling.date_formats import ISO_TIME, STAND_INS, candidates, has_time, named_date, order, settle  # noqa: E402
+from profiling.date_formats import (ISO_TIME, STAND_INS, candidates, declarable, has_time, named_date, order,  # noqa: E402
+                                    real_year, settle)
 
 INTEGER = re.compile(r"^-?\d+$")
 DECIMAL = re.compile(r"^-?\d+\.\d+$")
@@ -77,15 +78,17 @@ def date_column(name: str, values: list[str], declared: str | None) -> dict | No
 
     A date is never stored as text: a column that holds dates this cannot type stops the draft, and the plan says
     what it is under `dates` (its format) or `not_dates`."""
-    stands = sorted({v for v in values if v.strip() in STAND_INS})
+    stands = sorted({v.strip() for v in values if v.strip() in STAND_INS})
     filled = [v.strip() for v in values if v.strip() not in ("", *STAND_INS)]
     named = named_date(name)
     stop = SystemExit(f"{name}: holds dates this cannot type; state its format under `dates` in the plan, "
                       "or list it under `not_dates`")
     if declared:
+        if not declarable(declared):
+            raise SystemExit(f"{name}: the reader does not take the format {declared}")
         if not all(parsed(v, declared) for v in filled):
             raise SystemExit(f"{name}: not every value is a date written {declared}")
-        years = [parsed(v, declared).year for v in filled]
+        years = [year for v in filled if real_year(year := parsed(v, declared).year)]
         kind = "TIMESTAMP WITH TIME ZONE" if "%z" in declared else "TIMESTAMP" if has_time(declared) else "DATE"
         return {"kind": kind, "formats": [declared], "orders": [o for o in [order(declared)] if o],
                 "years": (min(years), max(years)) if years else None, "stands": stands, "declared": True}
@@ -95,9 +98,9 @@ def date_column(name: str, values: list[str], declared: str | None) -> dict | No
         return None
     instants = [iso_instant(v) for v in filled]
     if all(instants) and len({i.tzinfo is None for i in instants}) == 1:
-        years = [i.year for i in instants]
+        years = [i.year for i in instants if real_year(i.year)]
         return {"kind": "TIMESTAMP WITH TIME ZONE" if instants[0].tzinfo else "TIMESTAMP", "formats": [],
-                "orders": [], "years": (min(years), max(years)), "stands": stands}
+                "orders": [], "years": (min(years), max(years)) if years else None, "stands": stands}
     reads = [{f: read for f in candidates(name) if (read := parsed(v, f))} for v in filled]
     if not all(reads):
         if named or any(instants):
@@ -108,9 +111,10 @@ def date_column(name: str, values: list[str], declared: str | None) -> dict | No
     if any(instants) or len(zoned) > 1:
         raise stop  # one column cannot be both with and without a time zone, or both ISO and another timed spelling
     orders = [o for o in ("DMY", "MDY") if all(any(order(f) in (None, o) for f in r) for r in reads)]
-    years = [read.year for r in reads for read in r.values()]
+    years = [read.year for r in reads for read in r.values() if real_year(read.year)]
     kind = "TIMESTAMP WITH TIME ZONE" if zoned == {True} else "TIMESTAMP" if any(map(has_time, used)) else "DATE"
-    return {"kind": kind, "formats": used, "orders": orders, "years": (min(years), max(years)), "stands": stands}
+    return {"kind": kind, "formats": used, "orders": orders, "years": (min(years), max(years)) if years else None,
+            "stands": stands}
 
 
 def column_name(header: str) -> str:

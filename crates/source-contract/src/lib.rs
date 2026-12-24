@@ -1100,7 +1100,8 @@ fn declared_date(text: &str, format: &str) -> Option<String> {
     let format = format.replace(".%f", "%.f");
     let real = |year: i32| (1000..=9999).contains(&year); // `%Y` would read `26` as the year 26
     if format.contains("%z") {
-        let at = DateTime::parse_from_str(text, &format).ok().filter(|at| real(chrono::Datelike::year(at)))?;
+        let text = text.strip_suffix('Z').map_or_else(|| text.to_string(), |local| format!("{local}+00:00"));
+        let at = DateTime::parse_from_str(&text, &format).ok().filter(|at| real(chrono::Datelike::year(at)))?;
         Some(at.format("%Y-%m-%dT%H:%M:%S%.f%:z").to_string())
     } else if format.contains("%H") || format.contains("%I") {
         let at = NaiveDateTime::parse_from_str(text, &format).ok().filter(|at| real(chrono::Datelike::year(at)))?;
@@ -1693,6 +1694,7 @@ mod declared_date_format {
         let read = |text| match calendar_date(text, &args) { Ok(Val::Str(at)) => at, _ => "refused".to_string() };
         assert_eq!(read("31/03/2026 14:05:09.123"), "2026-03-31T14:05:09.123");
         assert_eq!(read("31/03/2026 14:05:09-0400"), "2026-03-31T14:05:09-04:00");
+        assert_eq!(read("31/03/2026 14:05:09Z"), "2026-03-31T14:05:09+00:00");
     }
 
     #[test]

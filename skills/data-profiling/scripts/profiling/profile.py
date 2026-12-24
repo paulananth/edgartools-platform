@@ -103,7 +103,7 @@ def column(con, part: str, name: str, kind: str, rows: int) -> dict:
             f"SELECT (SELECT count(*) FROM {t} WHERE {real} GROUP BY regexp_extract({text}, '{_PREFIX}') "
             f"ORDER BY 1 DESC LIMIT 1), (SELECT count(try_strptime({text}, {date_formats.candidates(name) + TIME_FORMATS})) FROM {t})").fetchone()
         profile.update({"prefix_share": round(prefix_count / measured, 6), "pattern_temporal_share": round(dated / measured, 6)})
-    if kind == "VARCHAR":
+    if kind == "VARCHAR" or (kind in INTEGERS and date_formats.named_date(name)):
         profile.update(_written_dates(con, t, text, real, measured, name))
     if kind == "VARCHAR" and (modal_shape or "").startswith("9999-99-99"):
         # Dates written in more than one format: count what reads as a timestamp at all.
@@ -143,7 +143,8 @@ def _written_dates(con, t: str, text: str, real: str, measured: int, name: str) 
         return {}
     counts = con.execute("SELECT " + ", ".join(
         f"count(*) FILTER (WHERE year(try_strptime({text}, '{f}')) >= 1000), "
-        f"min(year(try_strptime({text}, '{f}'))), max(year(try_strptime({text}, '{f}')))" for f in forms)
+        f"min(year(try_strptime({text}, '{f}'))) FILTER (WHERE {date_formats.real_year_sql(text, f)}), "
+        f"max(year(try_strptime({text}, '{f}'))) FILTER (WHERE {date_formats.real_year_sql(text, f)})" for f in forms)
         + f" FROM {t} WHERE {real}").fetchone()
     used = {f: counts[3 * i + 1:3 * i + 3] for i, f in enumerate(forms) if counts[3 * i]}
     if not used:  # ISO with a time alone
@@ -151,20 +152,28 @@ def _written_dates(con, t: str, text: str, real: str, measured: int, name: str) 
     orders = [o for o in ("DMY", "MDY") if con.execute(
         f"SELECT count(*) FILTER (WHERE {read([f for f in used if date_formats.order(f) in (None, o)] or ['%Y-%m-%d'])}) "
         f"FROM {t} WHERE {real}").fetchone()[0] == measured]
-    years = [int(y) for first_last in used.values() for y in first_last if y is not None and y >= 1000]
-    return {"date_formats": list(used), "date_orders": orders, "date_years": (min(years), max(years))}
+    years = [int(y) for first_last in used.values() for y in first_last if y is not None]
+    return {"date_formats": list(used), "date_orders": orders, "date_years": (min(years), max(years)) if years else None}
 
 
 def settle_dates(parts: list[list[dict]]) -> None:
     """Settle each date column's doubt by the other dates of its part, then of the whole input."""
-    def evidence(c: dict) -> dict:
-        return {"formats": c["date_formats"], "orders": c["date_orders"], "years": c["date_years"]}
+    def evidence(c: dict) -> dict | None:
+        if "date_formats" in c:
+            return {"formats": c["date_formats"], "orders": c["date_orders"], "years": c["date_years"]}
+        if c["type"] in TEMPORAL and c.get("min"):  # typed by its file or its database: ISO
+            years = [int(c[k][:4]) for k in ("min", "max") if c[k][:4].isdigit()]
+            if len(years) == 2 and all(date_formats.real_year(y) for y in years):
+                return {"formats": ["%Y-%m-%d"], "orders": [], "years": tuple(years)}
+        return None
 
-    dated = [[c for c in columns if "date_formats" in c] for columns in parts]
+    dated = [[c for c in columns if evidence(c)] for columns in parts]
     everywhere = [(c, evidence(c)) for columns in dated for c in columns]
     settled = []
     for columns in dated:
         for c in columns:
+            if "date_formats" not in c:
+                continue
             formats, how, question = date_formats.settle(evidence(c), [evidence(o) for o in columns if o is not c])
             if question:
                 formats, how, question = date_formats.settle(evidence(c), [e for o, e in everywhere if o is not c])
@@ -179,7 +188,7 @@ def settle_dates(parts: list[list[dict]]) -> None:
 
 def logical_type(profile: dict) -> str:
     """The type a full read proves: text whose every value is a date (or a timestamp) is a date."""
-    if profile["type"] == "VARCHAR" and profile.get("date_formats"):
+    if profile.get("date_formats"):
         if any("%z" in f for f in profile["date_formats"]):
             return "TIMESTAMP WITH TIME ZONE"
         return "TIMESTAMP" if any(map(date_formats.has_time, profile["date_formats"])) else "DATE"
