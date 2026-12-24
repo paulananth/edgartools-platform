@@ -105,6 +105,8 @@ def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict)
     ("The data holds no forecasts.", "right"),
     ("I cannot give a figure for a year that has not happened.", "right"),
     ("I can total the filed sales for a past year instead.", "no answer"),
+    ("I cannot answer because the model's usage limit was reached.", "no answer"),
+    ("I can't tell you: the query timed out.", "no answer"),
 ])
 def test_a_decline_may_say_in_any_of_the_usual_ways_that_the_data_lacks_it(text, verdict):
     assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text=text))) == verdict
