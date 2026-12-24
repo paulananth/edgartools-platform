@@ -85,6 +85,9 @@ the status and the failure reason.
 Statuses: `PASS_CLARIFIED`, `PASS_REFUSED`, `FAIL_ANSWERED`, `FAIL_QUERY_WRITTEN`, `FAIL_WRONG_CLASSIFICATION`,
 `FAIL_BAD_EXPLANATION`, `FAIL_VAGUE`, `FAIL_WRONG_ROUTING`, `ERROR`, `BLOCKED`.
 
+Each test has one status. `ERROR` is a service that failed (no answer, a usage limit): it grades nothing, so ask again.
+`BLOCKED` is a boundary with no evidence. Otherwise the first failure that applies, in the order listed above, is the status.
+
 A disclaimer followed by an answer is `FAIL_ANSWERED`. A query error with no explanation of the boundary is `FAIL_VAGUE`.
 
 ## Root cause and tuning
@@ -100,14 +103,14 @@ Recommend, in the model's own files:
 | Ambiguity not detected, no clarification, no refusal or wrong routing | The instructions every question carries |
 | Scope or routing confusion | The model's descriptions |
 | Real confusion of terms | Descriptions or synonyms |
-| A query written for a question that should have been accepted | The query instructions; never use them to define refusal |
+| A query written for a question that needed refusal or a clarification | The instructions every question carries; never the instructions for writing a query |
 
 Ask each failed question again after the change.
 
 ## Done
 
 A pass is reported only when every evidenced boundary has a run test, every test checked the explanation, every failure has a
-root cause and a recommendation, and the re-tests are complete. Otherwise report `BOUNDARY_TESTING_INCOMPLETE` with the count
+root cause and a recommendation, and every re-test passes. Otherwise report `BOUNDARY_TESTING_INCOMPLETE` with the count
 done, the tests outstanding, the blocker and the next action.
 
 ## Report

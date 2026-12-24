@@ -16,7 +16,8 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
 
 - State the target as a count over one declared question set, such as 99 of 100 right.
 - Compute each expected answer from the store when the run starts, by a query written apart from the service.
-- The score is one full run on one setup, reported with the answering model's name. Never add results of several runs together.
+- The score is one full run on one setup, reported with each answering model's name and the questions it answered. A setup
+  that gives named questions to a stronger model is set before the run starts. Never add results of several runs together.
 - From a run's first question to its last, change no data, rule, model or question, and run no heavy query on the store: a
   figure that moves or a query that times out reads as a wrong answer. Stop what shares the machine and is not needed.
 - A question reworded or an expected query corrected since the last run is no gain of the model's: count those apart.

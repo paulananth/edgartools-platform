@@ -13,6 +13,7 @@ idea how the data is held. Read `CONTEXT.md` for the business words first.
 ## What you need
 
 - A running question-answering service that holds the semantic model ([asking the platform a question](../auto-ontology-product-query/SKILL.md)).
+- A read-only login to the store, to run each question's expected query.
 - A way to read that model's definition. Without it, say briefly that answerable questions cannot be guaranteed, and stop. Never
   invent what the model holds.
 
