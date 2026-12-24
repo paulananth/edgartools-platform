@@ -46,6 +46,9 @@ AutoOntology reads PostgreSQL keys from a view that hides them from a login that
 A rule about a join names its trap: a master with an empty name, a masked identifier that matches nothing, a table of a
 filing that repeats each of its rows.
 
+A rule names exactly what it changes, since it is applied wherever its words fit: say which clause a column goes in and in
+what place ("order by the figure; the key only breaks a tie"), and which figure changes sign, never a kind of figure.
+
 A question's words steer the choice of domain: where a phrase of one domain's name also asks for another domain's figure,
 say in the rules which one holds it.
 

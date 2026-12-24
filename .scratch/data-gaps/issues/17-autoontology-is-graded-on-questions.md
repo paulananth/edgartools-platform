@@ -73,4 +73,6 @@ At least 113 of 114 right in one full run.
 - [x] The general rules sharpened and applied to AutoOntology; read back with no instruction missing (2026-12-24 12:47 ET)
 - [x] Golden records with no name found while tracing, ticketed as data-gaps 29 (2026-12-24 12:47 ET)
 - [x] The 26 misses asked again on gpt-6-luna with the sharpened rules and corrected keys: 20 right, against 12 before. A check of the fixes, not a score. Of the six left: two rules clear and ignored, two questions worded to allow the wrong reading, one rule of mine that collided (net flow's sign, reworded), and two causes of their own ticketed: CUSIPs readable (data-gaps 30), slow security names (data-gaps 31) (2026-12-24 12:47 ET)
+- [x] Full run of the 114 on gpt-6-luna with rules before the reviews' rewording: 98 right, against 88. Not the score, since rules changed after. Of the 16 misses, a rule of ours caused four: "rank by the thing's own key" was read as ordering by the key first (three), and "a positive number" as ABS on filed amounts (one). Both reworded (2026-12-24 13:22 ET)
+- [x] Two questions say the shape of the answer they are graded on (calls and puts side by side; one percentage a year), so their scores are not comparable with earlier ones (2026-12-24 13:22 ET)
 - [ ] Learning → skill

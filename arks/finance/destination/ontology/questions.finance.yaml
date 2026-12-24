@@ -801,7 +801,7 @@ ontology_questions:
 
 - view: institutional_holdings
   question: >-
-    What was the market value of the call options and of the put options that managers reported at March 31, June 30 and September 30, 2026? Show each of the three dates separately, and leave out amended reports.
+    What was the market value of the call options and of the put options that managers reported at March 31, June 30 and September 30, 2026? Show each of the three dates separately, with the calls and the puts side by side, and leave out amended reports.
   sql: >-
     SELECT f.report_date, SUM(CASE WHEN h.put_call = 'Call' THEN h.market_value END), SUM(CASE WHEN h.put_call = 'Put' THEN h.market_value END) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, report_date, MIN(cik) AS cik FROM
     silver.thirteenf_filing WHERE form = '13F-HR' AND report_date IN (DATE '2026-03-31', DATE '2026-06-30', DATE '2026-09-30') GROUP BY accession_number, report_date) f
@@ -1170,8 +1170,8 @@ ontology_questions:
 
 - view: public_offerings
   question: >-
-    Of the companies first priced in each year from 2019 to 2024 that reported a US dollar net income or loss for fiscal year 2025, what percentage made a
-    profit that year?
+    Give one percentage for each year from 2019 to 2024: of the companies first priced in that year that reported a US dollar net income or loss for fiscal
+    year 2025, what percentage made a profit in fiscal year 2025?
   sql: >-
     SELECT EXTRACT(YEAR FROM p.d), 100.0 * COUNT(CASE WHEN x.v > 0 THEN 1 END) / COUNT(*) FROM (SELECT cik, MIN(filing_date) AS d FROM silver.ipo_filing
     WHERE stage = 'priced' GROUP BY cik) p JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income'
