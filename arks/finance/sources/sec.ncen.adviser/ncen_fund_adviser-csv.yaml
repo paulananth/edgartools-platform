@@ -95,17 +95,17 @@ read:
             null_if:
             - ''
         advisor_start_date:
-          text:
+          date:
             path: ADVISOR_START_DATE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         advisor_terminated_date:
-          text:
+          date:
             path: ADVISOR_TERMINATED_DATE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         period:
           context:
             name: period

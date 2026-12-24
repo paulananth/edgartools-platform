@@ -21,7 +21,7 @@ columns:
   source: DEFAULT_NATURE
   sensitivity: none
 - name: default_date
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Date of default
   source: DEFAULT_DATE

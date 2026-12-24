@@ -45,17 +45,17 @@ read:
             null_if:
             - ''
         filing_date:
-          text:
+          date:
             path: FILING_DATE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         report_ending_period:
-          text:
+          date:
             path: REPORT_ENDING_PERIOD
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         is_report_period_lt_12month:
           text:
             path: IS_REPORT_PERIOD_LT_12MONTH
@@ -75,11 +75,11 @@ read:
             null_if:
             - ''
         date_signed:
-          text:
+          date:
             path: DATE_SIGNED
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         signature:
           text:
             path: SIGNATURE

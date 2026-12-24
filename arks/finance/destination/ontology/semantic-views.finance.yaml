@@ -348,9 +348,9 @@ datasets:
     instructions: |-
       - Each row is one yearly report
         - "filed in": period, on every silver.ncen_ table: filter the table being counted; the filing quarter as text, '2025-12-31T00:00:00+00:00' = October to December 2025
-        - "year ended": silver.ncen_filing.report_ending_period, text like 31-DEC-2025
+        - "year ended": silver.ncen_filing.report_ending_period, a date
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number; never build it from fund_id
-      - Dates are text: order by CAST(filing_date AS DATE)
+      - Order yearly reports by silver.ncen_filing.filing_date
       - N-CEN/A repeats its funds: count a fund once per cik and series_id, from the latest silver.ncen_filing.filing_date
       - What a fund is: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a row in a detail table such as ncen_fund_etf
       - fund_id is a row's key, not a fund's identifier

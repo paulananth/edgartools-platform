@@ -39,11 +39,11 @@ read:
             null_if:
             - ''
         date_of_change:
-          text:
+          date:
             path: DATE_OF_CHANGE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         change_explanation:
           text:
             path: CHANGE_EXPLANATION

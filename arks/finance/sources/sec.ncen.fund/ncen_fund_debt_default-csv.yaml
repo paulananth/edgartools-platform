@@ -40,11 +40,11 @@ read:
             null_if:
             - ''
         default_date:
-          text:
+          date:
             path: DEFAULT_DATE
             path_mode: member
-            null_if:
-            - ''
+            kind: calendar
+            format: '%d-%b-%Y'
         default_amnt_per_1000:
           text:
             path: DEFAULT_AMNT_PER_1000

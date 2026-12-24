@@ -43,6 +43,8 @@ def _handle(args):
         elif args.silver_command == "register":
             result = database.register(owned("silver"), spec_file(args.spec, args.part),
                                        runtime_role=args.runtime_role)
+        elif args.silver_command == "drop":
+            result = database.drop(owned("silver"), args.table, runtime_role=args.runtime_role)
         elif args.silver_command == "order":
             from .derived import build_order
 
@@ -111,6 +113,10 @@ def _commands(parser):
     registered.add_argument("--part", help="The part whose silver spec to use, when the file is a findings.yaml")
     registered.add_argument("--runtime-role", required=True)
     registered.set_defaults(handler=_handle)
+    dropped = commands.add_parser("drop", help="Drop a silver table and its registered spec, to rebuild it from its captures")
+    dropped.add_argument("table")
+    dropped.add_argument("--runtime-role", required=True)
+    dropped.set_defaults(handler=_handle)
     ordered = commands.add_parser("order", help="The spec files in the order to register them: each after those its build reads")
     ordered.add_argument("specs", type=Path, nargs="+", help="Spec files (JSON or YAML)")
     ordered.set_defaults(handler=_handle)

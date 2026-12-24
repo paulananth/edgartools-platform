@@ -75,13 +75,13 @@ columns:
   source: IS_ADVISOR_HIRED
   sensitivity: none
 - name: advisor_start_date
-  type: VARCHAR
+  type: DATE
   nullable: true
   definition: If hired during the reporting period, start date
   source: ADVISOR_START_DATE
   sensitivity: none
 - name: advisor_terminated_date
-  type: VARCHAR
+  type: DATE
   nullable: true
   definition: Termination date
   source: ADVISOR_TERMINATED_DATE

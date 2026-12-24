@@ -100,6 +100,20 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     return result
 
 
+def drop(engine, name: str, *, runtime_role: str) -> dict:
+    """Drop a silver table and the spec registered for it, together, so a changed spec can be registered and the table
+    loaded again from its captures. A table something else depends on, such as a view, is refused by the database."""
+    sets_up(engine, "silver")
+    with engine.begin() as conn:
+        _separate(conn, runtime_role)
+        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
+        if not conn.scalar(text("SELECT 1 FROM config.table_spec WHERE table_name=:t"), {"t": name}):
+            raise Blocked(f"silver.{name} has no registered spec; nothing is dropped")
+        conn.execute(text(f"DROP TABLE {silver_schema(name)}.{specs.quote(name)}"))
+        conn.execute(text("DELETE FROM config.table_spec WHERE table_name=:t"), {"t": name})
+    return {"table": name, "dropped": True}
+
+
 def _create_indexes(engine, spec: dict) -> None:
     """Create each index the spec declares that its table lacks: a table that holds rows gains it in place."""
     from .tables import data_table

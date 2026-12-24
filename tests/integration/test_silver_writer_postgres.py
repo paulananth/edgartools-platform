@@ -147,6 +147,25 @@ def test_the_runtime_reads_specs_and_writes_rows_but_cannot_register_or_create(s
         silver.register(runtime, visit_spec(), runtime_role=RUNTIME)
 
 
+def test_a_dropped_table_takes_its_spec_so_a_changed_spec_registers_and_a_read_table_stays(stores):
+    owner, runtime = stores
+    silver.register(owner, visit_spec(), runtime_role=RUNTIME)
+    with owner.begin() as conn:
+        conn.execute(text("CREATE VIEW silver.visit_reader AS SELECT * FROM silver.visit"))
+    with pytest.raises(DBAPIError, match="visit_reader"):
+        silver.drop(owner, "visit", runtime_role=RUNTIME)
+    assert silver.created(runtime, visit_spec())["same"] is True  # the refused drop left the table and its spec
+    with pytest.raises(Blocked, match="Separate schema owner"):
+        silver.drop(runtime, "visit", runtime_role=RUNTIME)
+    with owner.begin() as conn:
+        conn.execute(text("DROP VIEW silver.visit_reader"))
+    assert silver.drop(owner, "visit", runtime_role=RUNTIME) == {"table": "visit", "dropped": True}
+    assert silver.created(runtime, visit_spec())["created"] is False
+    assert silver.register(owner, widened(), runtime_role=RUNTIME)["created"] is True
+    with pytest.raises(Blocked, match="no registered spec"):
+        silver.drop(owner, "never_registered", runtime_role=RUNTIME)
+
+
 def test_a_spec_becomes_a_table_with_comments_and_a_changed_spec_is_refused(stores):
     owner, runtime = stores
     assert silver.created(runtime, visit_spec()) == {"table": visit_spec()["table"], "created": False, "same": False}

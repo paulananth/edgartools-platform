@@ -21,7 +21,7 @@ columns:
   source: VALUATION_METHOD_CHANGE_SEQNUM
   sensitivity: none
 - name: date_of_change
-  type: VARCHAR
+  type: DATE
   nullable: false
   definition: Date of change
   source: DATE_OF_CHANGE
