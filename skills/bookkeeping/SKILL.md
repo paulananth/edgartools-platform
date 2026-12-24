@@ -446,7 +446,7 @@ delivery) requires readable frozen documents; a completed run is not reopened.
 
 ## Recover mode
 
-Find why work stopped with the [five whys](../data-platform/ROOT-CAUSE.md).
+Find why work stopped with the [five whys](../root-cause-analysis/SKILL.md).
 Use [Resume from the source log](RECOVERY.md#resume-from-the-source-log) to
 compare the frozen evidence and choose the recovery action for the run's grain.
 
