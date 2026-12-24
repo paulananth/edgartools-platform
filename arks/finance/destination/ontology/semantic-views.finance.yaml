@@ -320,7 +320,7 @@ datasets:
     instructions: |-
       - Filter one report_date before summing; never add quarters
       - 13F-HR/A can repeat the holdings it amends: say so with a total
-      - Holdings are filed on 13F-HR and its amendment 13F-HR/A; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
+      - An original holdings report is 13F-HR; 13F-HR/A amends one; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
       - A holding's security: JOIN master.thirteenf_holding_held_security s ON s.accession_number and s.holding_index, then master.security m ON m.entity_id = s.entity_id
         - sum or count by s.entity_id and show m.name; never group by a name
         - a manager's total and count of securities keep a holding with no security master (LEFT JOIN; group it by its own cusip, never show it); a list of securities holds mastered ones only
