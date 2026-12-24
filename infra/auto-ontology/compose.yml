@@ -1,0 +1,6 @@
+# Settings this platform gives AutoOntology, loaded over the upstream compose file at every start.
+services:
+  auto-ontology:
+    environment:
+      # A row count of each candidate table before writing a query: our master views take seconds to minutes to count.
+      TEXT_TO_SQL_REACT_SIBLINGS: "false"

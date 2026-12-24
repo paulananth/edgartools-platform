@@ -1,7 +1,8 @@
 """The master views: how a reader that is not Gold reads MDM (data-modeling GOLD.md, "The masters reach a reader the
 same way"). In the `master` schema:
 
-- one view per entity type Gold lists as a dimension: each canonical master once, with its name;
+- one view per entity type Gold lists as a dimension: each canonical master once, with its name and the attributes the
+  dimension declares;
 - `identifier`: every identifier a master holds, one row per value, filed under the surviving id;
 - `cross_reference`: the source key each master is known by in a source, under the surviving id;
 - one view for each Gold fact link whose column is a masked identifier: the fact's own key and the master's id, since a
@@ -22,24 +23,33 @@ SCHEMA = "master"
 _master = sa.table("golden_record", *map(sa.column, ["entity_id", "entity_type", "status", "canonical_id", "body"]), schema="mdm")
 _identifier = sa.table("golden_record_identifier", *map(sa.column, ["namespace", "value", "entity_id"]), schema="mdm")
 _binding = sa.table("master_binding", *map(sa.column, ["source_code", "source_key", "entity_type", "master_id"]), schema="silver")
+# A binding holds its master's id as text. Read it as the type of golden_record.entity_id, so a join finds the master by its
+# key: converting the key instead leaves its index unusable, and every lookup then reads every master.
+_bound_id = sa.cast(_binding.c.master_id, sa.CHAR(36))
 
 
 def _text(value: str):
     return sa.literal(value, sa.String)
 
 
-def _name(master, config: dict):
-    """The first of the name fields the master holds, with a masked identifier written into it replaced."""
-    body = sa.cast(master.c.body, sa.JSON)
-    path = config["master"]["name_value_path"]
-    name = sa.func.coalesce(*(body[tuple(path.format(field=field).split("."))].as_string()
-                              for field in config["master"]["name_fields"]))
+def _field(master, config: dict, field: str):
+    path = config["master"]["name_value_path"].format(field=field)
+    return sa.cast(master.c.body, sa.JSON)[tuple(path.split("."))].as_string()
+
+
+def _shown(value, master, config: dict):
+    """A master's text with a masked identifier written into it replaced, for the entity types the rules name."""
     hidden = (config.get("masked_in_names") or {}).get("kinds")
     if not hidden:
-        return name
+        return value
     patterns = "|".join(identifier_types.load()[n].pattern for n in config["masked_identifiers"])
-    masked = replace_every(name, f"(^|[^0-9A-Za-z])({patterns})([^0-9A-Za-z]|$)", rf"\1{config['mask']}\3")
-    return sa.case((master.c.entity_type.in_([_text(kind) for kind in hidden]), masked), else_=name)
+    masked = replace_every(value, f"(^|[^0-9A-Za-z])({patterns})([^0-9A-Za-z]|$)", rf"\1{config['mask']}\3")
+    return sa.case((master.c.entity_type.in_([_text(kind) for kind in hidden]), masked), else_=value)
+
+
+def _name(master, config: dict):
+    """The first of the name fields the master holds."""
+    return _shown(sa.func.coalesce(*(_field(master, config, field) for field in config["master"]["name_fields"])), master, config)
 
 
 def _surviving(source, filed_id):
@@ -59,7 +69,7 @@ def _identifiers(config: dict):
 
 
 def _cross_reference(config: dict):
-    joined, master = _surviving(_binding, _binding.c.master_id)
+    joined, master = _surviving(_binding, _bound_id)
     body = sa.select(_binding.c.source_code, _binding.c.source_key, master.c.entity_type, master.c.entity_id).select_from(joined)
     hidden = (config.get("masked_source_keys") or {}).get("kinds")
     return body.where(master.c.entity_type.not_in([_text(kind) for kind in hidden])) if hidden else body
@@ -78,7 +88,7 @@ def _masked_links(config: dict) -> dict:
                 continue
             rows = sa.table(table, *map(sa.column, [*fact["key"], link["column"]]), schema=schema)
             bound = sa.and_(_binding.c.source_code == _text(link["source_code"]), _binding.c.source_key == rows.c[link["column"]])
-            joined, master = _surviving(rows.join(_binding, bound), _binding.c.master_id)
+            joined, master = _surviving(rows.join(_binding, bound), _bound_id)
             named = [table, link["role"], link["kinds"][0]]
             if link["role"] == link["kinds"][0]:
                 named.pop()
@@ -95,7 +105,8 @@ def selects(config: dict) -> dict:
             continue
         kind = item["master_kind"]
         master = _master.alias("master")
-        views[kind] = sa.select(master.c.entity_id, _name(master, config).label("name"), master.c.status).where(
+        attributes = (_shown(_field(master, config, field), master, config).label(field) for field in item.get("attributes", []))
+        views[kind] = sa.select(master.c.entity_id, _name(master, config).label("name"), master.c.status, *attributes).where(
             master.c.entity_type == _text(kind), master.c.canonical_id == master.c.entity_id)
     if not views:  # an unassembled rules folder lists none: dropping every view on that would empty the masters
         raise ValueError("The rules hold no master dimension: assemble them before making the master views")

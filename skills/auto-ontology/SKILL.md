@@ -195,6 +195,21 @@ For a laptop, set `APP_URL` to `http://127.0.0.1:3000`. Do not publish that orig
 Blank `CONNECTION_STRINGS` in `.env`, copied from the upstream example, before the first start; `sync-auto` writes the readers there. A placeholder sample database is not an approved source. Leave it empty until a scoped synthetic source, or a separately approved MDM, RDM, or Silver source, exists. Check host ports `3000`, `3001`, `3002`, `5050`, and `POSTGRES_PORT`, and the fixed container names, before Compose. Do not stop another stack to free them. Start and stop the sibling stack through `bash infra/scripts/catalog-services.sh start|stop`, with `AUTO_ONTOLOGY_DIR` set to its checkout wherever it is.
 
 
+## Keep a question fast
+
+`infra/auto-ontology/compose.yml` holds this platform's settings and every start loads it. It turns off the row count
+AutoOntology takes of each candidate table before writing a query (`TEXT_TO_SQL_REACT_SIBLINGS`): counting a master view reads
+every master, takes seconds to minutes, and tells the model nothing.
+
+When questions are slow, find where one question's time goes before changing anything: its model calls (the gateway's usage
+log), then the gaps between the application log's lines. Then time the declared answer queries alone
+([performance-tuning](../performance-tuning/SKILL.md)). Asking several at once is faster in total than one at a time.
+
+- Before a graded run, stop the containers it does not use (the catalog, load monitoring): they share the machine.
+- Count a time limit hit by its `run_sql failed` or chat failure line. One hit prints the words on several traceback lines.
+- Change a server setting only for a wait the store shows (locks, spill to disk, connections near the limit), read with
+  [database-monitoring](../database-monitoring/SKILL.md). Add a cache only when the same work is measured twice.
+
 ## Initialize (preserve by default)
 
 1. Establish the exact target, deployment mode, pinned release/chart, public URL, current resource owner, and whether this is a new install or a reset. Inspect the existing target before changing it. If any value is unknown, stop before writes.

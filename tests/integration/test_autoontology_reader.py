@@ -175,3 +175,22 @@ def test_a_generated_sql_attribute_that_reads_outside_the_stores_is_left_over_an
         assert [row[0] for row in cur.fetchall()] == ["alias", "by-hand", "certified", "inside"]
         cur.execute("SELECT langchain_metadata->>'id' FROM vdb.semantic_layer ORDER BY 1")
         assert [row[0] for row in cur.fetchall()] == ["alias", "beds", "by-hand", "certified", "inside"]
+
+
+def test_a_source_whose_first_schema_only_holds_a_stores_views_connects_to_that_stores_database(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            for schema in ("mdm", "master"):
+                cur.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+            cur.execute("CREATE TABLE mdm.master_row (id bigint)")
+            cur.execute("CREATE VIEW master.ward AS SELECT id FROM mdm.master_row")
+        # the owner login's file names the data database alone, as a real one does
+        owner = {"DATA_URL": server.url(driver="postgresql+psycopg2")}
+        source = {"variable": "DATA_DATABASE_URL", "role": "invented_view_reader", "stores": ["master"]}
+
+        _, result = readers.provision(source, owner, tmp_path / "reader.env", plain_loopback=True)
+
+        assert result["readable_relations"] == 1  # the view; the table it reads stays unreadable

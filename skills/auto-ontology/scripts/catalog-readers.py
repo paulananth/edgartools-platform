@@ -113,9 +113,10 @@ def verify(url, expected=None, plain_loopback=False):
 
 def owner_url(owner, store):
     """The owner file's URL of the database that holds the source's store (bezalel.database_connections)."""
-    from bezalel.database_connections import store_url
+    from bezalel.database_connections import SCHEMA_STORES, store_url
 
-    return store_url(store, owner).render_as_string(hide_password=False)
+    # a schema of views, such as `master`, belongs to the store whose tables it reads
+    return store_url(SCHEMA_STORES.get(store, store), owner).render_as_string(hide_password=False)
 
 
 def shared_password(saved, role):

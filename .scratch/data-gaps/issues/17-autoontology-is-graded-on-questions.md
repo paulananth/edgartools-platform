@@ -49,3 +49,17 @@ sales count.
 - [x] A fund is named by its series's master and an adviser by its filing's; every ranking example keeps named rows only, takes
   each fund's latest report and gives a filing of several managers to its lowest cik, as the answer keys do (contract
   tests, 2026-12-23 14:38 ET)
+
+## Accuracy to 99% (operator, 2026-12-24: "run auto ontology questions find issues fix the root cause repeat until we get 99% accuracy")
+
+At least 113 of 114 right in one full run.
+
+- [ ] The master views on the hosted store, with each dimension's attributes, and AutoOntology reads them in place of the MDM tables
+- [ ] The general business rules the misses showed
+- [ ] Answer keys on the master views; three keys' sign and unfiled parts fixed
+- [ ] All 114 graded; misses traced and fixed until 113 or more are right
+- [ ] Learning → skill
+- [x] AutoOntology no longer counts the rows of each candidate table before writing a query: the running container reads the setting as off; one revenue question took 60 s before and 24 to 55 s after (2026-12-24 11:21 ET)
+- [x] A master view joins a source key in the master's own key type: `test_a_source_key_reaches_its_master_by_the_masters_own_key` failed on the old views (the plan cast `filed.entity_id` to text) and passes; views replaced on the hosted store, reader grants read back (2026-12-24 11:21 ET)
+- [x] The affected tests pass: 261 contract tests and 19 database tests (2026-12-24 11:21 ET)
+- [ ] Review (Standards, Spec, GoF) and PR

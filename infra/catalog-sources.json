@@ -3,7 +3,7 @@
     {
       "variable": "DATA_DATABASE_URL",
       "role": "discovery_reader",
-      "stores": ["mdm", "reference", "silver"]
+      "stores": ["master", "reference", "silver"]
     }
   ]
 }

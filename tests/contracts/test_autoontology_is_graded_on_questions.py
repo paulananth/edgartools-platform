@@ -170,3 +170,14 @@ def test_the_questions_a_run_missed_are_those_not_right_in_it_and_those_worded_s
                                {"question": "Who is on call?", "verdict": "no answer"}]))
     declared = [{"question": each} for each in ("How many wards?", "How many beds?", "Who is on call?", "How many nurses?")]
     assert [each["question"] for each in asking.missed(declared, run)] == ["How many beds?", "Who is on call?", "How many nurses?"]
+
+
+def test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting(monkeypatch):
+    questions = [{"question": "How many wards?", "view": "silver.ward"}, {"question": "How many beds?", "view": "silver.ward"}]
+    monkeypatch.setattr(asking, "graded", lambda engine, site, refused, question: {"question": question["question"], "verdict": "right"})
+    seen = []
+
+    done = asking.graded_all(None, None, None, questions, 1, lambda results: seen.append([each["verdict"] for each in results]))
+
+    assert seen == [["waiting", "waiting"], ["right", "waiting"], ["right", "right"]]
+    assert [each["question"] for each in done] == ["How many wards?", "How many beds?"]
