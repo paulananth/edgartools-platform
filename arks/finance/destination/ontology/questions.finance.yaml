@@ -1340,13 +1340,13 @@ ontology_questions:
   question: >-
     How much net money (sales and reinvestments less redemptions) went into funds in the three months of the reports as of March 31, 2025 and of March 31, 2026? Count each fund series once for each date. Leave out funds that are not set up as a series.
   sql: >-
-    SELECT '2025-03-31' AS as_of, SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT '2026-03-31', SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
+    SELECT DATE '2025-03-31' AS as_of, SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2026-03-31', SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
 
 - view: fund_portfolios
   question: >-
     What was the median fund's net assets in US dollars on March 31 of 2025 and of 2026? Count each fund series once for each date. Leave out funds that are not set up as a series.
   sql: >-
-    SELECT '2025-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT '2026-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
+    SELECT DATE '2025-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2026-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
 
 - view: fund_portfolios
   question: >-
@@ -1394,7 +1394,7 @@ ontology_questions:
   question: >-
     In each quarter end from June 30, 2025 to March 31, 2026, how many funds reported and what were their combined net assets in US dollars? Count each fund series once for each date. Leave out funds that are not set up as a series.
   sql: >-
-    SELECT '2025-06-30', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-06-30' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT '2025-09-30', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-09-30' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT '2025-12-31', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-12-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT '2026-03-31', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
+    SELECT DATE '2025-06-30', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-06-30' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2025-09-30', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-09-30' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2025-12-31', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-12-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2026-03-31', COUNT(*), SUM(net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
 
 - view: fund_portfolios
   question: >-
@@ -1418,7 +1418,7 @@ ontology_questions:
   question: >-
     What was the median investment manager's reported market value at March 31, June 30 and September 30, 2026? Leave out amended reports.
   sql: >-
-    SELECT '2026-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t UNION ALL SELECT '2026-06-30', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t UNION ALL SELECT '2026-09-30', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t
+    SELECT DATE '2026-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t UNION ALL SELECT DATE '2026-06-30', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t UNION ALL SELECT DATE '2026-09-30', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t
 
 - view: institutional_holdings
   question: >-
@@ -1436,7 +1436,7 @@ ontology_questions:
   question: >-
     What percentage of the market value of all reported holdings was options, calls and puts together, at March 31, June 30 and September 30, 2026? Leave out amended reports.
   sql: >-
-    SELECT '2026-03-31', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT '2026-06-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT '2026-09-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number
+    SELECT DATE '2026-03-31', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT DATE '2026-06-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT DATE '2026-09-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number
 
 - view: institutional_holdings
   question: >-
@@ -1496,7 +1496,7 @@ ontology_questions:
   question: >-
     What percentage of exchange-traded funds and of other funds lent securities, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report.
   sql: >-
-    SELECT COALESCE(is_etf = 'Y', FALSE), 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y') / COUNT(*) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f GROUP BY 1 ORDER BY 1
+    SELECT 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y') / COUNT(*) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f GROUP BY COALESCE(is_etf = 'Y', FALSE) ORDER BY 1
 
 - view: registered_funds
   question: >-
@@ -1538,7 +1538,7 @@ ontology_questions:
   question: >-
     In each filing quarter from October 2025 to September 2026, how many fund companies filed a yearly report, and how many of them noted a material weakness?
   sql: >-
-    SELECT period, COUNT(DISTINCT cik), COUNT(DISTINCT cik) FILTER (WHERE is_material_weakness_noted = 'Y') FROM silver.ncen_registrant WHERE period BETWEEN '2025-12-31' AND '2026-09-30T23' GROUP BY period ORDER BY period
+    SELECT CAST(period AS DATE), COUNT(DISTINCT cik), COUNT(DISTINCT cik) FILTER (WHERE is_material_weakness_noted = 'Y') FROM silver.ncen_registrant WHERE period BETWEEN '2025-12-31' AND '2026-09-30T23' GROUP BY period ORDER BY period
 
 - view: registered_funds
   question: >-
@@ -1556,11 +1556,11 @@ ontology_questions:
   question: >-
     What were the combined average net assets of exchange-traded funds, index mutual funds and all other funds, in the yearly reports filed from January to March 2026? Money market funds report a daily average and other funds a monthly one: use whichever each reports. Count each fund once, from its latest report.
   sql: >-
-    SELECT CASE WHEN is_etf = 'Y' THEN 'etf' WHEN is_index = 'Y' THEN 'index' ELSE 'other' END, SUM(CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets END) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f GROUP BY 1 ORDER BY 1
+    SELECT SUM(CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets END) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f GROUP BY CASE WHEN is_etf = 'Y' THEN 1 WHEN is_index = 'Y' THEN 2 ELSE 3 END ORDER BY 1
 
 - view: registered_funds
   question: >-
-    Which ten funds had the largest share of their average net assets out on loan, among funds with more than 1 billion US dollars of average net assets, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report.
+    Which ten funds had the largest share of their average net assets out on loan, as a percentage (5 means 5%), among funds with more than 1 billion US dollars of average net assets, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report.
   sql: >-
     SELECT m.name, 100 * f.avg_value_sec_loan / f.monthly_avg_net_assets FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f JOIN master.identifier i ON i.identifier_type = 'sec_series_id' AND i.value = f.series_id JOIN master.fund_structure m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE f.monthly_avg_net_assets > 1000000000 AND f.avg_value_sec_loan IS NOT NULL ORDER BY 2 DESC, f.series_id FETCH FIRST 10 ROWS ONLY
 
@@ -1568,41 +1568,41 @@ ontology_questions:
   question: >-
     How many registered funds filed their first yearly report, in each filing quarter from October 2025 to September 2026?
   sql: >-
-    SELECT period, COUNT(*) FROM (SELECT DISTINCT f.period, g.cik, f.series_id FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.is_first_filing = 'Y' AND f.period BETWEEN '2025-12-31' AND '2026-09-30T23') x GROUP BY period ORDER BY period
+    SELECT CAST(period AS DATE), COUNT(*) FROM (SELECT DISTINCT f.period, g.cik, f.series_id FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.is_first_filing = 'Y' AND f.period BETWEEN '2025-12-31' AND '2026-09-30T23') x GROUP BY period ORDER BY period
 
 - view: private_funds
   question: >-
-    What percentage of each type of private fund uses a prime broker, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    What percentage of each type of private fund uses a prime broker, in advisers' regulatory filings as of March 31, 2026? Count each fund once. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE uses_prime_brokers = 'Y') / COUNT(DISTINCT fund_id) FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type ORDER BY fund_type
 
 - view: private_funds
   question: >-
-    What percentage of each type of private fund uses an outside administrator, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    What percentage of each type of private fund uses an outside administrator, in advisers' regulatory filings as of March 31, 2026? Count each fund once. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE uses_administrator = 'Y') / COUNT(DISTINCT fund_id) FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type ORDER BY fund_type
 
 - view: private_funds
   question: >-
-    What percentage of each type of private fund is a fund of funds, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    What percentage of each type of private fund is a fund of funds, in advisers' regulatory filings as of March 31, 2026? Count each fund once. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE fund_of_funds = 'Y') / COUNT(DISTINCT fund_id) FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type ORDER BY fund_type
 
 - view: private_funds
   question: >-
-    For each type of private fund, what percentage received a clean audit opinion, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    For each type of private fund, what percentage received a clean audit opinion, in advisers' regulatory filings as of March 31, 2026? Count each fund once. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE unqualified_opinion = 'Yes') / COUNT(DISTINCT fund_id) FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type ORDER BY fund_type
 
 - view: private_funds
   question: >-
-    What is the median number of investors in each type of private fund, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    What is the median number of investors in each type of private fund, in advisers' regulatory filings as of March 31, 2026? Count each fund once. Use the highest figure reported for each fund. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY o) FROM (SELECT fund_type, fund_id, MAX(owners) AS o FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type, fund_id) x GROUP BY fund_type ORDER BY fund_type
 
 - view: private_funds
   question: >-
-    For each type of private fund, what was the average percentage owned by investors from outside the United States, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
+    For each type of private fund, what was the average percentage owned by investors from outside the United States, in advisers' regulatory filings as of March 31, 2026? Count each fund once. Use the highest figure reported for each fund. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, AVG(o) FROM (SELECT fund_type, fund_id, MAX(percent_owned_non_us) AS o FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type, fund_id) x GROUP BY fund_type ORDER BY fund_type
 
@@ -1640,7 +1640,7 @@ ontology_questions:
   question: >-
     How many private funds did advisers report, and with what total gross asset value in US dollars, in the filings published at each month end from May to November 2026? Count each fund once a month, at its largest reported value.
   sql: >-
-    SELECT published, COUNT(*), SUM(v) FROM (SELECT published, fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report WHERE published BETWEEN '2026-05' AND '2026-11-30T23' AND fund_id IS NOT NULL GROUP BY published, fund_id) x GROUP BY published ORDER BY published
+    SELECT CAST(published AS DATE), COUNT(*), SUM(v) FROM (SELECT published, fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report WHERE published BETWEEN '2026-05' AND '2026-11-30T23' AND fund_id IS NOT NULL GROUP BY published, fund_id) x GROUP BY published ORDER BY published
 
 - view: private_funds
   question: >-
@@ -1650,7 +1650,7 @@ ontology_questions:
 
 - view: private_funds
   question: >-
-    In which ten states or countries are the most private funds organised, in advisers' regulatory filings as of March 31, 2026, and how many in each? Count each fund once.
+    In which ten states or countries are the most private funds organised, in advisers' regulatory filings as of March 31, 2026, and how many in each? Count each fund once. A fund reported in more than one place counts in each of them.
   sql: >-
     SELECT COALESCE(NULLIF(state, ''), country), COUNT(DISTINCT fund_id) FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 FETCH FIRST 10 ROWS ONLY
 
@@ -1680,7 +1680,7 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    How many companies paid a dividend for the first time in fiscal year 2025, of those reporting in US dollars?
+    How many companies paid a dividend for the first time in fiscal year 2025, counting dividends reported in US dollars?
   sql: >-
     SELECT COUNT(*) FROM (SELECT company_key, MIN(fiscal_year) AS first FROM silver.company_line_item WHERE line_item = 'dividends_paid' AND currency = 'USD' AND line_item_amount > 0 GROUP BY company_key) x WHERE first = 2025
 
@@ -1698,7 +1698,7 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    For every US dollar of operating cash flow, how much did companies together pay out as dividends and buybacks, in each fiscal year from 2020 to 2025? A part a company did not report counts as nothing.
+    For every US dollar of operating cash flow, how much did companies together pay out as dividends and buybacks, in each fiscal year from 2020 to 2025? A part a company did not report counts as nothing. Add up every company's figures, whether or not it reported all three.
   sql: >-
     SELECT fiscal_year, SUM(line_item_amount) FILTER (WHERE line_item IN ('dividends_paid','buybacks')) / SUM(line_item_amount) FILTER (WHERE line_item = 'ocf') FROM silver.company_line_item WHERE currency = 'USD' AND line_item IN ('dividends_paid','buybacks','ocf') AND fiscal_year BETWEEN 2020 AND 2025 GROUP BY fiscal_year ORDER BY 1
 
@@ -1724,7 +1724,7 @@ ontology_questions:
   question: >-
     How many companies reported more US dollar cash and equivalents than total debt in each of fiscal years 2021 and 2025, of those that reported both figures in that year?
   sql: >-
-    SELECT 2021, COUNT(*) FILTER (WHERE c.c > d.v), COUNT(*) FROM (SELECT company_key, line_item_amount AS c FROM silver.company_line_item WHERE line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2021 AND line_item_amount IS NOT NULL) c JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2021 AND line_item_amount IS NOT NULL) d ON d.company_key = c.company_key UNION ALL SELECT 2025, COUNT(*) FILTER (WHERE c.c > d.v), COUNT(*) FROM (SELECT company_key, line_item_amount AS c FROM silver.company_line_item WHERE line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) d ON d.company_key = c.company_key
+    SELECT 2021, COUNT(*) FILTER (WHERE c.c > d.v) FROM (SELECT company_key, line_item_amount AS c FROM silver.company_line_item WHERE line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2021 AND line_item_amount IS NOT NULL) c JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2021 AND line_item_amount IS NOT NULL) d ON d.company_key = c.company_key UNION ALL SELECT 2025, COUNT(*) FILTER (WHERE c.c > d.v) FROM (SELECT company_key, line_item_amount AS c FROM silver.company_line_item WHERE line_item = 'cash' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'total_debt' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) d ON d.company_key = c.company_key
 
 - view: company_fundamentals
   question: >-
@@ -1736,7 +1736,7 @@ ontology_questions:
   question: >-
     Which five industries had the highest median gross margin in fiscal year 2025, among industries with at least 20 companies reporting one?
   sql: >-
-    SELECT s.label, 100 * PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY g.measure_value) FROM silver.company_measure g JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = g.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' JOIN reference.ref_sec_sic_codes s ON s.code = m.sic WHERE g.measure = 'gross_margin' AND g.window_years = 1 AND g.fiscal_year = 2025 AND g.measure_value IS NOT NULL GROUP BY s.label HAVING COUNT(*) >= 20 ORDER BY 2 DESC, 1 FETCH FIRST 5 ROWS ONLY
+    SELECT s.label, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY g.measure_value) FROM silver.company_measure g JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = g.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' JOIN reference.ref_sec_sic_codes s ON s.code = m.sic WHERE g.measure = 'gross_margin' AND g.window_years = 1 AND g.fiscal_year = 2025 AND g.measure_value IS NOT NULL GROUP BY s.label HAVING COUNT(*) >= 20 ORDER BY 2 DESC, 1 FETCH FIRST 5 ROWS ONLY
 
 - view: company_fundamentals
   question: >-
@@ -1752,7 +1752,7 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    What share of all companies' US dollar capital expenditure in fiscal year 2025 came from companies with more than 100 billion US dollars of revenue?
+    What percentage of all companies' US dollar capital expenditure in fiscal year 2025 came from companies with more than 100 billion US dollars of revenue?
   sql: >-
     SELECT 100 * SUM(c.v) FILTER (WHERE r.r > 1e11) / SUM(c.v) FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'capex' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c LEFT JOIN (SELECT company_key, line_item_amount AS r FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) r ON r.company_key = c.company_key
 
