@@ -31,6 +31,8 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    once, and sets those roles' three settings in the app's `.env`, leaving every other line. The app reaches the gateway at
    `http://host.docker.internal:4000/v1` (`--endpoint` for another). A running gateway reads its models only when it
    starts: after `init` changes them, `stop` and `up`.
+   `--effort <low|medium|high|xhigh>` says how hard every served model reasons; `init` writes what it is given, so give it
+   again with each change of model. A higher effort answers more slowly and uses more of the plan.
 3. **The operator signs in, in their own terminal.** Hand over each step as a `!` command; never run one for them.
    - ChatGPT plan: run `gateway.py login`; the operator opens the address it prints and enters its code. It waits for
      them past the shell's two minutes and ends with `ChatGPT login saved`. A personal plan signs in with no setting; if the

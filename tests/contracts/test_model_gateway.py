@@ -311,5 +311,16 @@ def test_a_model_written_while_the_gateway_runs_says_the_gateway_must_start_agai
     for name, value in {"HOME": tmp_path, "ENV": tmp_path / "gateway.env", "CONFIG": tmp_path / "config.yaml",
                         "GATEWAY": argparse.Namespace(running=lambda: pid)}.items():
         monkeypatch.setattr(gateway, name, value)
-    gateway.init(argparse.Namespace(role=[("REASONING", "chatgpt/larger-model")], app_env=None, endpoint=""))
+    gateway.init(argparse.Namespace(role=[("REASONING", "chatgpt/larger-model")], effort=None, app_env=None, endpoint=""))
     assert ("RESTART:" in capsys.readouterr().out) is told
+
+
+@pytest.mark.parametrize("effort, told", [("high", {"reasoning_effort": "high"}), (None, {})])
+def test_every_served_model_reasons_as_hard_as_init_was_told(tmp_path, monkeypatch, effort, told):
+    for name, value in {"HOME": tmp_path, "ENV": tmp_path / "gateway.env", "CONFIG": tmp_path / "config.yaml",
+                        "GATEWAY": argparse.Namespace(running=lambda: None)}.items():
+        monkeypatch.setattr(gateway, name, value)
+    roles = [("REASONING", "chatgpt/larger-model"), ("NON_REASONING", "chatgpt/smaller-model")]
+    gateway.init(argparse.Namespace(role=roles, effort=effort, app_env=None, endpoint=""))
+    models = json.loads((tmp_path / "config.yaml").read_text())["model_list"]
+    assert [each["litellm_params"] for each in models] == [{"model": "chatgpt/larger-model"} | told, {"model": "chatgpt/smaller-model"} | told]
