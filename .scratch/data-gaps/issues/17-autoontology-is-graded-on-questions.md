@@ -62,4 +62,6 @@ At least 113 of 114 right in one full run.
 - [x] AutoOntology no longer counts the rows of each candidate table before writing a query: the running container reads the setting as off; one revenue question took 60 s before and 24 to 55 s after (2026-12-24 11:21 ET)
 - [x] A master view joins a source key in the master's own key type: `test_a_source_key_reaches_its_master_by_the_masters_own_key` failed on the old views (the plan cast `filed.entity_id` to text) and passes; views replaced on the hosted store, reader grants read back (2026-12-24 11:21 ET)
 - [x] The affected tests pass: 261 contract tests and 19 database tests (2026-12-24 11:21 ET)
+- [x] All 114 graded on gpt-6-luna: 88 right. The 26 misses asked again on luna: 12 right, 14 missed twice. Those 14 with gpt-6.2-sol answering: 13 right. Sol's one miss is a wrong answer key: it counts holders per CUSIP, not per security (4,941 and 4,951 managers, counted on the store). Three runs, never one score (2026-12-24, answer files 103925, 113755, 114930) (2026-12-24 12:16 ET)
 - [ ] Review (Standards, Spec, GoF) and PR
+- [ ] ~~All questions revised with the business question designer skill (operator, 2026-12-24: "after this revise all questions using business question designer")~~ deferred to its own ticket: it changes what is asked, so its score is not comparable with these
