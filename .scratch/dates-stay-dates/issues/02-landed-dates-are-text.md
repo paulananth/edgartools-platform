@@ -26,10 +26,11 @@ partition keys and the declared questions compare them with text, so they move i
 - [x] 13F acceptance time typed `TIMESTAMP WITH TIME ZONE`: every capture read, 416,937 filings as held, every time parses with a zone (2026-12-23 21:31 ET)
 - [x] `bezalel silver drop <table>` drops one table and its registered spec together: tests in test_silver_writer_postgres.py (2026-12-23 21:31 ET)
 - [x] Semantic views and declared questions that compare these columns as text updated: the view names `report_ending_period` a date; the declared questions' `CAST(filing_date AS DATE)` holds for a date (2026-12-23 21:34 ET)
-- [ ] Review and merge
-- [ ] The seven tables taken out of the mirror, dropped, registered again and added back to the mirror, before the load
-- [ ] Forced load (operator, 2026-12-23: "drop, recreate and reload") of `ncen-filing-silver`, `ncen-fund-adviser-silver`, `ncen-fund-debt-default-silver`, `ncen-registrant-valuation-change-silver`, `ncen-unit-trust-divestment-silver`, `ncen-registrant-termination-silver` and `13f-filings`, with counts equal to those above
-- [ ] Reader grants checked on the rebuilt tables, and AutoOntology synced and semantic views applied
+- [x] Review and merge: PR #3004; Standards, Spec and GoF with `risky-reviewer`, findings fixed; CI green; Tessl did not review (2026-12-23 21:56 ET)
+- [x] The six yearly fund report tables taken out of the mirror, dropped, registered again and added back; the mirror read back exact at 101 tables. Approval recorded as given by the operator, 2026-12-23: "drop, recreate and reload" (2026-12-23 21:56 ET)
+- [x] Forced load of the six fund report subpipelines, in the loader image (run `retype-ncen-20261223`): rows and filled counts of every column equal to before; the eight date columns are `date` (2026-12-23 21:56 ET)
+- [ ] `thirteenf_filing` rebuilt and reloaded (a forced `13f-filings` load reads 127,238 files, 3 to 7 hours: the way to reload it is with the operator)
+- [ ] `discovery_reader` grants back on the six rebuilt tables (AutoOntology sync), and semantic views applied
 - [ ] ~~The relationship columns traced to their writer and typed~~ deferred to ticket 03: `valid_from` is part of a key and the linking code matches periods on it
 - [ ] ~~`period` and `published` typed as instants~~ deferred to ticket 03: keys, with dependents to list
 - [ ] Learning → skill
