@@ -1,0 +1,59 @@
+---
+name: answer-accuracy
+description: >-
+  Raises the share of business questions a question-answering service answers correctly, by grading a fixed question set,
+  tracing every miss to its cause and fixing the cause. Use when answers are wrong, missing or unstable, or an accuracy target
+  is set.
+---
+
+# Answer accuracy
+
+Grade and ask as [the platform does](../auto-ontology-product-query/SKILL.md#grade-it-on-declared-questions). Questions come
+from [business-question-designer](../business-question-designer/SKILL.md); refusals and clarifications are tested by
+[question-boundary-testing](../question-boundary-testing/SKILL.md).
+
+## Set the measure first
+
+- State the target as a count over one declared question set, such as 99 of 100 right.
+- Compute each expected answer from the store when the run starts, by a query written apart from the service.
+- The score is one full run on one setup, reported with each answering model's name and the questions it answered. A setup
+  that gives named questions to a stronger model is set before the run starts. Never add results of several runs together.
+- From a run's first question to its last, change no data, rule, model or question, and run no heavy query on the store: a
+  figure that moves or a query that times out reads as a wrong answer. Stop what shares the machine and is not needed.
+- A question reworded or an expected query corrected since the last run is no gain of the model's: count those apart.
+
+## Trace every miss
+
+Set the expected rows, the answer's rows and its query side by side, read its words, and group the misses before changing
+anything. Name one cause for each:
+
+| Cause | Sign | Fix |
+|---|---|---|
+| The data is missing or wrong | The expected query also shows it | Fix the load or the source rule |
+| The model lacks a lookup, join or attribute | A long or invented join, an identifier shown for a name | Add it to the semantic model |
+| A business rule is stated nowhere | A sensible but different reading: a sign, "first time", "every year", a missing amount, an unnamed subject, a currency | One general rule in the instructions every question carries |
+| A stated rule was not followed | The instructions hold it, and the query ignores it | First prove the rule reaches the model whole ([saved is not shown](../auto-ontology/SKILL.md#lessons)); then sharpen its words, then a worked example, then a stronger model |
+| The figure is one no reader would believe | The query is right and the row behind it is not | Fix the rule or load that made the figure |
+| The expected answer is wrong | The words of the question do not settle what it demands | Fix the question or its expected query, after running both |
+| The grader refuses a right answer | Same facts, other wording | Change the grader only after a test of it fails on the old code |
+| A time limit or slowness | The query is stopped, or repeats after being stopped | Speed up the model or the store, from a measured query |
+| The service failed | No answer and no query, a usage limit in its log | Ask again later; it grades nothing |
+
+Fix in that order: data, model, rules, then the answering model. A stronger model costs more, so use it for what the rest did
+not fix, and say which questions it answered.
+
+## Fix the cause, not the question
+
+- Never write a question's answer, names or numbers into a rule or an example.
+- Before adding a rule, check the instructions do not already hold it. State each rule once.
+- A rule must be right for the next question of its kind. If it serves one question only, it is not a rule.
+- Loosen nothing to raise the score: not the grader, not the expected answer, not the question.
+
+## Repeat
+
+1. Ask the missed questions again to check each fix. This tests a fix; it is not a score.
+2. Run the whole set again. A fix can break a question that was right.
+3. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
+4. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
+
+Record each run's score, model and causes with the work's ticket, and put each general learning into the skill that owns it.
