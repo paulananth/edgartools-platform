@@ -95,7 +95,14 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **Revenue keeps the standard order** (`Revenues` first), with a data-quality
   rule that flags a period where the chosen revenue is smaller than another
   revenue total filed for it (another unflagged concept of its list, same
-  unit: never an industry kind), for a steward. Never a silent switch to the larger total.
+  unit: never an industry kind), for a steward. A total the same filing states
+  for the period, more than twice the chosen figure, is taken in its place, its
+  `basis` "larger total filed", and the load counts both (operator, asked "When
+  the same filing holds a total more than twice the picked one": "Yes, over
+  2x"). The limit is `switch_over` in `line-items.yaml`. Goods sales and
+  services sales filed alone are totals of the list, after every other: they
+  stand where nothing else is filed or take the place of a figure less than
+  half of them (under the ruling "fix the data first").
 - **A figure far out of the scale of its own years is flagged, never changed**: 500 times or more both nearest years, or a
   500th or less of both (`out_of_scale` in the line item table's spec). It is mostly a filer's unit slip, K or KK times out, and it
   lands as filed. Share counts lead the flags, so read a per-share figure of a flagged year against the report first.

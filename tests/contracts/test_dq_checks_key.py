@@ -3,6 +3,7 @@ import pytest
 
 from bezalel.control_contract import Blocked
 from bezalel.mdm.quality import QualityError, check_quality
+from bezalel.silver_writer import checks
 from bezalel.silver_writer import spec as silver_spec
 from tests.support.silver_spec import a_spec
 
@@ -48,3 +49,18 @@ def test_a_silver_spec_may_state_a_review_of_its_profile_and_a_review_that_is_no
     for broken in ({**REVIEW, "findings": 2}, {**REVIEW, "words": ["a person"]}, {"profiled": "2026-12-16"}):
         with pytest.raises(Blocked, match="dq_review"):
             silver_spec.check(a_spec(table="invented_visit", dq_review=broken))
+
+
+def test_a_list_check_reads_a_true_or_false_column_and_counts_the_rows_outside_it():
+    paid = {"name": "paid", "type": "BOOLEAN", "nullable": True, "definition": None, "source": "visit.paid",
+            "sensitivity": "none"}
+    spec = a_spec()
+    spec["columns"] = [*spec["columns"], paid]
+    check = {"id": "visit_was_not_left_unpaid", "check": "in_set", "column": "paid", "values": [True], "on_fail": "flag",
+             "why": "Invented quality policy"}
+    spec["dq_checks"] = [check]
+    silver_spec.check(spec)
+    _, report = checks.run(spec, [{"paid": True}, {"paid": False}, {"paid": None}])
+    assert report["checks"]["visit_was_not_left_unpaid"]["rows_failed"] == 1
+    with pytest.raises(Blocked, match="values"):
+        silver_spec.check(spec | {"dq_checks": [check | {"values": ["yes"]}]})

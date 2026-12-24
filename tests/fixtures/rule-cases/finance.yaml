@@ -167,6 +167,8 @@ silver:
     passes: [{rows: [{line_item_amount: null, measure_value: null, null_reason: missing year},
                      {line_item_amount: 5, measure_value: 5, null_reason: null}]}]
   statement_is_a_known_statement: {fails: [equity], passes: [balance_sheet, income_statement, cash_flow]}
+  revenue_has_no_larger_total_filed: {fails: [true], passes: [false]}
+  figure_was_not_replaced_by_a_larger_total: {fails: [larger total filed], passes: [includes NCI, null]}
   # A figure 1,000 times the years beside it was filed in the wrong scale; one year ten times another is business.
   amount_under_500_times_its_nearest_years:
     fails: [{rows: [{company_key: a, line_item: revenue, currency: USD, fiscal_year: 2022, line_item_amount: 100},

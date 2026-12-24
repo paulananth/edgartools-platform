@@ -130,11 +130,11 @@ def _column_in(item: dict, types: dict[str, str], allowed: tuple[str, ...], what
 
 
 def _valid_in_set(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
-    _column_in(item, types, (TEXT, WHOLE), f"a {TEXT} or a {WHOLE} column")
-    kept = int if types[item["column"]] == WHOLE else str
+    _column_in(item, types, (TEXT, WHOLE, "BOOLEAN"), f"a {TEXT}, a {WHOLE} or a BOOLEAN column")
+    kept = {WHOLE: int, "BOOLEAN": bool}.get(types[item["column"]], str)
     if not isinstance(item["values"], list) or not item["values"] or not all(type(v) is kept for v in item["values"]):
         raise Blocked(f"Check {item['id']}: values lists the allowed values, "
-                      f"as {'whole numbers' if kept is int else 'text'} to match the column")
+                      f"as {({int: 'whole numbers', bool: 'true or false'}.get(kept, 'text'))} to match the column")
 
 
 def _valid_one_value(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
