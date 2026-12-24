@@ -152,6 +152,7 @@ def profile_inputs(sources: dict[str, str], name: str, limit: int = inputs.DEFAU
     unique = {p: [] if keys.plain_values(cols) else keys.unique_keys(con, p, cols) for p, cols in profiles.items()}
     say(_keys_found(parts, unique))
     confirmed = {}
+    profile.settle_dates(list(profiles.values()))
     for p, part in parts.items():
         if part.scan == "sampled" and part.is_input:  # children keep keys found in the sample
             say(f"{p} was read as a sample; reading it whole once to test its key candidates")
@@ -262,6 +263,7 @@ def _part(con, p, parts, profiles, record_key, found_links, kinds, confirmed, ca
             "pattern": sensitivity.mask(c["pattern"]) if c["pattern"] else None, "pattern_share": c["pattern_share"],
             # Measured only for a separated pattern: why it was, or was not, one under one prefix.
             **{k: c[k] for k in ("prefix_share", "pattern_temporal_share") if k in c},
+            **{k: c[k] for k in ("date_formats", "date_settled_by", "date_question") if k in c},
             "top": top, "role": role, "silver_field": silver.keep(c, role, record_key["columns"]),
             **({k: c[k] for k in ("zero_rows", "negative_rows", "decimal_places") if k in c}
                if parts[p].scan != "sampled" else {}),
@@ -611,4 +613,11 @@ def _questions(parts: list[dict]) -> list[dict]:
             asked.append({"id": f"q{len(asked) + 1}", "about": f["part"],
                           "question": f"{f['part']} has no unique column: use the designed key?",
                           "recommendation": f["record_key"]["rule"], "answer": None})
+        for c in f["columns"]:
+            if "date_question" in c:
+                asked.append({"id": f"q{len(asked) + 1}", "about": f"{f['part']}.{c['name']}",
+                              "question": f"{f['part']}.{c['name']} is a date, but {c['date_question']}",
+                              "recommendation": "take the format the source's documentation states, and put it under "
+                                                "`dates` in the drafting plan; never keep the column as text",
+                              "answer": None})
     return asked

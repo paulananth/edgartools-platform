@@ -647,8 +647,10 @@ def _tabular(con, name: str, tables: list[Table], limit: int, sample: int, seed:
     rows = f" USING SAMPLE reservoir({int(sample)} ROWS) REPEATABLE ({int(seed)})" if sampled else ""
     try:
         con.execute(f"CREATE TABLE {sql_name(name)} AS SELECT * FROM {source}{rows}")
-        if fmt == "csv" and not sampled:
-            _exact_csv(con, name)
+        if fmt == "csv":
+            if not sampled:
+                _exact_csv(con, name)
+            _iso_dates(con, name)
         problems = [] if fmt != "csv" else [
             (t, why) for t in tables
             if (why := _irregular(con, t.readable, None if sampled or len(tables) > 1 else
@@ -769,12 +771,32 @@ def _exact_csv(con, table: str) -> None:
     types, _ = _numeric_text_types(con, table, columns)
     _rewrite_numeric_table(con, table, types)
 
+def _iso_dates(con, table: str) -> None:
+    """Type the text columns whose every value is an ISO date, or an ISO time without a zone.
+
+    No file reader types a date: it guesses the day, the month and the century. Every other spelling stays text
+    for the profile to settle or ask about.
+    """
+    shapes = {"DATE": r"\d{4}-\d{2}-\d{2}", "TIMESTAMP": r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?"}
+    for name, kind, *_ in con.execute(f"DESCRIBE {sql_name(table)}").fetchall():
+        if kind != "VARCHAR":
+            continue
+        column = sql_name(name)
+        for target, shape in shapes.items():
+            filled, held = con.execute(
+                f"SELECT count({column}), count(*) FILTER (WHERE regexp_full_match({column}, '{shape}') "
+                f"AND TRY_CAST({column} AS {target}) IS NOT NULL) FROM {sql_name(table)}").fetchone()
+            if filled and filled == held:
+                con.execute(f"ALTER TABLE {sql_name(table)} ALTER {column} TYPE {target}")
+                break
+
+
 def _reader(file: Path, source) -> str:
     """Keep nonnumeric CSV types while preventing floating-point numeric inference."""
     if format_of(file) == "parquet":
         return f"read_parquet({sql_text(source)})"
     return (f"read_csv({sql_text(source)}, sample_size=-1, "
-            "auto_type_candidates=['BOOLEAN','DATE','TIME','TIMESTAMP','TIMESTAMPTZ','VARCHAR'])")
+            "auto_type_candidates=['BOOLEAN','TIME','VARCHAR'])")
 
 
 def register(con: duckdb.DuckDBPyConnection, name: str, location: str, work: Path,
@@ -882,19 +904,16 @@ def _enclosing(part: str, parts) -> str:
 def _load_json_lines(con, part: str, path: Path, promote: bool = True) -> None:
     """Load flattened rows with types from a full read.
 
-    DuckDB fixes one format per date column; if a later value has another
-    format (with or without milliseconds), that column is loaded as text and the
-    profile judges its shape instead.
+    Dates are read as their text and typed by `_iso_dates`: the reader drops a time zone and guesses the rest.
     """
     source = f"read_json({sql_text(str(path))}, format='newline_delimited', sample_size=-1, union_by_name=true"
-    try:
-        con.execute(f"CREATE TABLE {sql_name(part)} AS SELECT * FROM {source})")
-    except duckdb.InvalidInputException:
-        described = con.execute(f"DESCRIBE SELECT * FROM {source})").fetchall()
-        types = {name: ("VARCHAR" if kind in {"DATE", "TIME", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE"} else kind)
-                 for name, kind, *_ in described}
-        columns = "{" + ", ".join(f"{sql_text(n)}: {sql_text(t)}" for n, t in types.items()) + "}"
-        con.execute(f"CREATE TABLE {sql_name(part)} AS SELECT * FROM {source}, columns={columns})")
+    described = con.execute(f"DESCRIBE SELECT * FROM {source})").fetchall()
+    dated = r"\b(TIMESTAMP WITH TIME ZONE|TIMESTAMP|DATE)\b(?=[,)\[]|$)"
+    types = {name: re.sub(dated, "VARCHAR", kind) for name, kind, *_ in described}
+    columns = "{" + ", ".join(f"{sql_text(n)}: {sql_text(t)}" for n, t in types.items()) + "}"
+    con.execute(f"CREATE TABLE {sql_name(part)} AS SELECT * FROM {source}, columns={columns})")
+    if promote:
+        _iso_dates(con, part)
     _exact_json_numbers(con, part, promote=promote)
 
 
