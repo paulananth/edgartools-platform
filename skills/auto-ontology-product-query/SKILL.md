@@ -29,6 +29,8 @@ hook `scripts/show_answers.py` shows what `--ask` printed; run it in the foregro
 Where no hook runs, put the question, the answer and its rows in your reply. A graded run saves its answers to its folder:
 report each question with its verdict when it ends.
 
+Whenever you ask on someone's behalf, a timing or a test included, show them each question with its answer.
+
 ## Interface contract
 
 Use AutoOntology's existing Chat UI and read-only MCP tools; this skill does not create a new web UI, CLI, or query service. The product list and table membership come from the side-effect-free `bezalel rules catalog plan`, not live OpenMetadata state or manually copied names. OpenMetadata remains the Rules-derived catalog. Read [AutoOntology setup](../auto-ontology/SKILL.md), [data catalog](../data-catalog/SKILL.md), and NVIDIA's [query skill](https://github.com/NVIDIA/auto-ontology/blob/main/skills/nvidia-ontology-query/SKILL.md) first.
@@ -61,7 +63,8 @@ With invented or specifically approved test data, qualify each product and each 
 The questions AutoOntology must answer are declared in `destination/ontology/questions.<ark>.yaml`, each with the view it tests and
 the SQL whose rows are the right answer, computed from the store at run time. A question that names a subject takes it from the store
 with `pick`, so no record value is written down; `says` lists words of which the answer must hold one (what its data lacks, or why a
-`declines` question has no answer). Grade a running AutoOntology with
+`declines` question has no answer).
+Write each question by [business-question-designer](../business-question-designer/SKILL.md). Grade a running AutoOntology with
 `scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
 a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. The verdicts:
 
@@ -92,7 +95,9 @@ answers file>` asks the misses, and any question worded since, alone: move `REAS
 Every graded run, declared or probe, is its own dated file under the private folder, so keep one folder for all of them.
 `scripts/question_dashboard.py <private folder> [--auto-env <AutoOntology's .env>]` makes one page of the business questions'
 runs, `dashboard.html` in that folder: each run's verdicts, and each question with its answer, the expected rows, its query, times and
-cost. It leaves out probe runs. Run it again after a run. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
+cost. It leaves out probe runs. Grade with
+`--dashboard <that folder>` to watch a run live: the page is rebuilt after each answer and reloads itself while any question waits.
+Run it again with `--auto-env` for the costs. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
 asked alone, so grade with `--at-once 1` when the cost matters.
 
 ## Enrich the context with probe questions

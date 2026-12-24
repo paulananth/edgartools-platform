@@ -20,6 +20,7 @@ ao_compose="$auto_root/docker-compose.yml"
 # The checkout's local override (ports on localhost) applies to every start and recreate, as Compose's own default does.
 ao_files=(-f "$ao_compose")
 [[ -f "$auto_root/docker-compose.override.yml" ]] && ao_files+=(-f "$auto_root/docker-compose.override.yml")
+ao_files+=(-f "$repo_root/infra/auto-ontology/compose.yml")  # this platform's settings
 
 need_auto() {
   [[ -n "$auto_root" ]] || { echo "AutoOntology's checkout is not given: set AUTO_ONTOLOGY_DIR" >&2; exit 2; }

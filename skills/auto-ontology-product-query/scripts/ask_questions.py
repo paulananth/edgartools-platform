@@ -295,18 +295,31 @@ def graded(engine, site, refused, question):
                      "expected": wanted, "answer": answer}
 
 
+def graded_all(engine, site, refused, questions, at_once, wrote):
+    """Each question graded, in the order given. `wrote` gets the results at the start and after each answer, the unanswered ones waiting."""
+    results = [{"question": each["question"], "view": each["view"], "kind": each.get("kind"), "verdict": "waiting"} for each in questions]
+    wrote(results)
+    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
+        asked = {pool.submit(graded, engine, site, refused, question): place for place, question in enumerate(questions)}
+        for done in concurrent.futures.as_completed(asked):
+            results[asked[done]] = done.result()
+            wrote(results)
+    return results
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     doing = parser.add_mutually_exclusive_group(required=True)
     doing.add_argument("--ask", action="append", metavar="QUESTION", help="Ask this question and print the answer; repeat it for more")
     doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
+    parser.add_argument("--dashboard", type=Path, metavar="FOLDER", help="With --out: rebuild FOLDER/dashboard.html after each answer (--out is inside it)")
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--missed", type=Path, metavar="RUN", help="Ask only what this saved run of every question did not get right")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
     parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
     parser.add_argument("--joins", action="store_true", help="With --probe: ask about the semantic model's joins instead")
-    parser.add_argument("--stores", default="mdm,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
+    parser.add_argument("--stores", default="master,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
     parser.add_argument("--start", type=int, default=0, help="With --probe: the first question, counted from 0")
     parser.add_argument("--limit", type=int, default=50, help="With --probe: how many questions")
     parser.add_argument("--skip", default="", help="With --probe: leave out tables whose store.table holds one of these words, comma-separated")
@@ -357,12 +370,19 @@ def grades(site, feed, args):
             questions = missed(questions, args.missed) if args.missed else questions
         if not questions:
             sys.exit("No question to ask: none holds those words, or the run missed none")
-        with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
-            results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
+        run = f"probe-{'joins-' if args.joins else ''}{args.start}" if args.probe else "answers"
+        saved = args.out / f"{run}-{datetime.now():%Y%m%d%H%M%S}.json"
+
+        def wrote(results):
+            feed.private(saved, json.dumps(results, indent=1, default=str))
+            if args.dashboard:
+                import question_dashboard  # it reads this file's folder, so it is loaded only when asked for
+
+                question_dashboard.write(args.dashboard)
+
+        results = graded_all(engine, site, feed.Refused, questions, args.at_once, wrote)
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
-    run = f"probe-{'joins-' if args.joins else ''}{args.start}" if args.probe else "answers"
-    feed.private(args.out / f"{run}-{datetime.now():%Y%m%d%H%M%S}.json", json.dumps(results, indent=1, default=str))
     for each in results:
         print(f"{each['verdict']:<20} {each.get('seconds', 0):>4} s  {each['view']}: {each['question']}")
     right = sum(each["verdict"] == "right" for each in results)

@@ -37,7 +37,7 @@ So a domain's rules go in its instructions and metrics, never in the hope that i
 
 It refuses a join, and says why, when the child holds no row, when no leading part of the key is both unique and found, or when it takes several columns, since AutoOntology's link holds one. A refusal is a finding: correct the query that assumed the join, not the bar.
 
-**A lookup with a filter is not a link.** An MDM identifier is found by its `namespace` and value; a link cannot hold the filter, so the domain's worked query shows it. A code is read from its code set's reference view (`reference.ref_<code set>`), whose `code` a code column joins with no filter.
+**A lookup with a filter is not a link.** A name is found through `master.identifier` by its `identifier_type` and value, then the entity type's master view on `entity_id`; a link cannot hold the filter, so the domain's worked query shows it. A code is read from its code set's reference view (`reference.ref_<code set>`), whose `code` a code column joins with no filter.
 
 AutoOntology reads PostgreSQL keys from a view that hides them from a login that only selects, so an import finds none and clears any it held. Never widen the reader's rights for it.
 
@@ -49,11 +49,11 @@ Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Oss
 | Ossie place | Write |
 |---|---|
 | The model's `ai_context.instructions` | What every answer keeps, whatever its domain, as a [numbered list](#write-the-instructions-as-a-numbered-list) |
-| A dataset whose `source` is a query, named for the domain | The domain's worked query: one business question in `ai_context.examples`, its full query (with the MDM and RDM lookups the domain needs) as the `source`, the domain in `description`, and in `ai_context.instructions` what makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat. The domain's tables are the ones its SQL names |
+| A dataset whose `source` is a query, named for the domain | The domain's worked query: one business question in `ai_context.examples`, its full query (with the master-view and reference-view lookups the domain needs) as the `source`, the domain in `description`, and in `ai_context.instructions` what makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat. The domain's tables are the ones its SQL names |
 | A `metrics` entry of a table's dataset (`source: {kind: table, identifier: [schema, table]}`) | A name no other metric uses, a description that names the filters it needs, the aggregate as `expression.sql`, and the domain as its one `extended_metadata.group_labels`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
 | `relationships` | A join between two silver tables that no spec declares as parent and child |
 
-Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
+Write standard SQL on the silver tables, the master views and the reference views; a master view shows the attributes its Gold dimension declares. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
 
 ## Write the instructions as a numbered list
 
@@ -97,6 +97,14 @@ Run `apply` again after every sync: an import clears the keys. It removes a work
 needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to with
 `views place --table <schema.table> --column <column> --term <term>`: it backs up, adds the column with the rules' definition, replaces
 nothing, and reads back one attribute gained and none lost. Then save again.
+
+## When a question is answered wrongly
+
+Trace and fix it by [answer-accuracy](../answer-accuracy/SKILL.md). In this platform:
+
+- A lookup that takes too many steps is a master view, or an attribute added to its dimension.
+- A general business rule goes in the model's instructions. `check` shows whether they are held.
+- An expected query is changed only after the old and the new one are both run on the store.
 
 ## Completion
 

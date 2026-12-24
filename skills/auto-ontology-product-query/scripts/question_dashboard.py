@@ -4,6 +4,8 @@
 Run from a checkout with the rules assembled:
   PYTHONPATH=. uv run --extra mdm python <this file> <the private folder of runs> [--auto-env <AutoOntology's .env>]
 
+A grade run given `--dashboard <that folder>` rebuilds the page after each answer, and the open page reloads itself while any question waits.
+
 Reads every file `ask_questions.py --out` wrote under the folder and writes `dashboard.html` there, readable by its owner only. The page
 holds data and needs no server; a masked identifier is masked in it. With --auto-env each question has its model calls and cost
 (`question_cost.py`, model-gateway). It asks AutoOntology nothing. A run of probe questions, which test the context, is left out.
@@ -63,18 +65,27 @@ def page(found):
     return (HERE / "question_dashboard.html").read_text().replace(PLACE, data)
 
 
+def write(folder, auto_env=None):
+    """Write `folder`/dashboard.html from the runs under it: (the page, the runs, the files left out). None when it holds no run."""
+    found, other = runs(folder)
+    if not found:
+        return None
+    if auto_env:
+        add_costs(found, question_cost.costed(auto_env, found[0]["written"].date() - timedelta(days=1))[0])
+    out = folder / "dashboard.html"
+    ask_questions.site_client().private(out, page(found))
+    return out, found, other
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path, help="The private folder `ask_questions.py --out` writes to; folders inside it are read too")
     parser.add_argument("--auto-env", type=Path, help="AutoOntology's own .env, to add each question's cost (its login is never printed)")
     args = parser.parse_args(argv)
-    found, other = runs(args.folder)
-    if not found:
+    made = write(args.folder, args.auto_env)
+    if not made:
         sys.exit(f"No graded run of business questions under {args.folder}")
-    if args.auto_env:
-        add_costs(found, question_cost.costed(args.auto_env, found[0]["written"].date() - timedelta(days=1))[0])
-    out = args.folder / "dashboard.html"
-    ask_questions.site_client().private(out, page(found))
+    out, found, other = made
     results = [each for run in found for each in run["results"]]
     print(f"{out}: {len(found)} runs, {len(results)} questions, {sum('cost' in each for each in results)} with their model calls")
     if other:

@@ -103,6 +103,19 @@ This platform's own practice, from measuring:
   rows found is why it was chosen.
 - **Say how many questions moved, of how many measured**, never that a store is tuned.
 
+10. **Join a key in its own type.** A join that converts the indexed column (a fixed-length key compared with a text column)
+    cannot use its index, and reads every row for each lookup. Read the plan for a conversion on the key side, and convert the
+    other side once, in the view or query that joins.
+11. **Time the queries a reader is graded on, alone, as the reader**, before blaming a model or a server setting: a query
+    slower than the reader's statement time limit is one it can never answer.
+
+## Server settings and caching
+
+Change a setting only when a measurement names it, one at a time, with the same queries timed before and after. Read the cache
+hit rates, the spill to disk and the memory settings first ([database-monitoring](../database-monitoring/SKILL.md)); try a
+per-session setting as the reader before asking for a server one. A larger machine costs money: the operator's decision, after
+the query and index fixes are measured. Add no cache or stored copy of a result until a query is still too slow once its plan is right.
+
 The audit also reports text columns (not identifiers) whose every sampled value is a number or a date. That check is this
 platform's rule, one declared shape per field ([data-profiling](../data-profiling/SKILL.md)), not a vendor's: the vendors'
 date type guidance was not found. A type is changed in the table's spec by its owner. A slow answer is split first into the

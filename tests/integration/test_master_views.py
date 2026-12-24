@@ -12,8 +12,8 @@ CONFIG = {
     "mask": "*********", "masked_identifiers": ["cusip"], "masked_in_master_views": ["filed_cusip"],
     "masked_in_names": {"kinds": ["security"]}, "masked_source_keys": {"kinds": ["security"]},
     "master": {"name_fields": ["name", "legal_name"], "name_value_path": "fields.{field}.value"},
-    "objects": [{"name": "dim_company", "kind": "dimension", "master_kind": "company"},
-                {"name": "dim_security", "kind": "dimension", "master_kind": "security"},
+    "objects": [{"name": "dim_company", "kind": "dimension", "master_kind": "company", "attributes": ["sector"]},
+                {"name": "dim_security", "kind": "dimension", "master_kind": "security", "attributes": ["ward_note"]},
                 {"name": "fact_ward_holding", "kind": "fact", "source": "silver.ward_holding", "key": ["ward", "line"],
                  "links": [{"column": "cusip", "kinds": ["security"], "source_code": "ward.securities", "role": "held"}]},
                 {"name": "fact_ward_position", "kind": "fact", "source": "silver.ward_position", "key": ["ward"],
@@ -27,8 +27,9 @@ HELD = "ZZZ00ZZ05"
 def mastered(postgres):
     admin, app = postgres
     migrate(admin, application_role=app.url.username)
-    masters = [("c1", "company", "c1", {"legal_name": "North Ward Co"}), ("c2", "company", "c1", {"name": "Old name"}),
-               ("s1", "security", "s1", {"name": f"North Ward bond {HELD.lower()} 5%"})]
+    masters = [("c1", "company", "c1", {"legal_name": "North Ward Co", "sector": "inpatient"}),
+               ("c2", "company", "c1", {"name": "Old name"}),
+               ("s1", "security", "s1", {"name": f"North Ward bond {HELD.lower()} 5%", "ward_note": f"swap for {HELD}"})]
     with admin.begin() as made:
         made.execute(text("CREATE SCHEMA IF NOT EXISTS silver"))
         made.execute(text("CREATE TABLE silver.master_binding (source_code text, source_key text, entity_type text, master_id text)"))
@@ -67,6 +68,11 @@ def test_each_master_is_held_once_under_the_id_that_survives(mastered):
     assert rows(mastered, "SELECT entity_id, name FROM master.company") == [("c1", "North Ward Co")]
 
 
+def test_a_master_shows_its_declared_attributes_and_no_masked_identifier_in_them(mastered):
+    assert rows(mastered, "SELECT entity_id, sector FROM master.company") == [("c1", "inpatient")]
+    assert rows(mastered, "SELECT ward_note FROM master.security") == [("swap for *********",)]
+
+
 def test_every_identifier_of_a_master_is_a_row_under_the_surviving_id(mastered):
     assert rows(mastered, "SELECT entity_id, value FROM master.identifier WHERE identifier_type = 'cik'") == [
         ("c1", "0001"), ("c1", "0002")]
@@ -96,3 +102,11 @@ def test_an_unassembled_rules_folder_drops_nothing(mastered):
     with pytest.raises(ValueError, match="assemble"):
         master_views.master_views(mastered, CONFIG | {"objects": []})
     assert rows(mastered, "SELECT entity_id FROM master.company") == [("c1",)]
+
+
+@pytest.mark.parametrize("view", ["cross_reference", "ward_holding_held_security"])
+def test_a_source_key_reaches_its_master_by_the_masters_own_key(mastered, view):
+    """A binding holds its master's id as text; converting the master's key instead would leave its index unusable."""
+    with mastered.connect() as read:
+        plan = "\n".join(line for line, in read.execute(text(f"EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM master.{view}")))
+    assert "(filed.entity_id)::text" not in plan

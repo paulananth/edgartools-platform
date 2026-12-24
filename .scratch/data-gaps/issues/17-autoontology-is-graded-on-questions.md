@@ -49,3 +49,21 @@ sales count.
 - [x] A fund is named by its series's master and an adviser by its filing's; every ranking example keeps named rows only, takes
   each fund's latest report and gives a filing of several managers to its lowest cik, as the answer keys do (contract
   tests, 2026-12-23 14:38 ET)
+
+## Accuracy to 99% (operator, 2026-12-24: "run auto ontology questions find issues fix the root cause repeat until we get 99% accuracy")
+
+At least 113 of 114 right in one full run.
+
+- [x] The master views on the hosted store, with each dimension's attributes, and AutoOntology reads them in place of the MDM tables: views replaced and reader grants read back; the graded runs' queries read `master` (2026-12-24 12:21 ET)
+- [ ] The general business rules the misses showed
+- [ ] Answer keys on the master views; three keys' sign and unfiled parts fixed
+- [ ] All 114 graded; misses traced and fixed until 113 or more are right
+- [x] AutoOntology no longer counts the rows of each candidate table before writing a query: the running container reads the setting as off; one revenue question took 60 s before and 24 to 55 s after (2026-12-24 11:21 ET)
+- [x] A master view joins a source key in the master's own key type: `test_a_source_key_reaches_its_master_by_the_masters_own_key` failed on the old views (the plan cast `filed.entity_id` to text) and passes; views replaced on the hosted store, reader grants read back (2026-12-24 11:21 ET)
+- [x] The affected tests pass: 261 contract tests and 19 database tests (2026-12-24 11:21 ET)
+- [x] All 114 graded on gpt-6-luna: 88 right. The 26 misses asked again on luna: 12 right, 14 missed twice. Those 14 with gpt-6.2-sol answering: 13 right. Sol's one miss is a wrong answer key: it counts holders per CUSIP, not per security (4,941 and 4,951 managers, counted on the store). Three runs, never one score (2026-12-24, answer files 103925, 113755, 114930) (2026-12-24 12:16 ET)
+- [x] Every question worded in business terms, no table or column name (operator, 2026-12-24: "question cannot be using table and column names it has to be a business question"); the graded runs above are on this wording (2026-12-24 12:21 ET)
+- [x] A run's questions and answers show on the dashboard while it runs: `test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting` (2026-12-24 12:21 ET)
+- [x] Review (Standards, Spec, GoF) and PR 3008: GoF leave it; four Standards findings and Spec's link and records fixed; Spec's answer-key findings (holders per CUSIP, a shared filing credited to each manager, amended reports repeated) go in the next change (2026-12-24 12:21 ET)
+- [ ] ~~All questions revised with the business question designer skill (operator, 2026-12-24: "after this revise all questions using business question designer")~~ deferred to data-gaps 28: it changes what is asked, so its score is not comparable with these
+- [ ] Learning → skill

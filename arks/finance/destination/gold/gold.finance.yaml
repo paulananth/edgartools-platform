@@ -51,6 +51,7 @@ objects:
 - name: dim_company
   kind: dimension
   master_kind: company
+  attributes: [sic, state_of_incorporation]  # master view columns a question may filter or group by
   identifiers: [cik]
   requirement: holdings
   grain: one row per canonical company master, plus the unknown and not-applicable members
@@ -58,6 +59,7 @@ objects:
 - name: dim_security
   kind: dimension
   master_kind: security
+  attributes: [title_of_class, security_type]  # master view columns a question may filter or group by
   identifiers: [cusip]
   requirement: holdings
   grain: one row per canonical security master, plus the unknown and not-applicable members

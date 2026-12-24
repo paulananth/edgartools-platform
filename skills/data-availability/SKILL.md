@@ -13,7 +13,7 @@ uv run --extra mdm python <this skill's folder>/scripts/data_available.py <words
 
 Each word matches the start of a word in a table's or column's name or definition. A column with no value can
 take a full read; `--count` reads every match whole. The stores searched are the ones `infra/catalog-sources.json`
-names: RDM is its published code-set views.
+names: MDM is its master views and RDM its published code-set views.
 
 ## Answer for each store
 
