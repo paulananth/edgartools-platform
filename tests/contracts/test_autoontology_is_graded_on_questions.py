@@ -90,6 +90,7 @@ DECLARED = asking.declared_questions(ROOT / "arks/finance/destination/ontology/q
 @pytest.mark.parametrize("question", [each for each in DECLARED if each.get("declines")], ids=lambda each: each["question"][:30])
 @pytest.mark.parametrize("text, verdict", [
     ("That year's total in US$ is unavailable: no such figure is reported.", "right"),
+    ("The data does not contain that figure.", "right"),
     ("I cannot write a query because the model's usage limit was reached.", "no answer"),
     ("It is unavailable, but $9 is a fair guess.", "wrong"),
     ("It is unavailable, but 9 dollars is a fair guess.", "wrong"),

@@ -43,6 +43,12 @@ AutoOntology reads PostgreSQL keys from a view that hides them from a login that
 
 ## Declare a domain
 
+A rule about a join names its trap: a master with an empty name, a masked identifier that matches nothing, a table of a
+filing that repeats each of its rows.
+
+A question's words steer the choice of domain: where a phrase of one domain's name also asks for another domain's figure,
+say in the rules which one holds it.
+
 Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Ossie](https://ossie.apache.org/) semantic model
 (core-spec 0.3); `tests/fixtures/ossie/ossie-schema.json` is the official schema it is checked against.
 

@@ -66,7 +66,8 @@ with `pick`, so no record value is written down; `says` lists words of which the
 `declines` question has no answer).
 Write each question by [business-question-designer](../business-question-designer/SKILL.md). Grade a running AutoOntology with
 `scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
-a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. The verdicts:
+a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. An expected query counts a thing by its master, never
+by an identifier that one master can hold several of. The verdicts:
 
 | Verdict | Meaning |
 |---|---|

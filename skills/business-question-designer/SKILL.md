@@ -65,6 +65,16 @@ Every kept question:
 | Connection | A declared relationship path joins every subject it needs, with no forbidden join, direct or indirect |
 | Execution safety | Grain, adding up, double counting, dates, required filters, units and balances follow the model's instructions |
 | Originality | Its business aim differs in substance from every verified question and every question already written |
+| One reading | No clause can be taken to limit either who is counted or what is measured, and no earlier condition reads as "in every period" |
+
+Wording that has been read two ways:
+
+| Wording | Second reading | Write instead |
+|---|---|---|
+| "for the first time this year, of those that reported one in an earlier year" | first compared with that earlier year alone | the history test and the population in two sentences |
+| "those that made a loss, in each year" | a loss in every year | "for each year, those with a loss that year" |
+| "as a foreign company" | by where it is incorporated | the business fact meant: how it registered |
+| "reports, whether or not they list holdings" | notices count as reports | the report named for what it is |
 
 Replace a question that fails one. Wording that sounds plausible proves nothing: write the query for its expected answer, run
 it as the reader, and keep the question only when it returns a sensible result inside the service's time limit.
