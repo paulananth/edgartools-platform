@@ -80,7 +80,7 @@ columns:
 - name: transaction_code
   type: VARCHAR
   nullable: true
-  definition: The transaction code (RDM sec-ownership-transaction-codes).
+  definition: "P buy,S sale,A award,M,C,O,X exercise,F tax,G gift,D to issuer,E,H expiry,I plan,J other,K swap,L small,U tender,V early,W will,Z trust"
   source: transactionCoding.transactionCode
   sensitivity: none
 - name: transaction_code_label

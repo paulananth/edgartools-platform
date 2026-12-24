@@ -20,7 +20,7 @@ columns:
 - name: taxonomy
   type: VARCHAR
   nullable: false
-  definition: "The taxonomy of the concept (us-gaap, ifrs-full, dei, ...)."
+  definition: "Taxonomy: us-gaap, ifrs-full, dei (cover page), srt, us-gaap-ebp (benefit plans), ecd (executive pay), ffd (filing fees), cef, fnd, invest, rxp, spac, vip"
   source: "facts key"
   sensitivity: none
 - name: concept

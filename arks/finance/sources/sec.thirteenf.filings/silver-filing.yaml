@@ -24,7 +24,7 @@ columns:
 - name: form
   type: VARCHAR
   nullable: false
-  definition: The form type as filed (13F-HR holdings report, 13F-HR/A its amendment, 13F-NT notice, 13F-E exemption).
+  definition: "Form as filed: 13F-HR holdings, 13F-NT notice, 13F-E exemption, 13FCONP confidential; each with /A is its amendment"
   source: filings.recent.form
   sensitivity: none
 - name: filing_date

@@ -1,0 +1,19 @@
+# The query writer sees only five values of a code column
+
+Status: open
+
+AutoOntology keeps every value of a text column with 25 or fewer, but shows the model that writes a query only the first
+five, and cuts a column description at 160 characters. Operator, 2026-12-24: add the code meanings to the column
+descriptions, expose every value, and make it a rule.
+
+- [x] Columns found from the store's statistics, since AutoOntology's samples miss some (2026-12-24 18:42 ET)
+- [x] Meanings in six column definitions, each within 160 characters; long lists, and columns with no spec, in the model's instructions (2026-12-24 18:42 ET; contracts tests 284 passed)
+- [x] The feed report names a column whose definition lacks a sampled value (`values_not_in_definition`) (2026-12-24 18:42 ET; its test failed first with `KeyError`)
+- [x] Rule in the auto-ontology skill (2026-12-24 18:42 ET)
+- [x] The `custody_type` definition gives the words the column holds, in place of the numbers 1 to 9 (2026-12-24 18:42 ET)
+- [ ] Commit, pull request and review
+- [ ] After the revenue rebuild: register the changed specs (a definition only, no reload), feed, apply the views
+- [ ] `basis` spells one note "amortisation" and "amortization" (line-items.yaml): one spelling, then derive again
+- [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload
+- [ ] Check whether a saved query's instructions, cut at 160 characters, reach the query writer
+- [x] Learning → skill: auto-ontology, "Every value of a code column is shown" (2026-12-24 18:42 ET)

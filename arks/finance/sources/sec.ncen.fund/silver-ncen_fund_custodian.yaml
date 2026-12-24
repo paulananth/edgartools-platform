@@ -60,11 +60,7 @@ columns:
 - name: custody_type
   type: VARCHAR
   nullable: false
-  definition: "Type of custody: \n1 -- Bank - section 17(f)(1) (15 U.S.C. 80a-17(f)(1));\n2 -- Member national securities\
-    \ exchange - rule 17f-1 (17 CFR 270.17f-1);\n3 -- Self - rule 17f-2 (17 CFR 270.17f-2); \n4 -- Securities depository -\
-    \ rule 17f-4 (17 CFR 270.17f-4);\n5 -- Foreign custodian - rule 17f-5 (17 CFR 270.17f-5);\n6 -- Futures commission merchants\
-    \ and commodity clearing organizations - rule 17f-6 (17 CFR 270.17f-6);\n7 -- Foreign securities depository - rule 17f-7\
-    \ (17 CFR 270.17f-7);\n8 -- Insurance company sponsor - rule 26a-2 (17 CFR 270.26a-2); or\n9 -- Other"
+  definition: "Words, match the start: Bank; Member national securities exchange; Self; Securities depository; Foreign custodian; Futures; Foreign securities; Insurance; Other"
   source: CUSTODY_TYPE
   sensitivity: none
 - name: other_custodian_desc

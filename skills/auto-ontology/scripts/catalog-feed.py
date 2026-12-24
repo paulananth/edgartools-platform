@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+SHOWN = 5  # the most values of a column AutoOntology shows the model that writes its queries
+
 
 def certified(inventory):
     """{table name: the inventory's table} of each table a Certified entry signs off, inside the exposure ceiling."""
@@ -99,8 +101,15 @@ def overlay(model, inventory, schema):
             definitions = {column["name"]: column["definition"] for column in held[place[0]]["columns"] if column["definition"]} if place else {}
             if place and place[1] in definitions:
                 attribute["description"] = definitions[place[1]]
+    unnamed = {}
+    for name in sorted(set(held) & set(tables)):
+        said = {column["name"]: column["definition"] or "" for column in held[name]["columns"]}
+        for column in tables[name]["columns"]:
+            values = [str(each) for each in column.get("sample_values") or [] if not str(each).startswith("[")]
+            if len(values) > SHOWN and any(each not in said.get(column["name"], "") for each in values):
+                unnamed.setdefault(name, []).append(column["name"])
     report = {"certified": sorted(held), "not_imported": sorted(set(held) - set(tables)),
-              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": without_definition, "terms_of_several_tables": sorted(several), "patches": len(patches)}
+              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": without_definition, "terms_of_several_tables": sorted(several), "patches": len(patches), "values_not_in_definition": unnamed}
     return model, patches, report
 
 

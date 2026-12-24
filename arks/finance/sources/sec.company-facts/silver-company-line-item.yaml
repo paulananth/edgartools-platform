@@ -93,7 +93,7 @@ columns:
 - name: basis
   type: VARCHAR
   nullable: true
-  definition: "The one wording a reader must know about what the figure includes or excludes (includes NCI, continuing operations, cover-page date, cash only, ...); empty for a plain figure."
+  definition: "Empty = plain. continuing operations, cash only, cover-page date, larger total filed, includes ..., excludes amorti... (both spellings: LIKE 'excludes amorti%')"
   source: "line-items.yaml"
   sensitivity: none
 - name: industry_kind
