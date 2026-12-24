@@ -96,3 +96,12 @@ prefix or digest; the full value remains authoritative.
 
 Elapsed durations and calendar intervals are different contracts. Never silently turn a calendar month into a fixed
 day count.
+
+## Rename a table or column in a held store
+
+Rename in place: loading a renamed table again leaves it empty, since the Change Journal holds its files. Before the
+store's owner runs anything: build a store from `main`, read both catalogs, and write the statements from their
+difference; rehearse them on a copy of the held store's schema. Then, with no load running and no open run: take the
+tables that change out of the mirror, run one transaction for each database that reads row counts before and after,
+provision and init, and read the catalog again until it differs from the built store in nothing. Add the tables back
+to the mirror, build Gold, and drop the views left under the old names. AutoOntology is synced last.

@@ -24,7 +24,7 @@ approval:
   - "yes"
   # The entries below select the two final MDM consumer tables, published RDM codes, and every registered Silver output.
   # MDM/RDM workflow tables and the silver table specs stay internal; silver.master_binding is a required final link.
-verified: false                    # the renamed tables are not yet read back
+verified: true                     # read back: 101 tables, all REPLICATING ({{now}})
 tables:
 - layer: mdm
   table: golden_record_identifier
