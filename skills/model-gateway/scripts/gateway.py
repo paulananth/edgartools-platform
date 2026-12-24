@@ -63,7 +63,7 @@ def init(args: argparse.Namespace) -> None:
     write_private(ENV, "".join(f"{key}={value}\n" for key, value in env.items()))
     models = []
     for model in sorted(set(roles.values())):
-        params = {"model": model}
+        params = {"model": model} | ({"reasoning_effort": args.effort} if args.effort else {})
         key = KEYS.get(model.split("/", 1)[0])
         if key:
             params["api_key"] = f"os.environ/{key}"
@@ -255,6 +255,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     setup = commands.add_parser("init", help="write the models and keys file; optionally wire an app's env file")
     setup.add_argument("--role", action="append", required=True, type=role, help="ROLE=provider/model, such as REASONING=chatgpt/gpt-6.2-sol")
+    setup.add_argument("--effort", choices=("low", "medium", "high", "xhigh"), help="how hard every served model reasons; left out, the provider decides")
     setup.add_argument("--app-env", help="the app's env file whose <ROLE>_ENDPOINT, _API_KEY and _MODEL to set")
     setup.add_argument("--endpoint", default=f"http://host.docker.internal:{PORT}/v1", help="the gateway as the app reaches it")
     commands.add_parser("login", help="ChatGPT device login (interactive: run it in your own terminal)")
