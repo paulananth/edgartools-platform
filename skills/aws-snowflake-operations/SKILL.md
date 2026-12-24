@@ -246,7 +246,9 @@ front of it silently orders by the wrong one, so order by the alias instead.
   `mirror_sql.py grant-reader --role EDGARTOOLS_GOLD_WRITER | mirror_run.py`.
 - Build Gold as the deployer: [snowflake_deploy.py](../data-platform/scripts/snowflake_deploy.py) `gold` (`uv run --extra mirror`). Say the
   view and test counts the render gives before the run, then read it back: dbt exits 0 only when every view built and every
-  link test passed, and `readiness.py --gold` lists the views as the Gold reader (`PASS GOLD`).
+  link test passed, and `readiness.py --gold` lists the views as the Gold reader (`PASS GOLD`). That gate proves view names only:
+  after a mirrored table is renamed or rebuilt, build Gold again and read one row of every view. A failing link test makes dbt
+  skip the views after it, which then keep their old text.
 - For mirror lifecycle and membership changes, `mirror_run.py` connects as the deployer under the mirror operator role. That role holds
   `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` and owns the Postgres instance for `CREATE_MIRROR`. The loader uses its mirror operator login
   from `~/.config/bezalel/mirror-operator/mirror-operator.env` for refresh and readiness.
