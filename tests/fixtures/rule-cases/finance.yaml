@@ -627,10 +627,12 @@ winners:
   - {source: sec.ncen.compliance_officer.v1, identifiers: {crd: '117'}}
 - kind: security
   field: name_of_issuer
+  with: [{source: openfigi.security.v4, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}]
   order:
   - {source: openfigi.security.v4, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}
   - {source: sec.thirteenf.securities.v2, identifiers: {cusip: ZZZZZZ104}}
   - {source: sec.nport.security.v2, identifiers: {cusip: ZZZZZZ104}}
+  - {source: sec.ownership.security.v2, references: {ticker: INVA}}
 - kind: security
   field: title_of_class
   with: [{source: openfigi.security.v4, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}]
