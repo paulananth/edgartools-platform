@@ -24,7 +24,7 @@ def test_the_listed_companies_are_captured_from_the_zip(tmp_path, monkeypatch):
     bulk, ciks, captures = tmp_path / "companyfacts.zip", tmp_path / "ciks.txt", tmp_path / "captures"
     with zipfile.ZipFile(bulk, "w") as archive:
         for cik in (1, 2):
-            archive.writestr(f"CIK{cik:010d}.json", json.dumps({"cik": cik}))
+            archive.writestr(zipfile.ZipInfo(f"CIK{cik:010d}.json", (2026, 12, cik, 0, 13, 0)), json.dumps({"cik": cik}))
     ciks.write_text("1\n3\n")  # 2 is not asked for; the file holds no 3
 
     done = sec_daily_capture.main(["--source", "sec.company-facts", "--captures", str(captures),
@@ -35,6 +35,15 @@ def test_the_listed_companies_are_captured_from_the_zip(tmp_path, monkeypatch):
     assert done == 0 and folder.name.startswith("named-")
     assert [row["key"] for row in receipts] == ["0000000001.json"]
     assert json.loads((folder / "0000000001.json").read_text()) == {"cik": 1}
+    delivered = json.loads((folder / "delivery.json").read_text())  # the provider's own time, not when the file was copied
+    assert delivered["facts"]["observed_at"].startswith("2026-12-02T05:13:00")  # 00:13 New York, the newest member
+
+
+def test_a_zip_without_its_companies_is_refused_and_nothing_is_asked(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("EDGAR_IDENTITY", "Example example@example.com")
+    monkeypatch.setattr(sec_daily_capture, "capture", lambda *a, **k: pytest.fail("a daily capture was started"))
+    code = sec_daily_capture.main(["--source", "sec.company-facts", "--captures", str(tmp_path), "--zip", str(tmp_path / "z")])
+    assert code == 2 and "--zip goes with --ciks" in capsys.readouterr().err
 
 
 # The folder each load must take: the one the capture writes for its source's files.

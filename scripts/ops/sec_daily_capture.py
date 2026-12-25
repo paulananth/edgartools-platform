@@ -580,11 +580,12 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
 def main_named(args, progress: CaptureProgress | None) -> int:
     ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()]
     if args.checklist:
-        print(json.dumps({"companies": len(set(ciks)), "requests_at_most": len(set(ciks)) + 1}))
+        print(json.dumps({"companies": len(set(ciks)), "requests_at_most": 0 if args.zip else len(set(ciks)) + 1}))
         return 0
     if args.zip:
-        observed = datetime.fromtimestamp(args.zip.stat().st_mtime, timezone.utc)  # when the file was downloaded
         with zipfile.ZipFile(args.zip) as archive:
+            # When the provider wrote the file, by its newest member: a copy of the file keeps this.
+            observed = datetime(*max(member.date_time for member in archive.infolist()), tzinfo=NEW_YORK)
             capture_named(args.captures, ciks, from_zip(archive), lambda: observed, source=args.source, bulk=True)
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
@@ -618,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
 def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
+        if args.zip and not args.ciks:
+            raise ValueError("--zip goes with --ciks: the companies to take from the file")
         if args.filing_list:
             return main_filing_list(args, spec, progress)
         if args.ciks:
