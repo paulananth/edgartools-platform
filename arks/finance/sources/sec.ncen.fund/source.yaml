@@ -7,9 +7,9 @@
 #   tied to a company"; "we need to model reality as close as possible so yes
 #   and yes" (the company a fund ties to is its adviser, from N-CEN); "yes,
 #   use skills, rules, and generic scripts, follow existing architecture"
-#   (the fund series is the existing kind fund_structure, joined by its SEC
-#   series id and its LEI, as N-PORT's series are: "Series id and LEI join
-#   (Recommended)", 2026-10-14).
+#   (the fund series is the existing kind fund_structure).
+# - "Series id only (Recommended)" (2026-12-24): joined by its SEC series id
+#   alone, as N-PORT's series are.
 # - 2026-11-06: "make it valid with the file date until we fix the data
 #   quality": the filing date is the record's time, an observation.
 # The run, in order: N-CEN's SUBMISSION.tsv and REGISTRANT.tsv carry the

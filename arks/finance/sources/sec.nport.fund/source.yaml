@@ -2,8 +2,8 @@
 # from the approved N-PORT findings (profiling/sec.nport-2026q2-final,
 # approved 2026-10-15 06:29 ET; part FUND_REPORTED_INFO.SERIES_LEI: 12,944
 # series over 14,416 filings). Rulings it rests on (operator):
-# - "Series id and LEI join (Recommended)" (2026-10-14): the Fund is kind
-#   fund_structure, joined by its SEC series id and its LEI.
+# - "Series id only (Recommended)" (2026-12-24): the Fund is kind
+#   fund_structure, joined by its SEC series id alone.
 # - Operator, 2026-11-06: "make it valid with the file date until we fix
 #   the data quality reflect this in open metadata". This supersedes the
 #   link deferral: use the filing observation, with an explicit quality flag,
