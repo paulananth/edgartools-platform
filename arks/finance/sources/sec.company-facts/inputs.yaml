@@ -40,3 +40,6 @@ inputs:
     folders: "company-facts/daily-201[89]*"
   2020-onward:
     folders: "company-facts/daily-20[2-9]*"
+  # Companies captured by their CIKs, from the downloaded bulk file.
+  named:
+    folders: "company-facts/named-*"

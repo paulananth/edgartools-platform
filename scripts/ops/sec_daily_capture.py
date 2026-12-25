@@ -4,6 +4,7 @@
     sec_daily_capture.py --source S --checklist                  the dates it would capture; sends no request
     sec_daily_capture.py --source S [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --source S --since D ...                the first capture, when no daily folder exists yet
+    sec_daily_capture.py --source S --ciks F --zip Z             those companies from a downloaded bulk file; no request
     sec_daily_capture.py --source S --filing-list F [--since D] [--until D] [--checklist]
                                                                  one company's filings, as its captured list names them
 
@@ -45,6 +46,7 @@ import os
 import re
 import sys
 import time
+import zipfile
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from itertools import chain
@@ -415,10 +417,24 @@ def unreadable(source: str, captures: str, folder: str) -> dict:
     return {} if refused is None else {"refused": len(refused)}
 
 
-def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE) -> dict:
+def from_zip(archive: zipfile.ZipFile) -> Get:
+    """Answers a capture's requests from a provider's downloaded bulk file: the URL's last part names the member."""
+    held = set(archive.namelist())
+
+    def get(url: str) -> bytes | None:
+        name = url.rsplit("/", 1)[1]
+        return archive.read(name) if name in held else None
+
+    return get
+
+
+def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE,
+                  bulk: bool = False) -> dict:
     """Capture the capture file's documents for each named company, once, into a `named-<yyyymmdd>` folder: a delivery the
     load reads and no captured date, for companies no captured day names. A company the SEC has no file for is counted."""
     spec = load_capture(source)
+    if bulk:  # a bulk file holds the companies' own files, not the catalog a run fetches once
+        spec = {**spec, "documents": [rule for rule in spec["documents"] if not rule.get("once")]}
     counted, started = Asking(get), clock()
     rows = [Filing(form="", cik=cik, path="") for cik in sorted(set(ciks))]
     counts = {"units": 0, "missing": 0}
@@ -564,7 +580,13 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
 def main_named(args, progress: CaptureProgress | None) -> int:
     ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()]
     if args.checklist:
-        print(json.dumps({"companies": len(set(ciks)), "requests_at_most": len(set(ciks)) + 1}))
+        print(json.dumps({"companies": len(set(ciks)), "requests_at_most": 0 if args.zip else len(set(ciks)) + 1}))
+        return 0
+    if args.zip:
+        with zipfile.ZipFile(args.zip) as archive:
+            # When the provider wrote the file, by its newest member: a copy of the file keeps this.
+            observed = datetime(*max(member.date_time for member in archive.infolist()), tzinfo=NEW_YORK)
+            capture_named(args.captures, ciks, from_zip(archive), lambda: observed, source=args.source, bulk=True)
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
@@ -587,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--filing-list", type=Path, help="capture one company's filings that this submissions file lists")
     parser.add_argument("--ciks", type=Path,
                         help="capture these companies (a file, one CIK a line) into a named folder, not a date's")
+    parser.add_argument("--zip", type=Path, help="with --ciks: read the companies' files from this downloaded bulk file")
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
@@ -596,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
 def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
+        if args.zip and not args.ciks:
+            raise ValueError("--zip goes with --ciks: the companies to take from the file")
         if args.filing_list:
             return main_filing_list(args, spec, progress)
         if args.ciks:
