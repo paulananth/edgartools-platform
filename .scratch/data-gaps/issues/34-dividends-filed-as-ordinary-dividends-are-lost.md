@@ -1,6 +1,6 @@
 # Dividends filed as ordinary dividends are not read
 
-Status: open
+Status: resolved
 
 The `dividends_paid` line item does not try `us-gaap:PaymentsOfOrdinaryDividends`, so a company that files its
 dividend under it has no dividend figure and reads as paying none. Measured 2026-12-24 on the local store: of 106
@@ -22,7 +22,10 @@ the other two only; the outside standard here is the US GAAP taxonomy.
 - [x] Where the concept belongs in the order: research 01 and the taxonomy's definitions (above) (2026-12-24 23:17 ET)
 - [x] The map tries it: the new test failed first (no concept chosen for the year filing only ordinary dividends), then
   passed with the 48 line item and measure tests (2026-12-24 23:17 ET)
-- [ ] The hosted store holds the new map and its figures are rebuilt
+- [x] The hosted store holds the new map and its figures are rebuilt: 43 minutes, 3 workers, no row refused; 1,244
+  company years of 174 companies gained a dividend figure and no filled figure changed (same fingerprint before and
+  after); of 492 companies with over 1 billion US dollars of fiscal 2025 net income, 97 have none, 19 filled by this
+  concept (2026-12-25 00:27 ET)
 - [ ] ~~The published crosswalk of `financial-line-items` lists the concept~~ deferred to 37: version 1 already lacks two
   revenue concepts of ticket 32; a version 2 adds all three
 - [x] Learning → skill: company-financials names the map file for the lists (research 01 was never merged) and no longer
