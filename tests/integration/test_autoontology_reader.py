@@ -229,6 +229,32 @@ def test_a_withheld_column_is_read_through_neither_the_table_nor_its_view_even_a
             assert cur.fetchall() == [(1,)]
 
 
+def test_the_latest_view_holds_one_row_per_key_from_the_latest_filing(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            cur.execute("CREATE SCHEMA silver")
+            cur.execute("CREATE TABLE silver.visit (slip text, ward text, outcome text)")
+            cur.execute("CREATE TABLE silver.slip (slip text, patient text, filed date)")
+            cur.execute("INSERT INTO silver.slip VALUES ('a1', 'p1', '2026-01-01'), ('a2', 'p1', '2026-02-01'), ('a3', 'p2', '2026-01-01')")
+            # p1 amends the north slip; a ward with no name is a ward of its own
+            cur.execute("INSERT INTO silver.visit VALUES ('a1', 'north', 'first'), ('a2', 'north', 'amended'), "
+                        "('a1', '', 'unnamed'), ('a3', 'north', 'other')")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        latest = {"silver.visit_latest": {"of": "silver.visit", "filed_in": "silver.slip", "on": "slip",
+                                          "one_row_per": ["patient", "ward"], "latest_by": ["filed", "slip"]}}
+        source = {"variable": "DATA_DATABASE_URL", "role": "invented_latest_reader", "stores": ["silver", "silver_shown"],
+                  "latest": latest}
+
+        reader, _ = readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)
+
+        with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
+            cur.execute("SELECT patient, ward, outcome FROM silver_shown.visit_latest ORDER BY patient, ward")
+            assert cur.fetchall() == [("p1", "", "unnamed"), ("p1", "north", "amended"), ("p2", "north", "other")]
+
+
 def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):
     """A renamed column must not be shown in silence."""
     with pg16.server() as server:

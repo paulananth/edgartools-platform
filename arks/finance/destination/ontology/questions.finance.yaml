@@ -1083,7 +1083,7 @@ ontology_questions:
 
 - view: private_funds
   question: >-
-    Which five countries are home to the most private funds in advisers' regulatory filings as of March 31, 2026, and how many funds each? Count each fund once.
+    Which five countries are home to the most private funds in advisers' regulatory filings as of March 31, 2026, and how many funds each? Count each fund once. A fund reported in two countries counts under the one in its latest filing.
   sql: >-
     SELECT country, COUNT(*) FROM (SELECT country, ROW_NUMBER() OVER (PARTITION BY fund_id ORDER BY CAST(filing_id AS BIGINT) DESC, row DESC) AS n FROM
     silver.private_fund_report WHERE published = '2026-03-31T00:00:00+00:00' AND fund_id IS NOT NULL AND country IS NOT NULL) latest WHERE n = 1 GROUP BY

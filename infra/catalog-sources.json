@@ -4,6 +4,12 @@
       "variable": "DATA_DATABASE_URL",
       "role": "discovery_reader",
       "stores": ["master", "reference", "silver", "silver_shown"],
+      "latest": {
+        "silver.ncen_fund_latest": {
+          "of": "silver.ncen_fund", "filed_in": "silver.ncen_filing", "on": "accession_number",
+          "one_row_per": ["period", "cik", "series_id"], "latest_by": ["filing_date", "accession_number"]
+        }
+      },
       "withheld": {
         "silver.thirteenf_holding": ["cusip"],
         "silver.nport_holding": ["security_key"],
