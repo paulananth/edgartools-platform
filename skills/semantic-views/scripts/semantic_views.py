@@ -75,6 +75,8 @@ def declared(path):
                 context = dataset.get("ai_context") or {}
                 if not context.get("examples"):
                     refuse(f"{dataset['name']} has no question")
+                if len(" ".join(dataset["source"].split())) > SHOWN_SQL:
+                    refuse(f"{dataset['name']} has a worked query over {SHOWN_SQL} characters, and the rest is never shown")
                 views[dataset["name"]] = {"description": dataset["description"], "instructions": context["instructions"],
                                           "question": context["examples"][0], "sql": dataset["source"], "metrics": {}}
             else:
@@ -232,6 +234,7 @@ def owner(cursor, token):
     return found.pop()
 
 
+SHOWN_SQL = 500  # the most of a worked query AutoOntology shows the model that writes queries
 RULES = "Rules every answer keeps:"
 PROMPTS = "/api/custom-prompts"
 

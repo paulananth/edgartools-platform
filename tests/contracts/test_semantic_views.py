@@ -138,6 +138,7 @@ def test_an_ossie_model_reads_as_the_rules_the_joins_and_the_views(tmp_path):
     (lambda text: text.replace("group_labels: [ward_stays]", "group_labels: [wards_gone]"), "beds names no one domain"),
     (lambda text: text.replace("to_columns: [visit]", "to_columns: [row]"), "bed_visit joins other columns on its two sides"),
     (lambda text: text.replace("- name: visit\n", "- name: bed\n"), "two datasets are named bed"),
+    (lambda text: text.replace("SELECT 1 FROM", "SELECT " + "1, " * 160 + "1 FROM"), "ward_stays has a worked query over 500 characters"),
 ])
 def test_a_model_that_cannot_be_read_whole_is_refused_by_name(tmp_path, change, named):
     (tmp_path / "semantic-views.wards.yaml").write_text(change(OSSIE))
