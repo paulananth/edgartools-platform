@@ -80,8 +80,10 @@ def _names(definition, value):
 def overlay(model, inventory, schema):
     """(the model fed, the node patches, the report) for the tables of `schema` in an exported native model file."""
     held = certified(inventory)
-    tables = {each["name"]: each for database in model["data_layer"]["databases"] for one in database["schemas"]
-              if one["name"] == schema for each in one["tables"]}
+    # a withheld table is imported as its view, under the table's own name in the `<schema>_shown` schema
+    tables = {each["name"]: each for database in model["data_layer"]["databases"]
+              for one in sorted(database["schemas"], key=lambda one: one["name"] == schema)
+              if one["name"] in (schema, f"{schema}_shown") for each in one["tables"]}
     patches, without_definition, several = [], {}, []
     for name in sorted(set(held) & set(tables)):
         table, imported = held[name], tables[name]

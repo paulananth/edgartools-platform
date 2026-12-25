@@ -32,6 +32,13 @@ are made only from what the context layer holds. [data-modeling GOLD](../data-mo
 The reader's tables are read from the database at each provisioning, so a
 table added later is readable after the next one. Sampling authorization covers all of them.
 
+**A CUSIP is stored and never shown** (operator, 2026-12-24). A source's `withheld` columns are not readable: the reader is granted no
+such table and reads a view of it, without those columns, under the table's own name in the `<schema>_shown` schema. So a query names
+the view, and a measure that needs a key for an unmastered holding uses the filing and line, never the CUSIP. A new column that holds a
+CUSIP is added to `withheld` before the next provisioning; find one with a check-digit test over samples of every text column the
+reader reads, printing counts only. A view holds its table: before a silver table is dropped or a column's type changes, drop that
+schema and provision again.
+
 Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
 A database's extensions hold relations every login can read. The sync skips each relation outside the stores' schemas, whose names it
 reads from the database, and the verifier fails while AutoOntology still lists one.
@@ -54,7 +61,7 @@ The operator has authorized stored-value sampling and NVIDIA inference for
 these stores. Apply that standing authorization on subsequent syncs.
 Keep generated concepts as proposals until reviewed.
 
-Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names
+Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names, the withheld tables excepted
 (a local test store without TLS needs `--plain-loopback`), granted table by table, never a schema-wide or future-table grant. The provisioning
 command proves the effective grants against the stores' relations. A reader file left by an earlier deployment that names another instance is set aside, kept, not adopted. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is

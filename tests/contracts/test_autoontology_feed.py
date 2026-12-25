@@ -117,3 +117,18 @@ def test_a_value_inside_a_longer_word_of_the_definition_is_not_named():
     inside = [dataset(["visit"], table("visit", "One visit.", ward="Ward: abcdef, b, c, d, e, f."))]
 
     assert feed.overlay(held, inside, "silver")[2]["values_not_in_definition"] == {"visit": ["ward"]}
+
+
+def test_a_withheld_table_is_fed_through_its_view():
+    model = {"data_layer": {"databases": [{"schemas": [
+        {"name": "silver", "tables": []},
+        {"name": "silver_shown", "tables": [{"id": "t-visit", "name": "visit", "description": "", "columns": [
+            {"id": "c-ward", "name": "ward", "description": ""}]}]}]}]}, "semantic_layer": {"terms": []}}
+    inventory = [{"name": "visits", "certified": {"tables": ["visit"]}, "exposure": {"within_ceiling": True},
+                  "tables": [{"name": "visit", "description": "One visit.", "columns": [
+                      {"name": "ward", "definition": "The ward."}, {"name": "badge", "definition": "The badge."}]}]}]
+
+    _, patches, report = feed.overlay(model, inventory, "silver")
+
+    assert patches == [{"node_id": "t-visit", "description": "One visit."}, {"node_id": "c-ward", "description": "The ward."}]
+    assert report["not_imported"] == []
