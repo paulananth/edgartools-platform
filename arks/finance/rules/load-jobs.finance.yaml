@@ -848,6 +848,7 @@ subpipelines:
   input:
   - 2018-2019
   - 2020-onward
+  - named
   workers: 2
   bundles: 1
   minutes: 240
@@ -871,7 +872,7 @@ subpipelines:
   source: sec.filing
   target: silver
     # The submissions folders only: the insider folders are the `insider` target's.
-  input: [all-76230, daily]
+  input: [all-76230, daily, named]
   bundles: 4
   minutes: 240
   attempts: 4

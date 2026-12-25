@@ -12,3 +12,6 @@ inputs:
   # Written by sec_daily_capture.py --source sec.thirteenf.filings; each folder states its own revision.
   managers:
     folders: "sec.thirteenf.filings/daily-*"
+  # Companies captured by their CIKs, from a request each or from the downloaded bulk file.
+  named:
+    folders: "sec.submissions.company/named-*"
