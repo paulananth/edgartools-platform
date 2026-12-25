@@ -262,6 +262,21 @@ RULES = "Rules every answer keeps:"
 PROMPTS = "/api/custom-prompts"
 
 
+def filled(rules, engine):
+    """The rules with each {schema.table.column} replaced by the values the store holds there: a code list is read, never typed."""
+    def held(found):
+        schema, table, name = found.groups()
+        column = sa.column(name)
+        query = sa.select(column).select_from(sa.table(table, column, schema=schema)).where(column.is_not(None)).distinct()
+        with engine.connect() as connection:
+            values = sorted(str(value) for value in connection.execute(query).scalars())
+        if not values:
+            sys.exit(f"{schema}.{table}.{name} holds no value: the rule that names it has nothing to say")
+        return ", ".join(values)
+
+    return re.sub(r"\{(\w+)\.(\w+)\.(\w+)\}", held, rules)
+
+
 def rules_of(model):
     """The text of the one organization instruction: numbered lines, the rules every answer keeps as section 1 and each domain's own after.
     A declared list's line is `- rule` (1.1), or `  - detail` under it (1.1.1); one line alone is one rule. AutoOntology shows a question
@@ -493,7 +508,7 @@ def main(argv=None):
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
                 have = present(cursor)
-                return lacking(held, enforced, joins), stale(wanted, have), instruction(rules_of(model), prompts), undeclared(wanted, have)
+                return lacking(held, enforced, joins), stale(wanted, have), instruction(filled(rules_of(model), engine), prompts), undeclared(wanted, have)
 
         (new_keys, new_links, absent), bodies, rules, gone = state()
         if args.command == "apply":

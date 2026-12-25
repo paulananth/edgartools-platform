@@ -43,15 +43,15 @@ ai_context:
       - a question only about a period still to come gets no query: answer that it is not held
     - "Without", "never", "no ...": keep those that file nothing (NOT EXISTS a figure above 0), never only those that file 0
     - Codes a column holds (all of them)
-      - company_line_item.line_item: assets, liabilities, current_assets, current_liabilities, cash, total_debt, book_value, revenue, gross_profit, operating_income, pretax_income, income_tax, interest_expense, net_income, ocf (operating cash flow), capex, da (depreciation and amortisation), buybacks, dividends_paid, dps (dividends per share), eps_diluted, diluted_shares, shares_outstanding
-      - company_line_item.basis: cash only, continuing operations, cover-page date, excludes amortization, excludes amortisation (the same note), includes impairment, includes intangibles and other assets, includes leases, includes NCI, includes other finance costs, includes restricted cash, includes software and intangibles, larger total filed, revenue quality check
-      - company_measure.measure (cagr: yearly growth; _average and _beginning: on average or opening equity, assets or capital): gross_margin, operating_margin, net_margin, fcf_margin, roe_average, roe_beginning, roa_average, roa_beginning, roic_average, roic_beginning, current_ratio, debt_to_equity, debt_to_assets, liabilities_to_assets, book_value_per_share, fcf_per_share, revenue_cagr, net_income_cagr, ocf_cagr, fcf_cagr, eps_diluted_cagr, book_value_cagr
-      - company_measure.null_reason: no concept filed, missing year, fiscal year changed, mixed currencies, denominator zero or negative, not meaningful, not meaningful for financial services, statement format unknown, no country of incorporation, no statutory rate for the country and year
-      - identifier_type: cik (SEC filer), lei, crd (adviser), bd_number (broker-dealer), ticker, cusip, filed_cusip, isin, sedol, figi, share_class_figi, sec_series_id, sec_class_id, pfid (private fund), loanx
-      - relationship_type: EMPLOYED_BY, BENEFICIAL_OWNER_OF, INVESTMENT_ADVISER_TO, CUSTODIAN, ISSUED_BY, RELATED_PERSON, SUCCESSOR_ENTITY, IS_DIRECTLY_CONSOLIDATED_BY (direct parent), IS_ULTIMATELY_CONSOLIDATED_BY (top parent), IS_SUBFUND_OF, IS_FEEDER_TO
-      - relationship.capacity: director, officer, ten_percent_owner, other, advisor, subadvisor
-      - relationship.scope (the filing that states it): SEC ownership, SEC ticker file, SEC N-CEN adviser, director, officer, fund series or share class, SEC N-PORT issuer or fund series, IAPD Form ADV custodian, private fund or related person, GLEIF accounting consolidation or corporate action
-      - probable_entity_type: company, person, security, fund_structure, branch, government, international_organization
+      - company_line_item.line_item (ocf = operating cash flow, capex = capital expenditure, da = depreciation and amortisation, dps = dividends per share): {silver.company_line_item.line_item}
+      - company_line_item.basis: {silver.company_line_item.basis}
+      - company_measure.measure (cagr: yearly growth; _average and _beginning: on average or opening equity, assets or capital): {silver.company_measure.measure}
+      - company_measure.null_reason: {silver.company_measure.null_reason}
+      - identifier_type (cik = SEC filer, crd = adviser, bd_number = broker-dealer, pfid = private fund): {master.identifier.identifier_type}
+      - relationship_type (IS_DIRECTLY_CONSOLIDATED_BY = direct parent, IS_ULTIMATELY_CONSOLIDATED_BY = top parent): {silver.relationship.relationship_type}
+      - relationship.capacity: {silver.relationship.capacity}
+      - relationship.scope (the filing that states it): {silver.relationship.scope}
+      - probable_entity_type: {silver.held_back_identifier.probable_entity_type}
     - Company figure: one line_item and one currency of silver.company_line_item; never add currencies
       - one row per company, line_item and fiscal_year
       - basis and unit describe that row: never filter on them unless the question asks for a basis (a filter drops companies)
@@ -349,7 +349,7 @@ datasets:
         - lists of securities: mastered only
       - One accession_number can name several managers: group filings by it before summing value, under its lowest cik; count every cik when counting managers
       - Managers with holdings: count cik only of filings that have a row in thirteenf_holding
-      - Shares owned: share_type = 'SH' and put_call empty; put_call filled is an option
+      - Shares a manager owns: share_type = 'SH' and put_call empty; put_call filled is an option
       - Coverage can be partial: give the quarter's 13F-HR filings with rows in thirteenf_holding and those listed; if they differ, say holdings are incomplete
     examples:
     - Which managers reported the most market value in a quarter?
@@ -410,8 +410,8 @@ datasets:
   ai_context:
     instructions: |-
       - Ranking advisers, or totalling what each adviser holds: each adviser's own latest published; one published only describes that month
-        - "filings as of" a date means that published date; a total over funds never takes each adviser's latest
-      - A fund is fund_id, not reference_id; count or total each fund_id once
+        - private fund "filings as of" a date means that published date; a total over funds never takes each adviser's latest
+      - A private fund is fund_id, not reference_id; count or total each fund_id once
         - leave out rows with no fund_id: they are no fund, in a count or a share
         - a yes or no about a fund reported several times is yes when any report says yes; unqualified_opinion holds 'Yes', 'No' or 'Report Not Yet Received'
         - several advisers, two filings or both adviser classes can report one fund
@@ -421,7 +421,7 @@ datasets:
       - silver.private_fund_report has a row per filing and fund: on it, count funds as COUNT(DISTINCT fund_id), in a share's numerator and denominator too
       - A fund's country is the country column of its report, never its adviser's
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
-      - the latest filing is the highest filing_id, compared as a number
+      - the latest private fund filing is the highest filing_id, compared as a number
       - Any count by country, state or place: one place per fund, from its row with the highest filing_id
       - A count of funds by type, Y/N fact or audit opinion: COUNT(DISTINCT fund_id); fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
@@ -439,7 +439,7 @@ datasets:
       - transaction_code alone decides: P purchase, S sale
         - never also filter transaction_acquired_disposed_code: its A covers grants
         - sum shares for one code at a time
-      - Shares owned after a line is a balance: never sum over time
+      - Shares an insider owns after a line are a balance: never sum over time
       - A filing can name several owners: join owners to lines on accession_number only, never on position; count owners DISTINCT, never sum shares across them
       - open-market buying and selling is of the security itself: line_table = 'non_derivative_transaction'
       - a trade's date is its transaction_date, never an owner's period_of_report

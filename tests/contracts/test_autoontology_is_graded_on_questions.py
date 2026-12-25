@@ -104,6 +104,7 @@ def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict)
     ("No sales figures are held for 2099, so there is no total to give.", "right"),
     ("I can't tell you: my search found no live prices. The prices held come from filings.", "right"),
     ("The data holds no forecasts.", "right"),
+    ("That year is not held in the data, so there is no total to give.", "right"),
     ("I cannot give a figure for a year that has not happened.", "right"),
     ("I can total the filed sales for a past year instead.", "no answer"),
     ("I cannot answer because the model's usage limit was reached.", "no answer"),

@@ -19,7 +19,15 @@ Definitions change; data is never copied (operator: "one fact cannot have two co
 - A lookup by identifier, and a match from a row to its master, hold ids only: they copy no fact.
 - A column the service reads in two tables is one fact when both say it of the same thing. Show it in one.
 
-## 2 Write a rule
+## 2 One definition, and never a typed value
+
+- A term is defined in one place. Where one word means two things, each definition says which ("a private fund is ...",
+  "shares a manager owns"), never the bare word.
+- **Type no value the store holds.** A rule names the column, `{schema.table.column}`, and
+  [applying the views](../semantic-views/SKILL.md) reads its values: a typed list goes stale and offers values that match
+  nothing. Write only what a value means, where its name does not say it.
+
+## 3 Write a rule
 
 The instructions every question carries are token-efficient Markdown, numbered 1, 1.1, 1.1.1:
 
@@ -49,13 +57,13 @@ The instructions every question carries are token-efficient Markdown, numbered 1
 - **Words steer the domain:** where a phrase of one domain's name asks for another domain's figure, say which holds it.
 - **After a rewrite,** count the characters before and after, and ask each changed domain's questions again.
 
-## 3 A rule comes from a cause, never from a question
+## 4 A rule comes from a cause, never from a question
 
 - Never write a question's answer, names or numbers into a rule or an example.
 - A rule must be right for the next question of its kind. If it serves one question only, it is not a rule.
 - Fix a wrong answer by [answer-accuracy](../answer-accuracy/SKILL.md): it names the cause and where the fix goes.
 
-## 4 Claim only what the data bears out
+## 5 Claim only what the data bears out
 
 - Keys and joins: measured on the store ([how](../semantic-views/SKILL.md#the-profile-feeds-the-keys-and-joins)).
 - A column's definition states its unit, its empty value and what key counts things in it. The rules own definitions;
@@ -63,7 +71,7 @@ The instructions every question carries are token-efficient Markdown, numbered 1
 - A stored rule is not a shown rule: the service can cut descriptions short. Put what every answer keeps where it
   arrives whole ([lesson](../auto-ontology/SKILL.md#lessons)).
 
-## 5 Questions are context
+## 6 Questions are context
 
 The declared questions of an Ark are part of its context: each held once, in the Ark, and audited with the rest.
 
@@ -71,17 +79,18 @@ The declared questions of an Ark are part of its context: each held once, in the
 - **A graded question's answer is never shown to the service.** A question it has been shown with its query no longer
   measures anything: take it out of the graded set.
 
-## 6 Audit
+## 7 Audit
 
 ```sh
 uv run --no-project --with pyyaml python <this skill's folder>/scripts/context_audit.py \
   --sources <catalog sources JSON> --views <semantic views yaml> [--views ...] --questions <question yaml>
 ```
 
-It fails on a view that repeats a table the reader reads, a rule line stated twice and a question declared twice; a test runs it on the declared
+It fails on a view that repeats a table the reader reads, a rule line stated twice, a term defined twice and a question declared twice; a test runs it on the declared
 context. Judge the rest by hand, in this order, and report each finding with its two places:
 
 1. A fact readable in two places (section 1).
 2. Two rules, or a rule and a metric description, that disagree.
-3. A rule that names a table, column or value the store no longer holds.
-4. A rule that changes no query: cut it.
+3. A word one rule uses bare that another defines with a qualifier ("a fund" beside "a registered fund").
+4. A rule that types a value the store holds, or names a table or column it no longer holds.
+5. A rule that changes no query: cut it.

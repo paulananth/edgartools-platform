@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -26,21 +27,31 @@ def instructions(node):
             yield from instructions(each)
 
 
+# a rule line that says what something is: "term: ...", "term = ...", "a term is ...", "term means ..."
+DEFINES = re.compile(r"^(?:(?:a|an|the) )?(.+?)(?:: | = | is | means )")
+
+
+def defined_twice(rules):
+    """A term two lines define: a reader cannot tell which holds."""
+    terms = Counter(found.group(1).strip('"') for found in map(DEFINES.match, rules) if found)
+    return [f"defined twice, qualify each: {term}" for term, times in terms.items() if times > 1]
+
+
 def findings(sources, models, questions=()):
-    """One line for each copy of a table, each rule stated twice and each question declared twice. A table the reader is not granted (`withheld`) is shown once,
+    """One line for each copy of a table, each rule stated twice, each term defined twice and each question declared twice. A table the reader is not granted (`withheld`) is shown once,
     by its view."""
     found = [f"{view} repeats {shown['of']}: one fact, one copy"
              for source in sources for view, shown in source.get("latest", {}).items()]
-    seen, twice = set(), []
+    seen, twice = [], []
     for model in models:
         for text in instructions(model):
             for line in text.splitlines():
                 rule = " ".join(line.strip().removeprefix("- ").split()).casefold()
                 if rule in seen and rule not in twice:
                     twice.append(rule)
-                seen.add(rule)
+                seen.append(rule)
     asked = Counter(" ".join(each["question"].split()).casefold() for each in questions)
-    return (found + [f"stated twice: {rule}" for rule in twice if rule]
+    return (found + [f"stated twice: {rule}" for rule in twice if rule] + defined_twice(dict.fromkeys(seen))
             + [f"asked twice: {words}" for words, times in asked.items() if times > 1])
 
 
@@ -52,7 +63,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     found = findings(sources_of(args.sources), [yaml.safe_load(path.read_text()) for path in args.views],
                      [each for path in args.questions for each in yaml.safe_load(path.read_text())["ontology_questions"]])
-    print("\n".join(found) if found else "Each fact, rule and question once")
+    print("\n".join(found) if found else "Each fact, rule, term and question once")
     return 1 if found else 0
 
 

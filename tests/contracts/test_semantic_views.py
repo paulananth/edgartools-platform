@@ -415,6 +415,20 @@ def test_every_declared_rule_can_be_numbered_for_autoontology(path):
     assert numbered.startswith("1 ")
 
 
+def test_a_rule_that_names_a_code_column_is_given_the_values_the_store_holds():
+    store = sa.create_engine("sqlite://")
+    with store.begin() as connection:
+        connection.execute(sa.text("CREATE TABLE ward (kind TEXT)"))
+        connection.execute(sa.text("INSERT INTO ward VALUES ('day'), ('night'), ('day'), (NULL)"))
+    rule = "- ward kinds (day = short stay): {main.ward.kind}"
+
+    assert views.filled(rule, store) == "- ward kinds (day = short stay): day, night"
+    with store.begin() as connection:
+        connection.execute(sa.text("DELETE FROM ward"))
+    with pytest.raises(SystemExit, match="main.ward.kind holds no value"):
+        views.filled(rule, store)
+
+
 def test_a_withheld_table_is_joined_and_keyed_through_its_view():
     readable = {("silver", "visit"), ("silver_shown", "bed")}
     assert views.located(readable, "silver", "bed") == ("silver_shown", "bed")

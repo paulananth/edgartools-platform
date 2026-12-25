@@ -36,7 +36,7 @@ CLOSE = Decimal("0.001")  # an answer may round
 MIDNIGHT = re.compile(r"[T ]00:00:00(?:\.0+)?(?:Z|\+00:00)?$")
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
 # how any answer says the data lacks what was asked, whatever words its question lists
-LACKS = re.compile(r"\bno\b[^.]{0,60}\b(?:are|is) held\b|\bfound no\b|\bholds? no\b|\bcan(?:'t|not) (?:tell|give|say|answer|determine)\b", re.IGNORECASE)
+LACKS = re.compile(r"\bno\b[^.]{0,60}\b(?:are|is) held\b|\b(?:is|are) not held\b|\bfound no\b|\bholds? no\b|\bcan(?:'t|not) (?:tell|give|say|answer|determine)\b", re.IGNORECASE)
 # words of a reply about the model or the query, not about the data: never a reason the data gives
 BROKE = re.compile(r"usage limit|rate limit|timed out|time(?:d)? ?out|\bfailed\b|\b429\b", re.IGNORECASE)
 AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)

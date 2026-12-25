@@ -36,6 +36,12 @@ def test_a_question_declared_twice_is_found():
     assert audit.findings([], [], questions) == ["asked twice: how many wards are full?"]
 
 
+def test_a_term_defined_twice_is_found_and_a_qualified_one_is_not():
+    model = {"ai_context": {"instructions": "- A bed is a ward_id\n- A bed is a row\n- A day stay is a visit\n- A night stay is a date"}}
+
+    assert audit.findings([], [model]) == ["defined twice, qualify each: bed"]
+
+
 def test_the_declared_context_holds_each_fact_and_rule_once():
     sources = audit.sources_of(ROOT / "infra/catalog-sources.json")
     models = [yaml.safe_load(path.read_text()) for path in ROOT.glob("arks/*/destination/ontology/semantic-views.*.yaml")]
