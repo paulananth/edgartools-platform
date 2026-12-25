@@ -22,4 +22,6 @@ quarter's file on this machine holds the holdings of the two amended reports che
 - [ ] `nport-security-silver` loaded on the hosted store from this machine, and the 24 latest reports counted again
 - [ ] `nport-security` and `nport-security-other-keys` loaded for the third quarter, after hosted-load-aws 27: its identifier file (269,098,230 bytes) is over the reading's 268,435,456 byte bound
 - [ ] ~~The six quarters filed before April 2026~~ moved to data-gaps 08: a report filed in them is older than every report held, so none of them amends one; their own reports hold no holdings until 08
-- [ ] `Learning → skill`
+- [x] A hosted load refuses up front when the store is behind the commit: the `COMMIT` check in `readiness.py`; the load of this ticket stopped twice, on a table spec and then on merge rules not deployed (`test_a_hosted_store_behind_this_commit_is_not_ready` failed first: no such check; read on the hosted store after: deployed, no table differs) (2026-12-25 18:23 ET)
+- [x] Deployed the merge rules on `main` to the hosted store (digest `4ecc28f35bcd…`) and recorded 4 silver table specs in place, no table created or altered; approved under the operator's rule ("auto merge and not ask for approval"); verified by the `COMMIT` readback of the line above (deployed, no table differs) (2026-12-25 18:23 ET)
+- [ ] `Learning → skill`: HOSTED-LOADS (the `COMMIT` check), QUARTERLY-DELIVERIES (a later quarter holds earlier periods), answer-accuracy (data first), PROVIDERS (SEC bulk files)

@@ -17,6 +17,13 @@ Apply [the acquisition boundary](../data-onboarding/HANDOFF.md) before making an
 4. Hand the result to [operationalization](OPERATIONALIZE.md). A passing quarter qualifies those inputs; it does not provide
    the next quarter's acquisition method, delivery completeness, freshness monitoring or schedule.
 
+## A later quarter holds earlier periods
+
+A quarterly archive holds what was **filed** in that quarter: an amendment there replaces a report of an earlier period, with
+its details. So a target that reads a report's details takes them from every later quarter's file held, as well as the quarter
+of the period; a report list loaded from all files beside details loaded from one leaves amended reports empty. After the
+load, count the latest reports that have no details, by filing quarter: none is the pass.
+
 ## Capture only the approved scope
 
 - Use [Data Profiling](../data-profiling/SKILL.md) to distinguish user-facing identifier masking from an acquisition exclusion.
