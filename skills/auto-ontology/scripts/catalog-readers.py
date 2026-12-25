@@ -142,14 +142,15 @@ def show(source, owner):
         def held(name):
             table = name.split(".")[1]
             columns = [column["name"] for column in sa.inspect(engine).get_columns(table, schema=schema)]
-            return sa.table(table, *map(sa.column, columns), schema=schema)
+            hidden = set(withheld.get(name, ()))
+            if missing := hidden - set(columns):
+                raise ValueError(f"{name} has no column {', '.join(sorted(missing))} to withhold")
+            return sa.table(table, *(sa.column(each) for each in columns if each not in hidden), schema=schema)
 
         selects = {}
-        for name, hidden in withheld.items():
+        for name in withheld:
             table = held(name)
-            if missing := set(hidden) - set(table.c.keys()):
-                raise ValueError(f"{name} has no column {', '.join(sorted(missing))} to withhold")
-            selects[table.name] = sa.select(*(column for column in table.c if column.name not in hidden))
+            selects[table.name] = sa.select(*table.c)
         for name, view in latest.items():
             selects[name.split(".")[1]] = latest_of(held(view["of"]), held(view["filed_in"]), view)
         set_views(engine, f"{schema}_shown", {})  # a view cannot be replaced by one with fewer columns

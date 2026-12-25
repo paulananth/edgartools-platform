@@ -237,8 +237,8 @@ def test_the_latest_view_holds_one_row_per_key_from_the_latest_filing(tmp_path, 
         with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
             cur.execute("CREATE SCHEMA silver")
             cur.execute("CREATE TABLE silver.visit (slip text, ward text, outcome text)")
-            cur.execute("CREATE TABLE silver.slip (slip text, patient text, filed date)")
-            cur.execute("INSERT INTO silver.slip VALUES ('a1', 'p1', '2026-01-01'), ('a2', 'p1', '2026-02-01'), ('a3', 'p2', '2026-01-01')")
+            cur.execute("CREATE TABLE silver.slip (slip text, patient text, filed date, patient_note text)")
+            cur.execute("INSERT INTO silver.slip VALUES ('a1', 'p1', '2026-01-01', 'x'), ('a2', 'p1', '2026-02-01', 'x'), ('a3', 'p2', '2026-01-01', 'x')")
             # p1 amends the north slip; a ward with no name is a ward of its own
             cur.execute("INSERT INTO silver.visit VALUES ('a1', 'north', 'first'), ('a2', 'north', 'amended'), "
                         "('a1', '', 'unnamed'), ('a3', 'north', 'other')")
@@ -246,13 +246,15 @@ def test_the_latest_view_holds_one_row_per_key_from_the_latest_filing(tmp_path, 
         latest = {"silver.visit_latest": {"of": "silver.visit", "filed_in": "silver.slip", "on": "slip",
                                           "one_row_per": ["patient", "ward"], "latest_by": ["filed", "slip"]}}
         source = {"variable": "DATA_DATABASE_URL", "role": "invented_latest_reader", "stores": ["silver", "silver_shown"],
-                  "latest": latest}
+                  "latest": latest, "withheld": {"silver.slip": ["patient_note"]}}
 
         reader, _ = readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)
 
         with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
             cur.execute("SELECT patient, ward, outcome FROM silver_shown.visit_latest ORDER BY patient, ward")
             assert cur.fetchall() == [("p1", "", "unnamed"), ("p1", "north", "amended"), ("p2", "north", "other")]
+            with pytest.raises(psycopg.errors.UndefinedColumn):  # a withheld column is in no view of the schema
+                cur.execute("SELECT patient_note FROM silver_shown.visit_latest")
 
 
 def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):
