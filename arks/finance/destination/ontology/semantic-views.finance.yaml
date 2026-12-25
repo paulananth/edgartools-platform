@@ -8,6 +8,7 @@ description: >-
 ai_context:
   instructions: |-
     - Answer in business words: never name a table, view, column or query in the answer's text
+    - Give only figures and names the query returned: never fill one in, estimate one or recall one from memory
     - Show names, never a series_id, fund_id, entity_id or other identifier in their place; never show a CUSIP
       - names: master.company (companies and advisers), master.fund_structure, master.security, master.person, one row per entity_id
       - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id; private fund: 'pfid' = fund_id), value = key; master on entity_id
@@ -357,7 +358,7 @@ datasets:
     instructions: |-
       - Registered funds "as of" a date and their net assets: silver.nport_fund_report (as_of, net_assets), never the yearly reports
       - Filter one as_of before summing
-      - Amended reports repeat a fund: per series_id take the latest filed, then highest accession_number, before counting, summing or ranking
+      - silver.nport_fund_report only: amended reports repeat a fund: per series_id take the latest filed, then highest accession_number, before counting, summing or ranking
         - join holdings on that accession_number
       - a short position's percentage is negative: the largest short share is the most negative sum, shown positive; leave out funds with none
       - Share of net assets: sum percentage, already in percent (5 = 5%, so more than half is a sum above 50)
@@ -381,6 +382,7 @@ datasets:
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number, never on fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
       - One row per fund = silver.ncen_fund f JOIN silver.ncen_filing n USING accession_number, one period, RANK() = 1 by n.cik, f.series_id
+        - partition by both: by series_id alone, every fund without one merges into a single row
         - rank by filing_date as a date, then accession_number, newest first
         - count rows, never series_id (some empty); never group or filter by series_id to find a fund
         - detail tables join those rows on fund_id; fund master 'sec_series_id' = series_id, company 'cik' = cik

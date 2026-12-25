@@ -31,7 +31,8 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] Hosted: readers reprovisioned (drops the views), AutoOntology holds them no more, rules applied
 - [x] Questions tested for value; 30 with none cut, 214 to 184 (operator: "still have 150 - 200 questions"); questions audited as ark context (test_a_question_declared_twice_is_found, failed first: TypeError) (2026-12-25 11:21 ET)
 - [x] True data only, a rule every task reads (CLAUDE.md, operator's words) (2026-12-25 11:28 ET)
-- [ ] The service's instructions say it too: no figure or name the query did not return; apply after the graded run
+- [x] The service's instructions say it too: no figure or name the query did not return (applied) (2026-12-25 11:47 ET)
+- [x] First full run of the 184 stopped at its first miss (91 right): one row per series_id merged funds with none; the fund-holdings rule is limited to its table and the yearly-report rule names the trap (2026-12-25 11:47 ET)
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
