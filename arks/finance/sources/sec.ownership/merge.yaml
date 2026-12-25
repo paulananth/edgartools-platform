@@ -145,7 +145,7 @@ person:
     verdict: bind
 security:
   rank:
-    # Last, and it states no field: the Form 4 symbol only finds a Security (ticket 24).
+    # Last: it states only the name "Company/symbol" (data-gaps 29), which any other source's name outranks.
     sec.ownership.security.v2: 50
   rules:
   - rule_id: form4-security-ticker

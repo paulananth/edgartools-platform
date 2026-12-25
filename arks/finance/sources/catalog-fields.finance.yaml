@@ -30,7 +30,7 @@ kinds:
     investment_country: "The country the holding is invested in, as the filing's two-letter ISO 3166 code."
     issuer_type: "The N-PORT code for the kind of issuer (such as a corporation, a municipality or a US government agency)."
     market_sector: "The OpenFIGI market sector of the instrument (such as corporate, government, mortgage, municipal or equity)."
-    name_of_issuer: "The name of the issuer of the security, as the filing names it (an N-PORT or 13F holding line), else as OpenFIGI names it."
+    name_of_issuer: "The name of the issuer of the security, as the filing names it (an N-PORT or 13F holding line), else as OpenFIGI names it; for a security only a Form 4 names, the company's name and the trading symbol."
     restricted: "Whether the filing marks the holding a restricted security (Y or N)."
     security_type: "OpenFIGI's security type of the instrument (such as common stock or a municipal bond)."
     security_type2: "OpenFIGI's second security type of the instrument, the finer of its two type levels."

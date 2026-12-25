@@ -90,11 +90,12 @@ dataset_contracts:
                 columns:
                   fields:
                     object:
-                      fields: {}
+                      fields:
+                        name_of_issuer: {value: {path: name, path_mode: literal, type: text, null_if_blank: true}}
                   matching:
                     object:
                       fields: {}
-        version: sec-ownership-security-v2
+        version: sec-ownership-security-2026-12-24.company-symbol
         retain_deferred: true
         source_record_provenance: true
         kind: security
