@@ -2,11 +2,39 @@
 # A load step loads them all, in this order, or the one it names with `input:`. Read by the load only: no rules version holds it.
 # `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
 inputs:
+  # A quarter before the first one held ranks below it: its securities are added where the store holds none, and never
+  # stand over newer ones. Oldest first: a forced load ranks the deliveries in the order listed.
+  2024q4:
+    folder: sec.nport-datasets/quarterly-2024q4
+    capture_name: quarterly-2024q4
+    revision: 739791
+  2025q1:
+    folder: sec.nport-datasets/quarterly-2025q1
+    capture_name: quarterly-2025q1
+    revision: 739792
+  2025q2:
+    folder: sec.nport-datasets/quarterly-2025q2
+    capture_name: quarterly-2025q2
+    revision: 739793
+  2025q3:
+    folder: sec.nport-datasets/quarterly-2025q3
+    capture_name: quarterly-2025q3
+    revision: 739794
+  2025q4:
+    folder: sec.nport-datasets/quarterly-2025q4
+    capture_name: quarterly-2025q4
+    revision: 739795
+  2026q1:
+    folder: sec.nport-datasets/quarterly-2026q1
+    capture_name: quarterly-2026q1
+    revision: 739796
   2026q2:
     folder: sec.nport-datasets/2026q2
     capture_name: ""
-    revision: 2026122115534000000  # between the ranks quarterly-2026q1 and quarterly-2026q3 state, so a later quarter stands
+    # Above 739797, the revision the store holds for every record of this delivery: a changed reading changes a record under
+    # its old revision, which the Stage refuses.
+    revision: 739798
   # Each other quarter's file: its own reports' holdings, and those of the reports it amends.
   quarterly:
     folders: sec.nport-datasets/quarterly-*
-    except: [quarterly-2026q2]  # the first delivery above, captured again
+    except: [quarterly-2024q4, quarterly-2025q1, quarterly-2025q2, quarterly-2025q3, quarterly-2025q4, quarterly-2026q1, quarterly-2026q2]  # listed above, or the first delivery captured again

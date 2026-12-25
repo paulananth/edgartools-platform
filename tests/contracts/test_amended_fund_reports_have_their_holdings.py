@@ -24,19 +24,26 @@ def loaded(source, monkeypatch):
     return {one["capture"] for one in load_jobs.resolve_input(step, SOURCES)["deliveries"]}
 
 
-def test_holdings_are_loaded_for_every_quarter_held_each_once(monkeypatch):
-    assert {FIRST, *EARLIER, *LATER} <= loaded("sec.nport.fund", monkeypatch)  # the reports, amendments among them
-    assert loaded("sec.nport.security", monkeypatch) == {FIRST, *EARLIER, *LATER}  # their holdings
-
-
-def test_no_older_quarter_of_holdings_ranks_above_a_newer_one(monkeypatch):
-    # The ranks the captured quarters state: each later than the one before, all from one day of capture.
-    stated = {"2024q4": 2026122115522700000, "2025q1": 2026122115523500001, "2025q2": 2026122115524500002,
-              "2025q3": 2026122115525700003, "2025q4": 2026122115532300004, "2026q1": 2026122115533700005,
-              "2026q3": 2026122115535700000}
-    ranks = {f"sec.nport-datasets/quarterly-{quarter}": rank for quarter, rank in stated.items()}
+def deliveries(source, monkeypatch):
     monkeypatch.setattr(load_jobs, "captures", lambda: "captures")
     monkeypatch.setattr(load_jobs, "found", lambda captures, pattern: tuple(
-        (folder, {"revision": rank}) for folder, rank in sorted(ranks.items()) if Path(folder).match(pattern)))
-    step = {"name": "holdings", "source": "sec.nport.security", "capture_run": "run", "minutes": 1}
-    assert load_jobs.out_of_order([load_jobs.resolve_input(step, SOURCES)]) == []
+        (folder, {"revision": 2026122115535700000}) for folder in sorted(EARLIER | LATER | AGAIN) if Path(folder).match(pattern)))
+    step = {"name": source, "source": source, "capture_run": "run", "minutes": 1}
+    return load_jobs.resolve_input(step, SOURCES)
+
+
+def test_holdings_are_loaded_for_every_quarter_held_each_once(monkeypatch):
+    assert {FIRST, *EARLIER, *LATER} <= loaded("sec.nport.fund", monkeypatch)  # the reports, amendments among them
+    taken = [one["capture"] for one in deliveries("sec.nport.security", monkeypatch)["deliveries"]]
+    assert sorted(taken) == sorted([FIRST, *EARLIER, *LATER])  # their holdings
+
+
+def test_an_older_quarter_never_stands_over_the_securities_the_store_holds(monkeypatch):
+    # The store holds the April to June securities at 739798, and a normal load never ranks them again: each older
+    # quarter ranks below that, each above the one before it, and is listed first so a forced load keeps the order.
+    held = deliveries("sec.nport.security", monkeypatch)
+    ranks = {one["capture"]: one["revision"] for one in held["deliveries"]}
+    older = [ranks[folder] for folder in sorted(EARLIER)]
+    assert ranks[FIRST] == 739798 and older == sorted(set(older)) and older[-1] < 739798
+    assert [one["capture"] for one in held["deliveries"]][:7] == [*sorted(EARLIER), FIRST]
+    assert load_jobs.out_of_order([held]) == []
