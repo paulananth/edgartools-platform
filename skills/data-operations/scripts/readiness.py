@@ -45,6 +45,7 @@ CHECKS = {
     "LOGINS": "Every duty file's login connects to the databases of its duty",
     "STATE": "The run's state file is this store's, or will be set aside, before any step runs",
     "REGISTERED": "The merge policy and every Dataset Contract are registered, and every worker profile is granted",
+    "COMMIT": "This commit's merge rules are deployed, and the store holds each silver table with this commit's spec",
     "ACCOUNT": "The loader's store is an instance of the Snowflake account the load signs in to",
     "MIRRORED": "The managed mirror holds exactly the tables its record lists, each replicating, so Gold reads what the load writes",
 }
@@ -123,7 +124,9 @@ def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = F
         results.insert(0, check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
                                 None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}))
         results.append(check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}))
-    if hosted and include_mirror:
+    if hosted and include_mirror:  # a clear's preflight asks neither: the clear can be what brings the store to this commit
+        held = facts.get("commit")
+        results.append(check("COMMIT", held is not None and held["rules_deployed"] and not held["other_specs"], held))
         results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
     if include_gold:
         results.append(check("GOLD", facts["gold"] == "built", {"gold": facts["gold"]}))
@@ -402,6 +405,32 @@ def gold_fact(listing=None) -> str:
     return "built" if not missing else f"missing: {len(missing)} of {len(expected)} views"
 
 
+def commit_facts(env: dict) -> dict | None:
+    """Whether the hosted store is at this commit: its merge rules deployed (`rules deploy`), and each silver table whose spec
+    the store holds differently (`silver register`). None when a fact cannot be read."""
+    sys.path.insert(0, str(HERE))
+    import load_jobs
+
+    try:
+        from sqlalchemy import create_engine
+
+        from bezalel.rules import frozen
+        from bezalel.silver_writer import cli, database
+
+        def engine(name: str):
+            return create_engine(load_jobs.in_database(load_jobs.data_url(env), name), connect_args={"connect_timeout": 10})
+        rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
+        with engine("config").connect() as conn:
+            deployed = frozen.is_deployed(conn, rules)["deployed"]
+        data = engine("data")
+        answers = [database.created(data, cli.spec_file(path, None)) for path in sorted(rules.parent.glob("sources/*/silver-*.yaml"))
+                   + sorted(rules.glob("silver/silver-*.yaml"))]
+        return {"rules_deployed": deployed, "other_specs": [one["table"] for one in answers if not one["same"]]}
+    except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
+        print(f"commit facts unreadable: {type(unreadable).__name__}", flush=True)
+        return None
+
+
 def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = False, hosted: bool = True) -> dict:
     sys.path.insert(0, str(HERE))
     import load_jobs
@@ -414,6 +443,7 @@ def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = Fa
             "loads_running": loads_running(), "loader_sessions": sessions,
             "logins": login_facts(stores, hosted), "state": state_facts(env),
             "registered": registration_facts(reader, env),
+            "commit": commit_facts(env) if hosted and include_mirror else "not asked",
             "account": worker_account_fact(env) if hosted else "not asked",
             "mirror": mirror_fact() if hosted and include_mirror else "not asked",
             "gold": gold_fact() if include_gold else "not asked"}
@@ -445,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.progress_run_id:
         from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
-        total = len(CHECKS) - (3 if args.disposable else int(preflight)) + int(args.gold and not preflight)
+        total = len(CHECKS) - (4 if args.disposable else 2 * preflight) + int(args.gold and not preflight)
         set_step_total(args.progress_run_id, args.progress_step, total, stores)
         set_step_state(args.progress_run_id, args.progress_step, "running", stores)
     sys.path.insert(0, str(HERE))

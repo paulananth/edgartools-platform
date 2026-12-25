@@ -32,3 +32,10 @@ never data files, and asks the operator before each request to a provider.
   source's pipeline service and its pipelines, so a steward sees the provider, authoritative page, cadence and access
   rules beside the lineage. The entry copies the row's settled facts and carries no unverified one; edit both together.
   An entry holds no `<word>`: the catalog server reads it as a tag and drops it, so the published text reads back different and the publish stops. Adding a source to the file is a block of text and no code; nothing compares an entry with its row.
+
+## SEC bulk files
+
+The SEC publishes one zip of every company's submissions and one of every company's XBRL facts, rebuilt nightly, one JSON file
+a company (`CIK##########.json`). Each download is one request and needs the operator's permission. Capture listed companies
+from a downloaded zip with no further request: `sec_daily_capture.py --source <source> --ciks <file> --zip <zip>`, which
+writes the `named` folder each company source loads, dated by the zip's own newest member.
