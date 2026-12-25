@@ -23,12 +23,29 @@ One rule: a fixed key is a column; a list or an open set of names is a child tab
 `value_type` (text, integer, decimal, boolean), a nested name written with dots (`address.city`), a list member with its
 position. Every record's id is a hash of its content, so a record read back from the rows must hash the same.
 
+One `cross_reference` table holds every identifier of every entity type (CONTEXT.md, Cross-reference; operator,
+2026-10-25: "no need for identifier table"): master id (empty while the record waits), identifier type, value, matching or
+lookup only, source, record key, first seen, last seen. It replaces `golden_record_identifier`; no record has an
+identifier table of its own.
+
 | Table | Columns gained | Child tables |
 |---|---|---|
-| `golden_record` | none | `golden_record_field`: entity, field, rank (0 wins, the rest conflict), value, cleared, source, record key, record id, effective time |
+| `golden_record` | none | `golden_record_field`: entity, field, rank (0 wins, the rest conflict), value, cleared, source, record key, record id, effective time. `golden_record_detail`: entity, list (a Security's listings), key, name, value |
 | `golden_record_role` | role columns already there | `golden_record_role_field` |
-| `source_record` | publication key, revision, schema version, mapping version, effective time, entity type | `_field` (with its operation), `_identifier` (matching or lookup only), `_relationship`, `_profile`, `_detail`, `_provenance` |
+| `source_record` | publication key, revision, schema version, mapping version, effective time, entity type | `_field` (with its operation), `_relationship`, `_role`, `_detail`, `_provenance` |
 | `match_decision` | actor, reason, time | `match_decision_value` |
 | `deferred_record` | publication key, record locator, schema version, probable entity type | `deferred_record_value` (the raw record and its provenance) |
+
+Checked against every entity type (hosted store, reader login, 2026-12-24):
+
+| Entity type | Masters | Identifiers it holds | Also needs |
+|---|---|---|---|
+| Company | 2.97M | LEI 2.93M, CIK 29K, CRD 23K, broker-dealer number 0.3K | address as dotted names; adviser role |
+| Security | 459K | FIGI 1.39M, ISIN 397K, CUSIP 392K, seven other types 130K | listings; masked CUSIP |
+| Fund | 139K | PFID 124K, series id 15K, LEI 15K (until ticket 29's reload) | nothing more |
+| Person | 56K | CIK 55K, CRD 1K | roles |
+
+`master.cross_reference` today lists source keys, not identifiers: it takes another name. `silver.master_binding` stays, the
+derived source-key-to-master join silver reads.
 
 Cost, not measured: these child tables hold tens of millions of rows, and a merge writes many rows where it writes one.
