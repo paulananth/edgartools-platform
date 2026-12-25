@@ -390,7 +390,7 @@ datasets:
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
       - fund kind: is_etf, is_index, is_money_market = 'Y' on silver_shown.ncen_fund_latest, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
       - In the yearly reports fund_id is a row's key, not a fund's identifier
-      - Average net assets: monthly_avg_net_assets; money market fund: daily_avg_net_assets
+      - Average net assets: CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets (both can be filled: never COALESCE)
       - Fees are text, as filed
       - fund figures: silver_shown.ncen_fund_latest; filing tables (registrant, series) hold many funds: joining on accession_number repeats funds
         - detail tables never join on row
@@ -420,10 +420,11 @@ datasets:
         - Y/N and clean opinion = yes if any filing says so
         - use it to count funds, also by type, with their Y/N facts and audit opinion: COUNT(DISTINCT fund_id)
         - its fund_entity_id joins master.fund_structure
-        - use silver.private_fund_report for: country or place (as filed), filing detail tables, largest value, per-adviser totals
+        - use silver.private_fund_report for: filing detail tables, largest value, per-adviser totals
+      - Any count by country, state or place: silver.private_fund_report, never private_fund_latest (it holds one filing's place)
       - A detail table (silver.fund_administrator and the like) has no fund_id
         - join silver.private_fund_report on filing_id, reference_id, adviser_class, published; count its fund_id
-      - Custody dollars are per adviser and custodian
+      - silver.adv_custodian has a row per filing and custodian: dollars add up, advisers are COUNT(DISTINCT entity_id), never COUNT(*)
     examples:
     - Which advisers report the most private fund assets?
 - name: insider_ownership
