@@ -76,10 +76,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 - **The line items** (current assets and liabilities, pretax
   income and income tax, and dividends paid, buybacks and dividends per share
-  are each their own), as research 01 section 6 lists them
-  (`.scratch/company-financials/research/01-measures-and-concepts.md`). Each is
-  an ordered list of reported concepts. Where research 01's order differs from
-  the Fundamental Accounting Concepts' Try Order, the standard's order wins:
+  are each their own). Each is an ordered list of reported concepts, in
+  `sources/sec.company-facts/line-items.yaml`. Where the Fundamental Accounting
+  Concepts state a Try Order, that order wins:
   cost of revenue tries `CostOfRevenue` first, then `CostOfGoodsAndServicesSold`,
   `CostOfServices`, `CostOfGoodsSold`.
 - **First present wins:** for each company and annual period, the first concept
@@ -90,7 +89,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **Computed fallbacks** (the standard's impute rules: net income = `ProfitLoss`
   − NCI net income; parent equity = equity including NCI − `MinorityInterest`;
   gross profit = revenue − cost of revenue; liabilities from liabilities and
-  equity; total debt from its parts) only where research 01 lists them, each
+  equity; total debt from its parts) only those the map lists, each
   value marked `computed`, its terms rows of the line item input table.
 - **Revenue keeps the standard order** (`Revenues` first), with a data-quality
   rule that flags a period where the chosen revenue is smaller than another
@@ -117,8 +116,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   the map). The rules file `sources/sec.company-facts/line-items.yaml`
   names those codes and holds the order, the flags and the fallbacks as flat
   tables (`entries` in position order, `terms`, `flags` with their match type,
-  `periods`), each row a mapping naming only the columns it uses; a test holds
-  the codes, periods and crosswalk equal to the code set. The taxonomies are not loaded into RDM, and a
+  `periods`), each row a mapping naming only the columns it uses; the build's
+  refusals hold the codes and periods equal to the code set. The taxonomies are not loaded into RDM, and a
   concept's label and description stay out of silver: the same text on every
   fact of the concept is reference data, never a row field, and no analysis
   needs it. Analyses
@@ -172,7 +171,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   pinned `sec-place-codes` ISO crosswalk (a subdivision such as US-PA reads as
   its country); the rate is the child code whose year holds the fiscal year's
   end, the combined central and sub-central rate, divided by 100.
-- **Definitions** as research 01 section 4 gives them: ROIC after tax on debt +
+- **Definitions**: ROIC after tax on debt +
   equity − cash; FCF = operating cash flow − capital expenditure; per-share on
   the latest-filed series.
 - **Proved** per measure and per null reason against the hand-computed answer key
@@ -290,6 +289,6 @@ Reloaded from `rules/reference/published/` by `scripts/dev/reload_rdm.py`; the w
 
 | Code set | Source | Ticket |
 |---|---|---|
-| `financial-line-items` | internal: the line-item map `sources/sec.company-facts/line-items.yaml` and company-financials research 01 | 46 |
+| `financial-line-items` | internal: the line-item map `sources/sec.company-facts/line-items.yaml` | 46 |
 | `corporate-tax-rates` | OECD Corporate Tax Statistics, dataflow `OECD.CTP.TPS` `DSD_TAX_CIT@DF_CIT` 2.0 (combined central and sub-central statutory rate) | 133 |
 | `sec-sic-codes` | the SEC's company submissions: 407 SIC codes, each with its one description; `0000` kept invalid | 129 |
