@@ -14,15 +14,16 @@ facts: `PaymentsOfDividends` is distributions and dividends to common, preferred
 `PaymentsOfOrdinaryDividends` is ordinary dividends to the same holders, so the narrower of the two. Last place fills only
 a year no other concept does. On the hosted store (reader login, 2026-12-24, annual periods, latest filed copy): 1,677
 company years file it, 1,283 of them (175 companies) file neither other concept. Where both it and the total are filed
-they differ in 88 of 182 years, so it never replaces one. Research 01 lists the other two only.
+they differ in 88 of 182 years, so it never replaces one. Company-financials research 01 (#926, not merged) lists
+the other two only; the outside standard here is the US GAAP taxonomy.
 
 ## Checklist
 
-- [x] Where the concept belongs in the order, against research 01 and the outside standard (above) (2026-12-24 23:17 ET)
+- [x] Where the concept belongs in the order: research 01 and the taxonomy's definitions (above) (2026-12-24 23:17 ET)
 - [x] The map tries it: the new test failed first (no concept chosen for the year filing only ordinary dividends), then
-  passed with the line item and measure tests, 48 (2026-12-24 23:17 ET)
+  passed with the 48 line item and measure tests (2026-12-24 23:17 ET)
 - [ ] The hosted store holds the new map and its figures are rebuilt
-- [ ] ~~The published crosswalk of `financial-line-items` lists the concept~~ deferred: version 1 already lacks two revenue
-  concepts of ticket 32; a version 2 adds all three, its own ticket
+- [ ] ~~The published crosswalk of `financial-line-items` lists the concept~~ deferred to 37: version 1 already lacks two
+  revenue concepts of ticket 32; a version 2 adds all three
 - [x] Learning → skill: company-financials names the map file for the lists (research 01 was never merged) and no longer
-  says a test holds the crosswalk (2026-12-24 23:17 ET)
+  says a test holds the crosswalk, and cites no unmerged research (2026-12-24 23:17 ET)
