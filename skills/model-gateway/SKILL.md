@@ -51,7 +51,7 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    `gateway.pid`, and `check` and `stop` act only on that process while it listens on the port as this user: another
    service on the port is never signalled and never sent the master key, whatever its command line says.
 
-**Both roles run `claude-plan/claude-sonnet-5-6` at `--effort medium`** (for AutoOntology; operator ruling). The app has two
+**Both roles run `chatgpt/gpt-6-luna` at `--effort high`** (for AutoOntology; operator ruling). The app has two
 roles and cannot pick a model per task, and nearly all its tasks ask for `REASONING`, so that role's model carries nearly every
 call.
 
