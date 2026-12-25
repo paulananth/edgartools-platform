@@ -38,6 +38,7 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] Context audit, one definition and no typed values: code lists read from the store (one typed list was wrong, one stale); bare terms qualified; test_a_term_defined_twice_is_found_and_a_qualified_one_is_not and test_a_rule_that_names_a_code_column... failed first (2026-12-25 13:26 ET)
 - [x] A refusal saying data "is not held" graded right (failed first: 'no answer' == 'right') (2026-12-25 13:26 ET)
 - [x] A question about a period still to come was once answered from the catalog's descriptions; the rule now says the whole answer (2026-12-25 13:34 ET)
+- [x] A run stopped after 62 right: margins rounded to two decimals in the query; the query now returns figures as computed (2026-12-25 13:52 ET)
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
