@@ -22,7 +22,8 @@ ai_context:
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
       - a top ten's share of a total ranks every row, named or not: it shows no name
       - "where does it rank": count every row with the figure, named or not; a top-ten list filters names before LIMIT
-    - Ranking: leave out rows with no figure, and a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
+    - Ranking, the N largest inside each thing too: filter the figure IS NOT NULL first, since an empty one sorts as the largest
+    - A ranked list leaves out a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
