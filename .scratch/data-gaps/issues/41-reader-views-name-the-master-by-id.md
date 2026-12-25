@@ -63,4 +63,10 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] The same questions asked twice, then one full run
 - [ ] ~~A join on `series_id` AutoOntology inferred on the latest fund view~~ gone with that view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
+- [ ] Before any grading: the four "Which ten" custodian, adviser, audit firm and prime broker questions expect counts only, so wrong names grade right (review, 2026-12-25 18:59 ET)
+- [ ] Before any grading: the two declined questions pass on "available data" or "unavailable", a failed or invented answer among them
+- [ ] Before any grading: "count each fund once" counts funds with no series differently between the rule and some expected queries
+- [ ] Before any grading: one expected query divides by the monthly average where the declared definition takes the daily one for money market funds
+- [ ] The grader passes a swapped empty figure, an extra column that supplies the match, and a reversed ranking; fewer decimals than the rounding rule
+- [ ] Two company metrics mix one-sided companies when grouped by year
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)

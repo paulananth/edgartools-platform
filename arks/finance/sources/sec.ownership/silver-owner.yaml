@@ -26,7 +26,7 @@ columns:
 - name: position
   type: BIGINT
   nullable: false
-  definition: "The owner's place among the filing's reporting owners, from 1. It is not a line number: a filing's owners and lines join on the accession number alone."
+  definition: The owner's place among the filing's reporting owners, from 1.
   source: the owner's order in the filing
   sensitivity: none
 - name: rpt_owner_cik
@@ -39,7 +39,7 @@ columns:
   type: VARCHAR
   nullable: false
   definition: The owner's record key in sec.ownership.reporting_owner.v1 (its accession number and
-    CIK), by which its Person is found. One person has a new key on every filing, so count people by rpt_owner_cik.
+    CIK), by which its Person is found.
   source: accession number and reportingOwnerId.rptOwnerCik
   sensitivity: none
 - name: issuer_cik

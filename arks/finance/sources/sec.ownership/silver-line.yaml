@@ -31,7 +31,7 @@ columns:
 - name: position
   type: BIGINT
   nullable: false
-  definition: "The line's place in its table, from 1. It is not an owner number: a filing's lines and owners join on the accession number alone."
+  definition: The line's place in its table, from 1.
   source: the line's order in its table
   sensitivity: none
 - name: issuer_cik

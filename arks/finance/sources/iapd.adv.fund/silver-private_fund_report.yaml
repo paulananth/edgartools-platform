@@ -212,7 +212,7 @@ columns:
 - name: unqualified_opinion
   type: VARCHAR
   nullable: true
-  definition: "Whether the auditor gave an unqualified opinion: 'Yes', 'No' or 'Report Not Yet Received'."
+  definition: "Whether the auditor gave an unqualified opinion, gave another, or has not yet sent its report."
   source: Unqualified Opinion
   sensitivity: none
 - name: uses_prime_brokers

@@ -25,7 +25,8 @@ ai_context:
     - A row whose figure is empty does not have that figure: filter it IS NOT NULL before counting, ranking or a median (the N largest inside each thing too)
       - an empty one sorts as the largest, and COUNT(*) counts it
       - a yes/no field is no figure: left empty it is not yes, and the row stays in a share's total
-    - A ranked list leaves out a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
+    - A ranked list leaves out a group with no value (a country, a code)
+    - Group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
@@ -638,7 +639,7 @@ datasets:
     - Which managers reported the most market value in a quarter?
 - name: fund_portfolios
   source: |-
-    SELECT m.name,SUM(currency_value) FROM silver_shown.nport_holding JOIN (SELECT accession_number,ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC,accession_number DESC) n FROM silver.nport_fund_report WHERE as_of='2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type='sec_series_id' AND value=series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name>'' GROUP BY entity_id,1 ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
+    SELECT MAX(m.name),SUM(currency_value) FROM silver_shown.nport_holding JOIN (SELECT accession_number,ROW_NUMBER() OVER(PARTITION BY series_id ORDER BY filed DESC,accession_number DESC) n FROM silver.nport_fund_report WHERE as_of='2026-03-31') r USING(accession_number) JOIN master.identifier ON identifier_type='sec_series_id' AND value=series_id JOIN master.fund_structure m USING(entity_id) WHERE n=1 AND currency_code='EUR' AND m.name>'' GROUP BY entity_id ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
   description: The holdings and size of registered funds, from Form N-PORT.
   ai_context:
     instructions: |-
@@ -649,7 +650,7 @@ datasets:
         - join holdings on that accession_number
       - short positions: the definition "share of net assets in short positions" (their percentages are negative); leave out funds with none
       - Share of net assets: sum percentage, already in percent (5 = 5%)
-        - one fund's net assets "in N or fewer positions": its N largest percentages summed; never a filter on how many positions it holds
+        - a share held "in N positions" means the N largest percentages summed, never a filter on a count of positions
         - "the N largest funds" ranks funds by net_assets, not positions
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
@@ -676,7 +677,7 @@ datasets:
         - partition by both: by series_id alone, every fund without one merges into a single row
         - rank by filing_date as a date, then accession_number, newest first
         - count rows, never series_id (some empty); never group or filter by series_id to find a fund
-        - detail tables join those rows on fund_id; fund master 'sec_series_id' = series_id, company 'cik' = cik
+        - detail tables join those rows on fund_id
         - "filed a report marked as its first": is_first_filing = 'Y' on any report of the quarter, tested before ranking
         - counted by quarter: one per period, n.cik and f.series_id; never COUNT of fund_id, since an amended report repeats the fund
         - yearly reports only, never for a figure "as of" a date
@@ -710,13 +711,12 @@ datasets:
         - an adviser's total: one figure per adviser and fund_id, then sum
       - The reporting adviser: master.cross_reference b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = filing_id
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
-      - silver.private_fund_report has a row per filing and fund: on it, count each fund_id once, in a share's numerator and denominator too
+      - silver.private_fund_report has a row per filing and fund: a share's numerator and denominator count funds, not rows
       - A fund's country is the country column of its report, never its adviser's
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
-      - Counting funds by country, state or place: group every row of the published date by place, each fund_id once in each place
+      - Counting funds by country, state or place: group every row of the published date by place
         - only a question that says "latest filing" takes one row per fund: the highest filing_id, compared as a number
         - a "state or country" place is COALESCE(NULLIF(state, ''), country), one column; never state and country as two places
-      - A count of funds by type, Y/N fact or audit opinion: each fund_id once; fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
         - join silver.private_fund_report on filing_id, reference_id, adviser_class, published; count its fund_id
       - silver.adv_custodian has a row per filing and custodian: dollars add up, advisers are COUNT(DISTINCT entity_id), never COUNT(*)
