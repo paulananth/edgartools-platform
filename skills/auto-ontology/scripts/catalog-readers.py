@@ -6,6 +6,10 @@ Run with uv run --no-project --with 'psycopg[binary]' python.
 A reader holds SELECT on every table and view of the stores (schemas) its source names, read from the database itself (operator, 2026-12-18:
 "all 126, no exceptions"), and nothing else: no write privilege, and no schema-wide or future-table grant, so a table added later is
 readable after the next provisioning.
+
+A source may withhold columns (`withheld`: {"schema.table": [columns]}; operator, 2026-12-24: a CUSIP is stored and never shown).
+The reader is not granted that table; it reads a view of the table without those columns, under the table's own name, in the schema
+`shown` names, which is one of its stores. Making the views needs SQLAlchemy.
 """
 
 import argparse
@@ -119,6 +123,31 @@ def owner_url(owner, store):
     return store_url(SCHEMA_STORES.get(store, store), owner).render_as_string(hide_password=False)
 
 
+def show(source, owner):
+    """Make the views of the source's withheld tables: each without its withheld columns, and no other view in that schema. A view
+    reads its table with its owner's rights, so the reader needs no grant on the table."""
+    import sqlalchemy as sa
+
+    from bezalel.reader_views import set_views
+
+    withheld = source.get("withheld", {})
+    if not withheld:
+        return
+    [schema] = {name.split(".")[0] for name in withheld}
+    engine = sa.create_engine(sa.make_url(owner_url(owner, schema)).set(drivername="postgresql+psycopg"))
+    try:
+        selects = {}
+        for name, hidden in withheld.items():
+            table = name.split(".")[1]
+            columns = [column["name"] for column in sa.inspect(engine).get_columns(table, schema=schema)]
+            if missing := set(hidden) - set(columns):
+                raise ValueError(f"{name} has no column {', '.join(sorted(missing))} to withhold")
+            selects[table] = sa.select(sa.table(table, *(sa.column(each) for each in columns if each not in hidden), schema=schema))
+        set_views(engine, source["shown"], selects)
+    finally:
+        engine.dispose()
+
+
 def shared_password(saved, role):
     """The password saved for `role` in any source's URL, or None: one reader login serves every store, so its second source reuses it."""
     for value in saved.values():
@@ -198,8 +227,10 @@ def provision(source, owner, reader_file, plain_loopback=False):
     endpoint = pg_url(owner_url(owner, stores[0]))
     parsed = urlsplit(endpoint)
     role = source["role"]
+    withheld = source.get("withheld", {})
+    show(source, owner)
     with psycopg.connect(endpoint, connect_timeout=10) as connection, connection.cursor() as cur:
-        layers = [(store, relations(cur, store)) for store in stores]
+        layers = [(store, [table for table in relations(cur, store) if f"{store}.{table}" not in withheld]) for store in stores]
     expected = [f"{schema}.{table}" for schema, tables in layers for table in tables]
     saved = load_env(reader_file) if reader_file.exists() else {}
     if key in saved:
@@ -262,6 +293,8 @@ def provision(source, owner, reader_file, plain_loopback=False):
             )
         )
         revoke_other_schemas(cur, role, stores)
+        for name in withheld:  # a grant an earlier provisioning made is taken back
+            cur.execute(sql.SQL("REVOKE ALL ON TABLE {} FROM {}").format(sql.Identifier(*name.split(".")), sql.Identifier(role)))
         for schema, tables in layers:
             grant_tables(cur, schema, role, tables)
     return new_url, verify(new_url, expected, plain_loopback)

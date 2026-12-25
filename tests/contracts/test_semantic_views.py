@@ -32,7 +32,7 @@ def store(tmp_path):
             for table, rows in (("visit", parents), ("bed", children)):
                 for row in rows:
                     made.exec_driver_sql(f"INSERT INTO {table} VALUES (?, ?)", row)
-        return views.measure(engine, None, "bed", "visit", ["visit", "row"])
+        return views.measure(engine, (None, "bed"), (None, "visit"), ["visit", "row"])
     return holding
 
 
@@ -86,14 +86,14 @@ COLUMNS = {("silver", "visit", "visit"): ("c-visit", "a-visit"), ("silver", "bed
 
 def test_only_the_missing_key_and_link_are_written():
     key = {("silver", "visit"): ["visit"], ("silver", "bed"): ["visit", "row"], ("silver", "not_imported"): ["x"]}
-    join = [("silver", "bed", "visit", "visit")]
+    join = [(("silver", "bed"), ("silver", "visit"), "visit")]
     assert views.lacking((TABLES, COLUMNS, set()), key, join) == ([("t-bed", ["visit", "row"])], [("c-bed", "a-visit")], [])
     assert views.lacking((TABLES, COLUMNS, {("c-bed", "a-visit")}), key, join)[1] == []
 
 
 def test_a_join_to_a_column_no_attribute_stands_for_is_named():
     columns = COLUMNS | {("silver", "visit", "visit"): ("c-visit", None)}
-    assert views.lacking((TABLES, columns, set()), {}, [("silver", "bed", "visit", "visit")]) == ([], [], ["bed.visit to visit"])
+    assert views.lacking((TABLES, columns, set()), {}, [(("silver", "bed"), ("silver", "visit"), "visit")]) == ([], [], ["bed.visit to visit"])
 
 
 DECLARED = {"ward_stays": {"description": "Stays.", "instructions": "Filter one night.", "question": "Which wards are full?",
@@ -296,7 +296,7 @@ def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
               if column["sensitivity"] != "none"}
     assert declared and ("thirteenf_holding", "cusip") in masked
     for view in declared.values():
-        silver = {table for schema, table in views.tables_of(view) if schema == "silver"}
+        silver = {table for schema, table in views.tables_of(view) if schema in ("silver", "silver_shown")}
         assert silver - {"master_binding"} <= certified  # the binding is the engine's own table
         texts = " ".join([view["sql"], *(metric["sql"] for metric in view["metrics"].values())])
         assert not [column for table, column in masked if table in silver and re.search(rf"\b{column}\b", texts, re.IGNORECASE)]
@@ -413,3 +413,15 @@ def test_every_declared_rule_can_be_numbered_for_autoontology(path):
     """A line nested deeper than a detail is refused at apply time, so no rule reaches any question."""
     numbered = views.rules_of(views.declared(path))
     assert numbered.startswith("1 ")
+
+
+def test_a_withheld_table_is_joined_and_keyed_through_its_view():
+    readable = {("silver", "visit"), ("silver_shown", "bed")}
+    assert views.located(readable, "silver", "bed") == ("silver_shown", "bed")
+    assert views.located(readable, "silver", "visit") == ("silver", "visit")
+
+    enforced = {("silver", "bed"): ["visit", "row"], ("silver", "note"): ["badge"]}
+    columns = {("silver_shown", "bed", "visit"): 1, ("silver_shown", "bed", "row"): 2, ("silver_shown", "note", "row"): 3}
+    found = views.keyed(enforced, columns, "silver")
+    assert found[("silver_shown", "bed")] == ["visit", "row"]
+    assert ("silver_shown", "note") not in found  # its key is a withheld column

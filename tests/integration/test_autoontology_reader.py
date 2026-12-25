@@ -194,3 +194,47 @@ def test_a_source_whose_first_schema_only_holds_a_stores_views_connects_to_that_
         _, result = readers.provision(source, owner, tmp_path / "reader.env", plain_loopback=True)
 
         assert result["readable_relations"] == 1  # the view; the table it reads stays unreadable
+
+
+def test_a_withheld_column_is_read_through_neither_the_table_nor_its_view_even_after_an_earlier_grant(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            cur.execute("CREATE SCHEMA silver")
+            cur.execute("CREATE TABLE silver.visit_row (id bigint, ward text, badge text)")
+            cur.execute("INSERT INTO silver.visit_row VALUES (1, 'north', 'invented-badge')")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        reader_file = tmp_path / "reader.env"
+        source = {"variable": "DATA_DATABASE_URL", "role": "invented_shown_reader", "stores": ["silver", "silver_shown"]}
+        readers.provision({**source, "stores": ["silver"]}, {}, reader_file, plain_loopback=True)  # reads every column
+
+        withheld = {"silver.visit_row": ["badge"]}
+        reader, result = readers.provision({**source, "shown": "silver_shown", "withheld": withheld}, {}, reader_file,
+                                           plain_loopback=True)
+
+        assert result["readable_relations"] == 1  # silver_shown.visit_row alone
+        with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
+            cur.execute("SELECT * FROM silver_shown.visit_row")
+            assert cur.fetchall() == [(1, "north")]
+            for refused in ("SELECT badge FROM silver.visit_row", "SELECT ward FROM silver.visit_row"):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    cur.execute(refused)
+
+
+def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):
+    """A renamed column must not be shown in silence."""
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            cur.execute("CREATE SCHEMA silver")
+            cur.execute("CREATE TABLE silver.visit_row (id bigint, badge_number text)")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        source = {"variable": "DATA_DATABASE_URL", "role": "invented_renamed_reader", "stores": ["silver", "silver_shown"],
+                  "shown": "silver_shown", "withheld": {"silver.visit_row": ["badge"]}}
+
+        with pytest.raises(ValueError, match="badge"):
+            readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)

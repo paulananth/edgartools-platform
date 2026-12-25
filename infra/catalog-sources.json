@@ -3,7 +3,15 @@
     {
       "variable": "DATA_DATABASE_URL",
       "role": "discovery_reader",
-      "stores": ["master", "reference", "silver"]
+      "stores": ["master", "reference", "silver", "silver_shown"],
+      "shown": "silver_shown",
+      "withheld": {
+        "silver.thirteenf_holding": ["cusip"],
+        "silver.nport_holding": ["security_key"],
+        "silver.master_binding": ["source_key"],
+        "silver.ncen_unit_trust_held_security": ["cusip"],
+        "silver.ncen_unit_trust_divestment": ["cusip"]
+      }
     }
   ]
 }
