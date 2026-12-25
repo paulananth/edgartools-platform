@@ -11,4 +11,4 @@ inputs:
   # Each later quarter's file: it holds the reports amended after their first quarter, and their holdings.
   quarterly:
     folders: sec.nport-datasets/quarterly-*
-    except: [quarterly-2024q4, quarterly-2025q1, quarterly-2025q2, quarterly-2025q3, quarterly-2025q4, quarterly-2026q1]  # filed before the first quarter held
+    except: [quarterly-2024q4, quarterly-2025q1, quarterly-2025q2, quarterly-2025q3, quarterly-2025q4, quarterly-2026q1, quarterly-2026q2]  # filed before the first quarter held, and that quarter again

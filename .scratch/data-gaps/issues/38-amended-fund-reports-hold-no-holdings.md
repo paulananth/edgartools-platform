@@ -21,5 +21,5 @@ quarter's file on this machine holds the holdings of the two amended reports che
 - [x] The holdings source loads the third quarter (`test_amended_fund_reports_have_their_holdings.py` failed first: the holdings source's deliveries held the second quarter alone) (2026-12-25 17:59 ET)
 - [ ] `nport-security-silver` loaded on the hosted store from this machine, and the 24 latest reports counted again
 - [ ] `nport-security` and `nport-security-other-keys` loaded for the third quarter, after hosted-load-aws 27: its identifier file (269,098,230 bytes) is over the reading's 268,435,456 byte bound
-- [ ] ~~The six quarters filed before April 2026~~ moved to data-gaps 08: they hold no amendment of a later report
+- [ ] ~~The six quarters filed before April 2026~~ moved to data-gaps 08: a report filed in them is older than every report held, so none of them amends one; their own reports hold no holdings until 08
 - [ ] `Learning → skill`
