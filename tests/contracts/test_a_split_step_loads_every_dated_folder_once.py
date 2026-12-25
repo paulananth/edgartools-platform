@@ -18,7 +18,7 @@ ARK = ROOT / "arks" / "finance"
 JOBS = ARK / "rules" / "load-jobs.finance.yaml"
 # (source, target): how many parts, and the inputs of the source other steps take.
 SPLIT = {("sec.company-facts", "silver"): (8, ()), ("sec.ownership", "mastering"): (4, ()), ("sec.ownership", "silver"): (4, ()),
-         ("sec.ownership", "security_symbols"): (4, ()), ("sec.filing", "insider"): (4, ("all-76230", "daily"))}
+         ("sec.ownership", "security_symbols"): (4, ()), ("sec.filing", "insider"): (4, ("all-76230", "daily", "named"))}
 pytestmark = pytest.mark.parametrize(("source", "target"), SPLIT)
 
 
