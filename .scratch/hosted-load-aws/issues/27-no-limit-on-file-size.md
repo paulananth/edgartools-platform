@@ -31,7 +31,7 @@ or a journal key protect memory and the databases; they are not file size limits
 - [ ] `source.read` without a stream holds a whole file in memory: 32 MiB unless declared, at most 16 GiB. Stream it
 - [ ] `provider.capture` holds a body in memory: 128 MiB, and a feed's `completeness.max_bytes` at most 1 GiB (`acquisition_authority.py`, `sources/*/source.yaml`). Stream it
 - [x] A derived lookup reads a producer's reading of any size; `max_input_bytes` may be stated and nothing reads it (the third quarter's N-PORT securities' identifier file is 269,098,230 bytes, over its 256 MiB) (`test_a_derived_lookup_reads_a_producer_reading_of_any_size` failed first: refused for stating no byte limit, and for going over it) (2026-12-25 18:27 ET)
-- [ ] Byte limits on files one step makes for the next: reductions, combines, silver and MDM preparation (16 GiB), the name pairs' projection (`GLEIF_BYTES`, 1 GiB), derived lookups
+- [ ] Byte limits on files one step makes for the next: reductions, combines, silver and MDM preparation (16 GiB), the name pairs' projection (`GLEIF_BYTES`, 1 GiB)
 - [ ] The Rust engine's whole-file `max_bytes` (512 MiB unless declared) and the reduction's 16 GiB
 - [ ] Take the unread stream keys off the other sources' readings when their rules next change
 - [x] Learning → skill: data-platform READING.md "No file is refused for its size"; data-onboarding TARGETS.md (2026-12-01 11:38 ET)
