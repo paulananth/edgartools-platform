@@ -5,10 +5,8 @@ inputs:
   2026q2:
     folder: sec.nport-datasets/2026q2
     capture_name: ""
-    # Above 739797, the revision the store holds for every record of this delivery: a changed reading changes a record under
-    # its old revision, which the Stage refuses.
-    revision: 739798
-  # Each later quarter's file: it holds the reports amended after their first quarter, and their holdings.
+    revision: 2026122115534000000  # between the ranks quarterly-2026q1 and quarterly-2026q3 state, so a later quarter stands
+  # Each other quarter's file: its own reports' holdings, and those of the reports it amends.
   quarterly:
     folders: sec.nport-datasets/quarterly-*
-    except: [quarterly-2024q4, quarterly-2025q1, quarterly-2025q2, quarterly-2025q3, quarterly-2025q4, quarterly-2026q1, quarterly-2026q2]  # filed before the first quarter held, and that quarter again
+    except: [quarterly-2026q2]  # the first delivery above, captured again
