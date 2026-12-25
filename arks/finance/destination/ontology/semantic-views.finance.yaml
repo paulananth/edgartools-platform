@@ -40,7 +40,7 @@ ai_context:
       - filed amounts are added as filed: never through ABS
     - Never type a list of filing numbers or other keys into a query: select the filings by their form and date
     - A period with no rows held: it gets no row in the result, never a 0 or an empty one; say in words that none is held
-      - a question only about a period still to come gets no query: answer that it is not held
+      - a question only about a period still to come: no query; the whole answer is that the period is not held in the data, never what a table holds
     - "Without", "never", "no ...": keep those that file nothing (NOT EXISTS a figure above 0), never only those that file 0
     - Codes a column holds (all of them)
       - company_line_item.line_item (ocf = operating cash flow, capex = capital expenditure, da = depreciation and amortisation, dps = dividends per share): {silver.company_line_item.line_item}
