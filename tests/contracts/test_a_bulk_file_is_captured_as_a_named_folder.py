@@ -37,16 +37,20 @@ def test_the_listed_companies_are_captured_from_the_zip(tmp_path, monkeypatch):
     assert json.loads((folder / "0000000001.json").read_text()) == {"cik": 1}
 
 
-@pytest.mark.parametrize(("source", "target"), [
-    ("sec.company", "mastering"), ("sec.filing", "silver"), ("sec.ipo", "silver"), ("sec.thirteenf.filings", "silver"),
-    ("sec.submissions.person", "mastering"), ("sec.company-facts", "silver")])
-def test_a_load_takes_the_named_folder(source, target, monkeypatch):
+# The folder each load must take: the one the capture writes for its source's files.
+SUBMISSIONS, FACTS = "sec.submissions.company/named-20261225", "company-facts/named-20261225"
+
+
+@pytest.mark.parametrize(("source", "target", "written"), [
+    ("sec.company", "mastering", SUBMISSIONS), ("sec.filing", "silver", SUBMISSIONS), ("sec.ipo", "silver", SUBMISSIONS),
+    ("sec.thirteenf.filings", "silver", SUBMISSIONS), ("sec.submissions.person", "mastering", SUBMISSIONS),
+    ("sec.company-facts", "silver", FACTS)])
+def test_a_load_takes_the_named_folder(source, target, written, monkeypatch):
     monkeypatch.setattr(load_jobs, "captures", lambda: "captures")
     monkeypatch.setattr(load_jobs, "found", lambda captures, pattern: tuple(
-        (folder, {"revision": 1}) for folder in (f"{pattern.rsplit('/', 1)[0]}/named-20261225",)
-        if Path(folder).match(pattern)))
+        (folder, {"revision": 1}) for folder in (SUBMISSIONS, FACTS) if Path(folder).match(pattern)))
     jobs = load_jobs.jobs_file(ARK / "rules" / "load-jobs.finance.yaml")
-    taken = {delivery["capture"].rsplit("/", 1)[1]
+    taken = {delivery["capture"]
              for step in jobs["subpipelines"] if (step.get("source"), step.get("target")) == (source, target)
              for delivery in load_jobs.resolve_input({"capture_run": "run", "minutes": 1, **step}, ARK / "sources")["deliveries"]}
-    assert "named-20261225" in taken
+    assert written in taken
