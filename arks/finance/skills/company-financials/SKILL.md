@@ -76,9 +76,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 - **The line items** (current assets and liabilities, pretax
   income and income tax, and dividends paid, buybacks and dividends per share
-  are each their own), as research 01 section 6 lists them
-  (`.scratch/company-financials/research/01-measures-and-concepts.md`). Each is
-  an ordered list of reported concepts. Where research 01's order differs from
+  are each their own). Each is an ordered list of reported concepts, in
+  `sources/sec.company-facts/line-items.yaml`. Where research 01's order differs from
   the Fundamental Accounting Concepts' Try Order, the standard's order wins:
   cost of revenue tries `CostOfRevenue` first, then `CostOfGoodsAndServicesSold`,
   `CostOfServices`, `CostOfGoodsSold`.
@@ -117,8 +116,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   the map). The rules file `sources/sec.company-facts/line-items.yaml`
   names those codes and holds the order, the flags and the fallbacks as flat
   tables (`entries` in position order, `terms`, `flags` with their match type,
-  `periods`), each row a mapping naming only the columns it uses; a test holds
-  the codes, periods and crosswalk equal to the code set. The taxonomies are not loaded into RDM, and a
+  `periods`), each row a mapping naming only the columns it uses; the build's
+  refusals hold the codes and periods equal to the code set. The taxonomies are not loaded into RDM, and a
   concept's label and description stay out of silver: the same text on every
   fact of the concept is reference data, never a row field, and no analysis
   needs it. Analyses

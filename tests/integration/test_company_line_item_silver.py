@@ -350,6 +350,21 @@ def test_a_changed_list_changes_the_chosen_concept(postgres, tmp_path):
     assert (chosen.concept, chosen.line_item_amount) == ("SalesRevenueNet", Decimal("520"))
 
 
+def test_dividends_filed_as_ordinary_dividends_are_the_years_dividends_when_no_other_concept_is(postgres):
+    """A year filing only PaymentsOfOrdinaryDividends has it as its dividends paid; PaymentsOfDividends, the wider
+    total, keeps its place where both are filed."""
+    facts = [year_2025(US, "PaymentsOfOrdinaryDividends", 40),
+             year_2025(SMALL, "PaymentsOfOrdinaryDividends", 40),
+             year_2025(SMALL, "PaymentsOfDividends", 55)]
+    admin, _ = postgres
+    with silver_database(admin) as (owner, runtime):
+        _store(owner, runtime, facts, change_list=False)
+        with runtime.connect() as conn:
+            chosen = {r.company_key: (r.concept, r.line_item_amount) for r in conn.execute(text(
+                "SELECT company_key, concept, line_item_amount FROM silver.company_line_item WHERE line_item = 'dividends_paid'"))}
+    assert chosen == {US: ("PaymentsOfOrdinaryDividends", Decimal("40")), SMALL: ("PaymentsOfDividends", Decimal("55"))}
+
+
 @pytest.mark.parametrize("wrong", ["switch_over: 1", "switch_flag: a flag no list names"])
 def test_a_switch_that_names_no_limit_or_no_flag_is_refused(tmp_path, wrong):
     folder = tmp_path / "sec.company-facts"

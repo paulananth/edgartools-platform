@@ -7,8 +7,22 @@ dividend under it has no dividend figure and reads as paying none. Measured 2026
 companies with over 1 billion US dollars of fiscal 2025 net income and no dividend figure, 18 filed that concept.
 Some others file only a total in the equity statement.
 
+## Where it goes
+
+Last, after the common-stock concept and all dividends. The taxonomy's own definitions, read from the captured company
+facts: `PaymentsOfDividends` is distributions and dividends to common, preferred and noncontrolling holders;
+`PaymentsOfOrdinaryDividends` is ordinary dividends to the same holders, so the narrower of the two. Last place fills only
+a year no other concept does. On the hosted store (reader login, 2026-12-24, annual periods, latest filed copy): 1,677
+company years file it, 1,283 of them (175 companies) file neither other concept. Where both it and the total are filed
+they differ in 88 of 182 years, so it never replaces one. Research 01 lists the other two only.
+
 ## Checklist
 
-- [ ] Where the concept belongs in the order, against research 01 and the outside standard
-- [ ] The map tries it, the figures are rebuilt
-- [ ] Learning → skill
+- [x] Where the concept belongs in the order, against research 01 and the outside standard (above) (2026-12-24 23:17 ET)
+- [x] The map tries it: the new test failed first (no concept chosen for the year filing only ordinary dividends), then
+  passed with the line item and measure tests, 48 (2026-12-24 23:17 ET)
+- [ ] The hosted store holds the new map and its figures are rebuilt
+- [ ] ~~The published crosswalk of `financial-line-items` lists the concept~~ deferred: version 1 already lacks two revenue
+  concepts of ticket 32; a version 2 adds all three, its own ticket
+- [x] Learning → skill: company-financials names the map file for the lists (research 01 was never merged) and no longer
+  says a test holds the crosswalk (2026-12-24 23:17 ET)
