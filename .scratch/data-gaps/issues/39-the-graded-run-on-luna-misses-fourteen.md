@@ -19,5 +19,7 @@ Question numbers count from 0 in the run's answer file.
 - [x] The expected answers in doubt (98, 139, 164, 207) settled on the hosted store: all four hold (2026-12-25 01:28 ET)
 - [x] Rules and three questions changed and applied to AutoOntology: `semantic_views.py apply`, nothing missing (2026-12-25 01:28 ET)
 - [x] The fourteen asked again: 13 right; the other had right counts and a quarter label the question now states (2026-12-25 01:28 ET)
-- [ ] One full run reported: first 114, new 100, total, data misses apart
+- [x] One full run reported: 204 of 214 (first 114: 111; new 100: 93), up from 200; 1 of the 10 misses is no answer (2026-12-25 02:19 ET)
+- [x] Review findings fixed: a misplaced join instruction, two rules stated twice, and the one-row rule against "counts in each" (2026-12-25 02:19 ET)
+- [ ] ~~99% reached~~ deferred to a further ticket: repeated filings are still counted by hand in each query
 - [ ] `Learning → skill`
