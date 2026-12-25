@@ -57,6 +57,25 @@ Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Oss
 
 Write standard SQL on the silver tables, the master views and the reference views; a master view shows the attributes its Gold dimension declares. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
 
+## Give every calculated figure a metric
+
+A figure the service must work out (a ratio, a share, a sum of parts, a difference, a net flow) is composed anew in every query,
+and each composing is a chance to drop a part, require one, or take the wrong column. A metric gives it the finished expression
+under the business name, so two askings compose it the same way.
+
+1. **Declare one for every figure the questions calculate** (operator: "add metrics for all to reduce variability"). A figure
+   already stored as a column or a measure needs none: it is read, not worked out.
+2. **Say in the description how it adds up** ([the three kinds](../context-audit/SKILL.md#2-one-definition-and-never-a-typed-value)),
+   **what a part not filed means** (counts as nothing, or leaves no figure), and what to group and
+   filter by. Write it in the words a person asks with: the search matches on them.
+3. **State the formula once, in the metric.** A rule names the metric and keeps only what the expression cannot hold.
+4. **Validate before and after applying** by [the context audit](../context-audit/SKILL.md#7-audit): the script on the files,
+   `check` on the store.
+5. **A metric is offered, not forced.** A question's search hands the writer the three definitions closest in meaning (more
+   when the writer searches for them), and every metric competes for those places. Read the answer's query to see that it used
+   the expression, and ask it several times.
+6. **It holds only an aggregate.** A figure needing a ranking first (the N largest positions) takes a rule or a worked query.
+
 ## Put it in, and check it
 
 From a checkout with the rules assembled:

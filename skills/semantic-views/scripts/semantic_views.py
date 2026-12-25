@@ -277,6 +277,31 @@ def filled(rules, engine):
     return re.sub(r"\{(\w+)\.(\w+)\.(\w+)\}", held, rules)
 
 
+def unheld(views, engine):
+    """One line for each metric that does not run on its table, or compares a column with a value the column does not hold."""
+    found = []
+    for name, metric in (each for view in views.values() for each in view["metrics"].items()):
+        query = metric["sql"]
+        table = query.rsplit(" FROM ", 1)[1]
+        schema, _, plain = table.rpartition(".")
+        try:
+            with engine.connect() as connection:  # no row is read: the store checks the columns
+                connection.exec_driver_sql(f"{query} WHERE 1 = 0").all()
+        except sa.exc.DBAPIError:
+            found.append(f"metric {name}: does not run on {table}")
+            continue
+        for column, one, several in re.findall(r"(\w+) (?:= '([^']*)'|(?:NOT )?IN \(([^)]*)\))", query):
+            if column.upper() == "NOT":  # a list negated after a function names no column beside it
+                continue
+            asked = sa.column(column)
+            held_in = sa.select(asked).select_from(sa.table(plain, asked, schema=schema or None)).where(asked.is_not(None)).distinct()
+            with engine.connect() as connection:
+                held = {str(value) for value in connection.execute(held_in).scalars()}
+            found += [f"metric {name}: {table}.{column} holds no '{value}'"
+                      for value in (re.findall(r"'([^']*)'", several) or [one]) if value not in held]
+    return found
+
+
 def rules_of(model):
     """The text of the one organization instruction: numbered lines, the rules every answer keeps as section 1 and each domain's own after.
     A declared list's line is `- rule` (1.1), or `  - detail` under it (1.1.1); one line alone is one rule. AutoOntology shows a question
@@ -497,6 +522,9 @@ def main(argv=None):
         measured = measured_joins(engine, args.schema, pairs)
         joins = [(child, parent, found[0]) for (child, parent), found in measured if found[0]]
         refused = [f"{child[1]} to {parent[1]}: {why} ({hits} of {rows} rows)" for (child, parent), (column, why, rows, hits) in measured if not column]
+
+        if wrong := unheld(model["semantic_views"], engine):
+            sys.exit("\n".join(wrong))
 
         def state():
             with verify.application(env) as own, own.cursor() as cursor:

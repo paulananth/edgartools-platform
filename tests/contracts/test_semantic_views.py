@@ -450,3 +450,19 @@ def test_no_declared_query_names_a_table_the_reader_is_not_granted():
 
     assert not named & withheld
     assert all((schema.removesuffix("_shown"), table) in withheld for schema, table in named if schema.endswith("_shown"))
+
+
+def test_a_metric_that_names_a_value_or_column_the_store_lacks_is_found(tmp_path):
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'metrics.db'}")
+    with engine.begin() as made:
+        made.exec_driver_sql("CREATE TABLE stay (ward TEXT, kind TEXT, nights BIGINT)")
+        made.exec_driver_sql("INSERT INTO stay VALUES ('A', 'planned', 2), ('B', 'urgent', 3)")
+
+    def metric(sql):
+        return {"sql": f"SELECT {sql} FROM stay"}
+
+    domains = {"wards": {"metrics": {"planned nights": metric("SUM(nights) FILTER (WHERE kind = 'planned')"),
+                                    "day nights": metric("SUM(nights) FILTER (WHERE kind IN ('urgent', 'day'))"),
+                                    "beds": metric("COUNT(beds)"),
+                                    "other nights": metric("SUM(nights) FILTER (WHERE COALESCE(kind, '') NOT IN ('urgent'))")}}}
+    assert views.unheld(domains, engine) == ["metric day nights: stay.kind holds no 'day'", "metric beds: does not run on stay"]

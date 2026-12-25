@@ -27,6 +27,17 @@ Definitions change; data is never copied (operator: "one fact cannot have two co
   [applying the views](../semantic-views/SKILL.md) reads its values: a typed list goes stale and offers values that match
   nothing. Write only what a value means, where its name does not say it.
 
+- **A metric is the one place its formula is written**; a rule names the metric. A formula has to type the values it picks
+  (`line_item = 'capex'`): the store check proves the column holds each.
+
+- **Every metric says how it adds up** ([additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure)), in
+  its description, where the query writer reads it, in one of three sentences:
+  - additive (a flow): "Adds across <what>."
+  - semi-additive (a balance, or a count of one period's reports): "Add across <holders>, never across <periods or dates>."
+  - non-additive (a ratio, a median, a distinct count): "Never add it ..."; positions of one fund: "Add the positions of one
+    fund only".
+  The script fails on a metric with none. Which of the three is right is judged by hand: a balance at a date is never a flow.
+
 ## 3 Write a rule
 
 The instructions every question carries are token-efficient Markdown, numbered 1, 1.1, 1.1.1:
@@ -86,11 +97,14 @@ uv run --no-project --with pyyaml python <this skill's folder>/scripts/context_a
   --views <semantic views yaml> [--views ...] --questions <question yaml>
 ```
 
-It fails on a rule line stated twice, a term defined twice and a question declared twice; a test runs it on the declared
-context. Judge the rest by hand, in this order, and report each finding with its two places:
+It fails on a rule line stated twice, a term defined twice, a question declared twice, a metric named twice, one formula under
+two names, a rule that repeats a metric's formula, a ratio or median whose description does not say "never add" and a metric that does
+not say how it adds up; a test runs it on the declared context.
+[`semantic_views.py check`](../semantic-views/SKILL.md#put-it-in-and-check-it) also fails on a metric that does not run on its
+table or picks a value the column does not hold. Judge the rest by hand, in this order, and report each finding with its two places:
 
 1. A fact readable in two places (section 1).
-2. Two rules, or a rule and a metric description, that disagree.
+2. Two rules, a rule and a metric description, or two metric descriptions, that disagree.
 3. A word one rule uses bare that another defines with a qualifier ("a fund" beside "a registered fund").
 4. A rule that types a value the store holds, or names a table or column it no longer holds.
 5. A rule that changes no query: cut it.

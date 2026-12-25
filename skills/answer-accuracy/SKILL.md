@@ -35,6 +35,7 @@ group the misses before changing anything. Name one cause for each run of a ques
 | The model lacks a lookup, join or attribute | A long or invented join, an identifier shown for a name | Add it to the semantic model |
 | A business rule is stated nowhere | A sensible but different reading: a sign, "first time", "every year", a missing amount, an unnamed subject, a currency | One general rule in the instructions every question carries |
 | Two rules collide, or one lacks the deciding condition or misleads | Following the rule as worded gives the wrong query | Say which wins, add the condition, or name the trap: an empty name, a masked value, rows a join repeats |
+| A figure the query works out goes wrong one time in several | The same parts summed, required or picked differently between asks | Declare it once as a [metric](../semantic-views/SKILL.md#when-a-metric-raises-accuracy) |
 | A stated rule was not followed | The instructions hold it, and the query ignores it | First prove the rule reaches the model whole ([saved is not shown](../auto-ontology/SKILL.md#lessons)); then sharpen its words, then a worked example, then a stronger model |
 | The figure is one no reader would believe | The query is right and the row behind it is not | Fix the rule or load that made the figure |
 | The expected answer is wrong | It breaks a rule the service follows, or the question does not settle what it demands | Fix the question or its expected query, after running both |
@@ -63,6 +64,9 @@ not fix, and say which questions it answered.
    missed again is a steady miss, and a steady miss is what a stronger model is for.
 3. Run the whole set again. A fix can break a question that was right.
 4. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
+   Ask it five times before calling it fixed, and again before a full run: one pass, or three in a row, proves little.
+   Before blaming an edit, compare the share of misses before and after it over every saved ask. Report with the score how
+   many full runs were started on that final setup.
 5. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
 
 Record each run's score, model and causes with the work's ticket, and put each general learning into the skill that owns it.

@@ -21,12 +21,13 @@ ai_context:
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
       - "where does it rank": count every row with the figure, named or not; a top-ten list filters names before LIMIT
-    - Ranking: leave out rows with no figure; group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
+    - Ranking: leave out rows with no figure, and a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
     - "Every year", "N years in a row": each asked year needs a figure that passes; a missing figure fails, the year before the first one too
       - count the passing years and require all N: an "all true" test skips an empty one and passes it
+      - a total of parts is missing only when every part is
     - "In each year", "in each of": one row per year or date, never one figure over them; a group's year too, when the figure is from another year
       - each figure asked has its own column
       - it does not ask that one company passes in every year
@@ -36,9 +37,10 @@ ai_context:
     - Round every figure the same way, in the query and the text: an amount to 2 decimals, a percent to 4, a fraction (0.25 = 25%) to 6; never fewer
       - a count is whole
     - Several named figures about one population ("only, only and both"; "A, B and other funds") go in one row, a column each; "by each" stays one row each
-      - asked "in one line", or for one group and "other": never GROUP BY the group; one column each, by FILTER (WHERE ...)
-    - Adding parts of one total (buybacks and dividends paid): one figure, SUM(line_item_amount) FILTER (WHERE line_item IN (the parts))
-      - never a column per part, and never count or require the parts filed: a part not filed adds nothing; this wins over "a missing figure fails"
+      - one group and "other": a column each, by FILTER (WHERE ...)
+    - Asked "in one line": the result is one row, a column for each figure, each by SUM(...) FILTER (WHERE ...); never GROUP BY what tells the figures apart
+    - Adding parts of one total: one figure, SUM(line_item_amount) FILTER (WHERE line_item IN (the parts))
+      - never a column per part, and never count or require the parts filed: a part not filed adds nothing
     - A loss or a fall the question names is given as a positive number: turn the negative result round; money lost by a company or a fund too
       - net income or net flow keeps its sign only when asked by that name, or when the question asks for a negative figure
       - filed amounts are added as filed: never through ABS
@@ -71,7 +73,7 @@ datasets:
     - adv_custodian
   metrics:
   - name: total custody assets
-    description: Adviser assets held by custodians, in US dollars. Take each adviser's latest published.
+    description: Adviser assets held by custodians, in US dollars. Take each adviser's latest published. Add across holders, never across dates.
     expression:
       sql: SUM(assets_held_dollars)
     extended_metadata:
@@ -84,15 +86,78 @@ datasets:
     - silver
     - company_line_item
   metrics:
+  - name: effective tax rate
+    description: Income tax as a percent of pretax income. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(line_item_amount) FILTER (WHERE line_item = 'income_tax') / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'pretax_income'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: capital spending share of revenue
+    description: Capital expenditure as a percent of revenue. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(line_item_amount) FILTER (WHERE line_item = 'capex') / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'revenue'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: cash left after debt
+    description: Cash and equivalents less total debt. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. Add across companies, never across years.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item = 'cash') - SUM(line_item_amount) FILTER (WHERE line_item = 'total_debt')
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: cash share of total assets
+    description: Cash and equivalents as a percent of total assets. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(line_item_amount) FILTER (WHERE line_item = 'cash') / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'assets'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: debt multiple of operating earnings
+    description: Total debt divided by operating income plus depreciation and amortisation. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Never add or average it.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item = 'total_debt') / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'operating_income') + SUM(line_item_amount) FILTER (WHERE line_item = 'da'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: revenue per dollar of assets
+    description: Revenue earned for each dollar of total assets. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Never add or average it.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item = 'revenue') / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'assets'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: payout per dollar of operating cash flow
+    description: Dividends and buybacks paid for each dollar of operating cash flow; a part not filed adds nothing. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. Never add or average it.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item IN ('dividends_paid', 'buybacks')) / NULLIF(SUM(line_item_amount) FILTER (WHERE line_item = 'ocf'), 0)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: paid to shareholders
+    description: What a company paid its shareholders, buybacks plus dividends paid; one that pays only one has that one. Group by company_key and fiscal_year, one currency. Adds across companies and years.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item IN ('buybacks', 'dividends_paid'))
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: free cash flow
+    description: Operating cash flow less capital expenditure; none where either is not filed. Group by company_key and fiscal_year, one currency. Adds across companies and years.
+    expression:
+      sql: SUM(line_item_amount) FILTER (WHERE line_item = 'ocf') - SUM(line_item_amount) FILTER (WHERE line_item = 'capex')
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
   - name: companies reporting a line item
-    description: Companies with an amount for the line item. Filter one line_item and fiscal_year.
+    description: Companies with an amount for the line item. Filter one line_item and fiscal_year. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT CASE WHEN line_item_amount IS NOT NULL THEN company_key END)
     extended_metadata:
       group_labels:
       - company_fundamentals
   - name: median line item amount
-    description: The middle amount of a line item. Filter one line_item, currency and fiscal_year.
+    description: The middle amount of a line item. Filter one line_item, currency and fiscal_year. Never add or average it.
     expression:
       sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY line_item_amount)
     extended_metadata:
@@ -106,14 +171,14 @@ datasets:
     - company_measure
   metrics:
   - name: companies measured
-    description: Companies with a value for the measure. Filter one measure, window_years and fiscal_year.
+    description: Companies with a value for the measure. Filter one measure, window_years and fiscal_year. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT CASE WHEN measure_value IS NOT NULL THEN company_key END)
     extended_metadata:
       group_labels:
       - company_fundamentals
   - name: median measure value
-    description: The middle value of a measure. Filter one measure, window_years and fiscal_year.
+    description: The middle value of a measure. Filter one measure, window_years and fiscal_year. Never add or average it.
     expression:
       sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY measure_value)
     extended_metadata:
@@ -126,15 +191,43 @@ datasets:
     - silver
     - insider_position
   metrics:
+  - name: shares bought by insiders
+    description: Open-market trades. Filter transaction_date; group by issuer_cik. Adds across companies and dates.
+    expression:
+      sql: SUM(transaction_shares) FILTER (WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'P')
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+  - name: shares sold by insiders
+    description: Open-market trades. Filter transaction_date; group by issuer_cik. Adds across companies and dates.
+    expression:
+      sql: SUM(transaction_shares) FILTER (WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S')
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+  - name: value of insider buying
+    description: Open-market trades. Filter transaction_date; group by issuer_cik. Shares times price, as filed. Adds across companies and dates.
+    expression:
+      sql: SUM(transaction_shares * transaction_price_per_share) FILTER (WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'P')
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+  - name: value of insider selling
+    description: Open-market trades. Filter transaction_date; group by issuer_cik. Shares times price, as filed. Adds across companies and dates.
+    expression:
+      sql: SUM(transaction_shares * transaction_price_per_share) FILTER (WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S')
+    extended_metadata:
+      group_labels:
+      - insider_ownership
   - name: shares in insider transactions
-    description: Shares in transactions of the security itself, derivatives left out. Filter one transaction_code.
+    description: Shares in transactions of the security itself, derivatives left out. Filter one transaction_code. Adds across companies and dates.
     expression:
       sql: SUM(CASE WHEN line_table = 'non_derivative_transaction' THEN transaction_shares END)
     extended_metadata:
       group_labels:
       - insider_ownership
   - name: ownership filings
-    description: Different ownership filings.
+    description: Different ownership filings. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT accession_number)
     extended_metadata:
@@ -148,7 +241,7 @@ datasets:
     - insider_reporting_owner
   metrics:
   - name: reporting owners
-    description: Different reporting owners.
+    description: Different reporting owners. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT rpt_owner_cik)
     extended_metadata:
@@ -162,7 +255,7 @@ datasets:
     - ipo_filing
   metrics:
   - name: companies filing to go public
-    description: Different filers that publicly filed to register an offering.
+    description: Different filers that publicly filed to register an offering. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT CASE WHEN stage = 'filed' THEN cik END)
     extended_metadata:
@@ -175,15 +268,57 @@ datasets:
     - silver
     - ncen_fund
   metrics:
+  - name: average net assets
+    description: A fund's average net assets, daily for a money market fund and monthly for any other. Filter one row per fund. Add across funds, never across periods.
+    expression:
+      sql: SUM(CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets END)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: average value of securities on loan
+    description: Average value of the securities a fund had on loan. Filter one row per fund. Add across funds, never across periods.
+    expression:
+      sql: SUM(avg_value_sec_loan)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: securities on loan share of average net assets
+    description: Securities on loan as a percent of average net assets. Filter one row per fund. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(avg_value_sec_loan) / NULLIF(SUM(CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets END), 0)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: funds allowed to lend securities
+    description: Funds authorized to lend securities. Filter one row per fund. Add across funds, never across periods.
+    expression:
+      sql: COUNT(*) FILTER (WHERE is_sec_lending_authorized = 'Y')
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: funds that lent securities
+    description: Funds that did lend securities. Filter one row per fund. Add across funds, never across periods.
+    expression:
+      sql: COUNT(*) FILTER (WHERE did_lend_securities = 'Y')
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: share of funds that lent securities
+    description: Percent of funds that lent securities. Filter one row per fund. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y') / NULLIF(COUNT(*), 0)
+    extended_metadata:
+      group_labels:
+      - registered_funds
   - name: registered funds reporting
-    description: Different fund series that reported, not funds (some funds have no series). Filter one period.
+    description: Different fund series that reported, not funds (some funds have no series). Filter one period. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT series_id)
     extended_metadata:
       group_labels:
       - registered_funds
   - name: median average net assets
-    description: The middle monthly average net assets of the funds; a money market fund has none, so this is never the CASE average. Filter one period.
+    description: The middle monthly average net assets of the funds; a money market fund has none, so this is never "average net assets". Filter one period. Never add or average it.
     expression:
       sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY monthly_avg_net_assets)
     extended_metadata:
@@ -197,7 +332,7 @@ datasets:
     - ncen_registrant
   metrics:
   - name: registrants reporting
-    description: Different registrants that reported. Filter one period.
+    description: Different registrants that reported. Filter one period. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT cik)
     extended_metadata:
@@ -210,15 +345,57 @@ datasets:
     - silver
     - nport_fund_report
   metrics:
+  - name: money into funds
+    description: Money investors put into a fund over the quarter, sales and reinvestments. One report per series_id and one as_of. Adds across funds and quarters.
+    expression:
+      sql: SUM(COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0))
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: money redeemed from funds
+    description: Money investors took out of a fund over the quarter, redemptions, a positive amount. One report per series_id and one as_of. Adds across funds and quarters.
+    expression:
+      sql: SUM(COALESCE(redemption_flow_first_month, 0) + COALESCE(redemption_flow_second_month, 0) + COALESCE(redemption_flow_third_month, 0))
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: net money relative to net assets
+    description: Net new money over the quarter as a percent of net assets; negative is money lost to redemptions. One report per series_id and one as_of. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0) - COALESCE(redemption_flow_first_month, 0) - COALESCE(redemption_flow_second_month, 0) - COALESCE(redemption_flow_third_month, 0)) / NULLIF(SUM(net_assets), 0)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: a fund's liabilities share of total assets
+    description: A fund's total liabilities as a percent of its total assets. One report per series_id and one as_of. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(total_liabilities) / NULLIF(SUM(total_assets), 0)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: investment gains and losses
+    description: Realized and unrealized gains on holdings other than derivatives over the quarter; negative is a loss. One report per series_id and one as_of. Adds across funds and quarters.
+    expression:
+      sql: SUM(COALESCE(net_realized_gain_nonderivative_first_month, 0) + COALESCE(net_realized_gain_nonderivative_second_month, 0) + COALESCE(net_realized_gain_nonderivative_third_month, 0) + COALESCE(net_unrealized_appreciation_nonderivative_first_month, 0) + COALESCE(net_unrealized_appreciation_nonderivative_second_month, 0) + COALESCE(net_unrealized_appreciation_nonderivative_third_month, 0))
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
   - name: total net assets of funds
-    description: Net assets of the funds. Filter one as_of.
+    description: Net assets of the funds. Filter one as_of. Add across holders, never across dates.
     expression:
       sql: SUM(net_assets)
     extended_metadata:
       group_labels:
       - fund_portfolios
+  - name: net money into funds
+    description: New money a fund took in over the quarter, sales plus reinvestments less redemptions; negative is money taken out. One report per series_id and one as_of. Adds across funds and quarters.
+    expression:
+      sql: SUM(COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0) - COALESCE(redemption_flow_first_month, 0) - COALESCE(redemption_flow_second_month, 0) - COALESCE(redemption_flow_third_month, 0))
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
   - name: funds reporting portfolios
-    description: Different fund series that reported a portfolio.
+    description: Different fund series that reported a portfolio. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT series_id)
     extended_metadata:
@@ -231,8 +408,43 @@ datasets:
     - silver_shown
     - nport_holding
   metrics:
+  - name: share of value at fair value level 1
+    description: Percent of the value assigned a fair value level that is at level 1. One currency_code; the latest report of each fund. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(currency_value) FILTER (WHERE fair_value_level = '1') / NULLIF(SUM(currency_value) FILTER (WHERE fair_value_level IN ('1', '2', '3')), 0)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: share of value at fair value level 2
+    description: Percent of the value assigned a fair value level that is at level 2. One currency_code; the latest report of each fund. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(currency_value) FILTER (WHERE fair_value_level = '2') / NULLIF(SUM(currency_value) FILTER (WHERE fair_value_level IN ('1', '2', '3')), 0)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: share of value at fair value level 3
+    description: Percent of the value assigned a fair value level that is at level 3. One currency_code; the latest report of each fund. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(currency_value) FILTER (WHERE fair_value_level = '3') / NULLIF(SUM(currency_value) FILTER (WHERE fair_value_level IN ('1', '2', '3')), 0)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: share of net assets in short positions
+    description: Percent of net assets sold short, a positive figure. Group by series_id. Add the positions of one fund only, never across funds.
+    expression:
+      sql: -SUM(percentage) FILTER (WHERE payoff_profile = 'Short')
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: share of net assets at fair value level 3
+    description: Percent of net assets in hard-to-value holdings. Group by series_id. Add the positions of one fund only, never across funds.
+    expression:
+      sql: SUM(percentage) FILTER (WHERE fair_value_level = '3')
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
   - name: total holding value
-    description: Value of the holdings. Filter one as_of and one currency_code.
+    description: Value of the holdings. Filter one as_of and one currency_code. Add across holders, never across dates.
     expression:
       sql: SUM(currency_value)
     extended_metadata:
@@ -245,8 +457,43 @@ datasets:
     - silver
     - private_fund_report
   metrics:
+  - name: share of private funds using a prime broker
+    description: Percent of the private funds, each fund_id once, yes when any report says yes. Filter one published date; group by fund_type. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE uses_prime_brokers = 'Y') / NULLIF(COUNT(DISTINCT fund_id), 0)
+    extended_metadata:
+      group_labels:
+      - private_funds
+  - name: share of private funds using an outside administrator
+    description: Percent of the private funds, each fund_id once, yes when any report says yes. Filter one published date; group by fund_type. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE uses_administrator = 'Y') / NULLIF(COUNT(DISTINCT fund_id), 0)
+    extended_metadata:
+      group_labels:
+      - private_funds
+  - name: share of private funds that are funds of funds
+    description: Percent of the private funds, each fund_id once, yes when any report says yes. Filter one published date; group by fund_type. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE fund_of_funds = 'Y') / NULLIF(COUNT(DISTINCT fund_id), 0)
+    extended_metadata:
+      group_labels:
+      - private_funds
+  - name: share of private funds with a clean audit opinion
+    description: Percent of the private funds, each fund_id once, yes when any report says yes. Filter one published date; group by fund_type. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE unqualified_opinion = 'Yes') / NULLIF(COUNT(DISTINCT fund_id), 0)
+    extended_metadata:
+      group_labels:
+      - private_funds
+  - name: share of private funds audited every year
+    description: Percent of the private funds, each fund_id once, yes when any report says yes. Filter one published date; group by fund_type. Never add or average it.
+    expression:
+      sql: 100.0 * COUNT(DISTINCT fund_id) FILTER (WHERE annual_audit = 'Y') / NULLIF(COUNT(DISTINCT fund_id), 0)
+    extended_metadata:
+      group_labels:
+      - private_funds
   - name: private funds reported
-    description: Different private funds reported.
+    description: Different private funds reported. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT fund_id)
     extended_metadata:
@@ -255,7 +502,7 @@ datasets:
   - name: total gross asset value
     description: >-
       Gross asset value of private funds, in US dollars. Total one figure for each fund; for what each adviser holds, take each adviser's
-      latest published and one figure for each adviser and fund.
+      latest published and one figure for each adviser and fund. Add across holders, never across dates.
     expression:
       sql: SUM(gross_asset_value)
     extended_metadata:
@@ -269,7 +516,7 @@ datasets:
     - prospectus_offering
   metrics:
   - name: prospectus offerings
-    description: Prospectuses with an offering.
+    description: Prospectuses with an offering. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT accession_number)
     extended_metadata:
@@ -283,7 +530,7 @@ datasets:
     - prospectus_underwriter
   metrics:
   - name: underwritten shares
-    description: Shares the underwriters agreed to buy. Filter one filing.
+    description: Shares the underwriters agreed to buy. Filter one filing. Adds across underwriters and filings.
     expression:
       sql: SUM(shares)
     extended_metadata:
@@ -297,7 +544,7 @@ datasets:
     - thirteenf_filing
   metrics:
   - name: managers reporting holdings
-    description: Managers that filed a holdings report. Filter one report_date.
+    description: Managers that filed a holdings report. Filter one report_date. Never add it across groups, since one thing can be in two.
     expression:
       sql: COUNT(DISTINCT CASE WHEN form IN ('13F-HR', '13F-HR/A') THEN cik END)
     extended_metadata:
@@ -310,9 +557,37 @@ datasets:
     - silver_shown
     - thirteenf_holding
   metrics:
+  - name: call option value
+    description: Market value of the call options managers report. Filter one quarter's reports, amended ones left out. Add across holders, never across dates.
+    expression:
+      sql: SUM(market_value) FILTER (WHERE put_call = 'Call')
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
+  - name: put option value
+    description: Market value of the put options managers report. Filter one quarter's reports, amended ones left out. Add across holders, never across dates.
+    expression:
+      sql: SUM(market_value) FILTER (WHERE put_call = 'Put')
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
+  - name: options share of market value
+    description: Calls and puts together as a percent of all market value. Filter one quarter's reports, amended ones left out. Never add or average it.
+    expression:
+      sql: 100.0 * SUM(market_value) FILTER (WHERE put_call IN ('Call', 'Put')) / NULLIF(SUM(market_value), 0)
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
+  - name: market value without options
+    description: Market value of holdings that are not options. Filter one quarter's reports, amended ones left out. Add across holders, never across dates.
+    expression:
+      sql: SUM(market_value) FILTER (WHERE put_call IS NULL OR put_call NOT IN ('Call', 'Put'))
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
   - name: total market value held
     description: >-
-      Market value held, in US dollars. For one quarter, join the filings grouped by accession_number and filter one report_date.
+      Market value held, in US dollars. For one quarter, join the filings grouped by accession_number and filter one report_date. Add across holders, never across dates.
     expression:
       sql: SUM(market_value)
     extended_metadata:
@@ -368,11 +643,12 @@ datasets:
       - silver.nport_fund_report only: amended reports repeat a fund: before counting, summing or ranking take one per series_id
         - the latest filed, then highest accession_number
         - join holdings on that accession_number
-      - a short position's percentage is negative: the largest short share is the most negative sum, shown positive; leave out funds with none
+      - short positions: the definition "share of net assets in short positions" (their percentages are negative); leave out funds with none
       - Share of net assets: sum percentage, already in percent (5 = 5%)
+        - a share held "in N or fewer positions" or "in the top N": each fund's N largest percentages summed; never a filter on how many positions it holds
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
-      - Net money into a fund: the three months' sales plus reinvestments less redemptions, an empty month as 0; redemptions are filed as positive amounts
+      - Net money into or out of a fund: the definition "net money into funds"
       - balance is in its own unit: never sum across units
     examples:
     - Which funds hold the most in euros?
@@ -402,7 +678,7 @@ datasets:
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
       - fund kind: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
       - In the yearly reports fund_id is a row's key, not a fund's identifier
-      - Average net assets: CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets (both can be filled: never COALESCE)
+      - Average net assets: the definition "average net assets"; both columns can be filled: never COALESCE
         - a question that says "monthly average" or "daily average" takes that column alone, money market funds too
       - Fees are text, as filed
       - fund figures: the one-row-per-fund rows; filing tables (registrant, series) hold many funds: joining on accession_number repeats funds
@@ -426,12 +702,12 @@ datasets:
         - an adviser's total: one figure per adviser and fund_id, then sum
       - The reporting adviser: master.cross_reference b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = filing_id
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
-      - silver.private_fund_report has a row per filing and fund: on it, count funds as COUNT(DISTINCT fund_id), in a share's numerator and denominator too
+      - silver.private_fund_report has a row per filing and fund: on it, count each fund_id once, in a share's numerator and denominator too
       - A fund's country is the country column of its report, never its adviser's
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
       - the latest private fund filing is the highest filing_id, compared as a number
       - Any count by country, state or place: one place per fund, from its row with the highest filing_id
-      - A count of funds by type, Y/N fact or audit opinion: COUNT(DISTINCT fund_id); fund master 'pfid' = fund_id
+      - A count of funds by type, Y/N fact or audit opinion: each fund_id once; fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
         - join silver.private_fund_report on filing_id, reference_id, adviser_class, published; count its fund_id
       - silver.adv_custodian has a row per filing and custodian: dollars add up, advisers are COUNT(DISTINCT entity_id), never COUNT(*)

@@ -49,6 +49,10 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] A run asks first what earlier runs missed (operator: "start from failed question"); test_questions_missed_before_are_asked_first_and_kept_in_their_place failed first: no attribute missed_before (2026-12-25 14:32 ET)
 - [x] A run stopped after 7: companies with no buybacks were dropped; the rule gives the one-sum form; asked three times, right twice, a rule not always followed (2026-12-25 14:49 ET)
 - [x] A run stops at the miss that loses 99%, the second of 184 (operator: "Yes"); test_a_run_allowed_one_miss_stops_at_the_second failed first: TypeError (2026-12-25 14:58 ET)
+- [x] Metrics for figures missed more often than the run (paid to shareholders 11 of 41 asks, free cash flow 15 of 71, net money into funds 6 of 67), and the rules behind four misses tightened; skills say when a metric helps (2026-12-25 16:01 ET)
+- [x] A metric for every calculated figure (36 more; operator: "add metrics for all"), validated by the context audit, which now checks metrics; test_a_metric_named_twice..., test_a_rule_that_repeats... and test_a_metric_that_names_a_value... failed first; the audit found the fund count formula also written in two rules (2026-12-25 16:01 ET)
+- [x] Every metric says how it adds up (additive, semi-additive, non-additive; operator: "is there any non-additive / semi-additive metrics audit"), checked by the context audit; test_a_ratio_or_median... and test_a_metric_that_does_not_say_how_it_adds_up... failed first (2026-12-25 16:01 ET)
+- [ ] Ask the missed questions and the metric questions five times each on the final context, then one full run
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
