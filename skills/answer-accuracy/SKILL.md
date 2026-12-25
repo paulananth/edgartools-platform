@@ -58,7 +58,7 @@ not fix, and say which questions it answered.
 
 ## Repeat
 
-1. Stop a run at its first miss (`ask_questions.py --stop-at-wrong`, which asks the questions missed before first), trace it, fix the context, then start the run again.
+1. Stop a run once its misses lose the target (`ask_questions.py --stop-at-misses <allowed misses + 1>`, which asks the questions missed before first), trace every miss, fix the context, then start the run again.
 2. Ask the missed questions again on the same setup, to check each fix. This tests a fix; it is not a score. Only a question
    missed again is a steady miss, and a steady miss is what a stronger model is for.
 3. Run the whole set again. A fix can break a question that was right.

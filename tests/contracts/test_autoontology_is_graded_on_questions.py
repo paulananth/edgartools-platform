@@ -218,6 +218,23 @@ def test_questions_missed_before_are_asked_first_and_kept_in_their_place(monkeyp
     assert [each["question"] for each in done] == ["How many wards?", "How many beds?", "How many doors?"]
 
 
+def test_a_run_allowed_one_miss_stops_at_the_second(monkeypatch):
+    questions = [{"question": words, "view": "wards"} for words in ("Wards?", "Beds?", "Doors?", "Keys?", "Lamps?")]
+    wrong = {"Beds?", "Keys?"}
+    asked = []
+
+    def graded(engine, site, refused, question):
+        asked.append(question["question"])
+        return {"question": question["question"], "verdict": "wrong" if question["question"] in wrong else "right"}
+
+    monkeypatch.setattr(asking, "graded", graded)
+
+    done = asking.graded_all(None, None, None, questions, 1, lambda results: None, stop_at_misses=2)
+
+    assert asked == ["Wards?", "Beds?", "Doors?", "Keys?"]
+    assert done[-1]["verdict"] == "waiting"
+
+
 def test_a_run_told_to_stop_asks_nothing_after_the_first_miss(monkeypatch):
     questions = [{"question": words, "view": "wards"} for words in ("How many wards?", "How many beds?", "How many doors?")]
     verdicts = {"How many wards?": "right", "How many beds?": "wrong", "How many doors?": "right"}
@@ -229,7 +246,7 @@ def test_a_run_told_to_stop_asks_nothing_after_the_first_miss(monkeypatch):
 
     monkeypatch.setattr(asking, "graded", graded)
 
-    done = asking.graded_all(None, None, None, questions, 1, lambda results: None, stop_at_wrong=True)
+    done = asking.graded_all(None, None, None, questions, 1, lambda results: None, stop_at_misses=1)
 
     assert asked == ["How many wards?", "How many beds?"]
     assert [each["verdict"] for each in done] == ["right", "wrong", "waiting"]
