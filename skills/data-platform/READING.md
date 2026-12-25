@@ -143,6 +143,9 @@ Python JSON formatting policies inside assertions. Assertions run even when
 every table is empty and cannot defer records. The source worker writes no
 source-extract output on rejection; the existing parser and byte limits still apply.
 
+`contains` tells whether the `left` text holds the `right` one: null when either is null, and anything but two texts refuses with
+`value_type`.
+
 `overlap` tells whether two lists of text share a value (a fixed list is a
 `sequence` of `const` values; a `const` list reads as null): true when
 they share one, false when they share none (an empty list shares nothing), null

@@ -497,15 +497,9 @@ matching:
   nport-fund-series:
   - {gives: creates, record: {source: sec.nport.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
   - {gives: joins, held: [{source: sec.ncen.fund.v1, key: h, identifiers: {sec_series_id: S000000117}}], record: {source: sec.nport.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
-  nport-fund-lei:
-  - {gives: creates, record: {source: sec.nport.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
-  - {gives: joins, held: [{source: sec.ncen.fund.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.nport.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
   ncen-fund-series:
   - {gives: creates, record: {source: sec.ncen.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
   - {gives: joins, held: [{source: sec.nport.fund.v1, key: h, identifiers: {sec_series_id: S000000117}}], record: {source: sec.ncen.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
-  ncen-fund-lei:
-  - {gives: creates, record: {source: sec.ncen.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
-  - {gives: joins, held: [{source: sec.nport.fund.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.ncen.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
   iapd-adv-fund-pfid:
   - {gives: creates, record: {source: iapd.adv.fund.v1, key: a, identifiers: {pfid: 805-0000000117}}}
   - {gives: joins, held: [{source: iapd.adv.fund_filing.v1, key: h, identifiers: {pfid: 805-0000000117}}], record: {source: iapd.adv.fund.v1, key: a, identifiers: {pfid: 805-0000000117}}}
@@ -713,7 +707,7 @@ together:
   says: N-PORT and N-CEN name one fund by its series and LEI, and a private fund stays apart
   field: name
   records:
-  - {source: sec.nport.fund.v1, key: nport, identifiers: {sec_series_id: S000000117, lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  - {source: sec.nport.fund.v1, key: nport, identifiers: {sec_series_id: S000000117}, fields: {name: From N-PORT}}
   - {source: sec.ncen.fund.v1, key: ncen, identifiers: {sec_series_id: S000000117}, fields: {name: From N-CEN}}
   - {source: iapd.adv.fund.v1, key: adv, identifiers: {pfid: 805-0000000117}, fields: {name: Private Fund}}
   - {source: iapd.adv.fund_filing.v1, key: adv filing, identifiers: {pfid: 805-0000000117}, fields: {}}
@@ -845,13 +839,3 @@ together:
   - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, references: {figi: BBGZZZZZZZ14}, fields: {name_of_issuer: From 13F}}
   - {source: openfigi.security.v4, key: openfigi, identifiers: {isin: ZZINVENTED07, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
   masters: [{of: [13f], shows: From 13F}, {of: [openfigi], shows: From OpenFIGI}]
-# "A record whose series id and LEI point at two Funds goes to review" (nport-fund-lei).
-- kind: fund_structure
-  says: a fund naming a series and an LEI that two Funds already hold goes to review and merges neither
-  field: name
-  as_listed: true
-  records:
-  - {source: sec.ncen.fund.v1, key: by series, identifiers: {sec_series_id: S000000117}, fields: {name: Invented One}}
-  - {source: sec.ncen.fund.v1, key: by lei, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Two}}
-  - {source: sec.nport.fund.v1, key: both, identifiers: {sec_series_id: S000000117, lei: ZZZZ00INVENTED000156}, fields: {name: Invented}}
-  masters: [{of: [by series], shows: Invented One}, {of: [by lei], shows: Invented Two}, {of: [both], shows: review}]

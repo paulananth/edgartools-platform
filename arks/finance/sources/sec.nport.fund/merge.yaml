@@ -7,8 +7,6 @@ fund_structure:
   identifiers:
     sec_series_id:
     - sec.nport.fund.v1
-    lei:
-    - sec.nport.fund.v1
   rules:
   # The SEC series id: a record joins the one Fund that holds it, or creates it.
   - rule_id: nport-fund-series
@@ -26,30 +24,9 @@ fund_structure:
     - primitive: identifier_cardinality@1
       args:
         namespace: sec_series_id
-# The series' LEI joins too. A record whose series id and LEI point at two
-# Funds goes to review.
-  - rule_id: nport-fund-lei
-    version: 2026-10-15.1
-    family: binding
-    source: sec.nport.fund.v1
-    applies_to_verdict: fund_structure
-    emits:
-    - bind
-    on_no_match: mint
-    when:
-    - primitive: identifier_match@1
-      args:
-        namespace: lei
-    - primitive: identifier_cardinality@1
-      args:
-        namespace: lei
-# N-CEN's series join by the same two identifiers.
+# N-CEN's series join by the same series id.
   automatic:
   - family: binding
     rule_id: nport-fund-series
-    rule_version: 2026-10-15.1
-    verdict: bind
-  - family: binding
-    rule_id: nport-fund-lei
     rule_version: 2026-10-15.1
     verdict: bind

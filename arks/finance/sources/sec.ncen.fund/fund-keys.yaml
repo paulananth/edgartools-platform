@@ -29,6 +29,13 @@ read:
             transforms:
             - {regex_replace: {pattern: ' ', with: '-'}}
             - {pad: {left: '', right: 'T00:00:00+00:00'}}
+    # Each fund row's name, which the share classes are named by.
+    fund_named:
+      each: .
+      select: {test: {path: FUND_NAME, kind: truthy}}
+      columns:
+        fund_id: {text: {path: FUND_ID}}
+        fund_name: {text: {path: FUND_NAME}}
     # Each fund row's series; a row naming no series is the registrant's own fund, with none.
     fund_series:
       each: .

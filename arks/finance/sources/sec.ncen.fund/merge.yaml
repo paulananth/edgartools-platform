@@ -7,8 +7,6 @@ fund_structure:
   identifiers:
     sec_series_id:
     - sec.ncen.fund.v1
-    lei:
-    - sec.ncen.fund.v1
   rules:
   - rule_id: ncen-fund-series
     version: 2026-11-14.series-id
@@ -25,29 +23,10 @@ fund_structure:
     - primitive: identifier_cardinality@1
       args:
         namespace: sec_series_id
-  - rule_id: ncen-fund-lei
-    version: 2026-11-14.series-lei
-    family: binding
-    source: sec.ncen.fund.v1
-    applies_to_verdict: fund_structure
-    emits:
-    - bind
-    on_no_match: mint
-    when:
-    - primitive: identifier_match@1
-      args:
-        namespace: lei
-    - primitive: identifier_cardinality@1
-      args:
-        namespace: lei
 # Form ADV's private funds join the one Fund that holds their PFID, or
 # create it. A name never joins.
   automatic:
   - family: binding
     rule_id: ncen-fund-series
     rule_version: 2026-11-14.series-id
-    verdict: bind
-  - family: binding
-    rule_id: ncen-fund-lei
-    rule_version: 2026-11-14.series-lei
     verdict: bind

@@ -1,10 +1,9 @@
 pass:
-  readings: {series: {step: reduce.yaml}, pairs: {step: lei-pairs.yaml}, filings: {all: source.yaml}}
+  readings: {series: {step: reduce.yaml}, filings: {all: source.yaml}}
 # One row per fund series (table `fund`) with its latest filing whole
 # (`latest`: name, LEI and registrant CIK of one filing), latest by filing
-# date, then accession number, and its LEI (`lei`) only when the series files
-# one LEI and no other series files it. Inputs:
-# reduce.yaml's output (`series`), lei-pairs.yaml's output (`pairs`) and
+# date, then accession number. Inputs:
+# reduce.yaml's output (`series`) and
 # source.yaml's reading (`filings`). Pin canonical JSON
 # of this file as the source.combine contract.
 execution:
@@ -12,9 +11,6 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    # One to one, so `one` never chooses; an empty LEI is never one to one
-    # (a series filing none).
-    lei_once: {source: pairs, table: pairs, key: series_id, value: lei_key, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {lei_series: 1, series_leis: 1}}
     # The latest filing's own row id, as a column, so its advisers can join it
     # (advisers-combine.yaml): a join reads its key from the row it joins.
     latest_fund_id: {source: filings, table: filing, key: series_id, value: fund_id, mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
@@ -27,5 +23,4 @@ combine:
       where: {}
       joins:
         latest: {group: latest_filing, key: series_id, on_missing: error, replace: false}
-        lei: {group: lei_once, key: series_id, on_missing: skip, replace: false}
         fund_id: {group: latest_fund_id, key: series_id, on_missing: error, replace: false}

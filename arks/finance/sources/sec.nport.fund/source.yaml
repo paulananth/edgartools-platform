@@ -14,8 +14,7 @@
 # FUND_REPORTED_INFO.tsv once, one row per filing; reduce.yaml lists each
 # series (a filing naming no series, 729 in 2026q2, is not read: its
 # registrant is the fund); combine.yaml keeps each series' latest filing whole
-# (by date, then accession number) and its LEI when one to one (lei-pairs.yaml, its own
-# step before the combine);
+# (by date, then accession number);
 # mdm.prepare takes each `fund` row as one record (the date is an instant in the read);
 # the merge and the processed record follow (the `mastering` target below).
 # The financials.yaml reading retains the report's financial observations in
@@ -106,15 +105,6 @@ read:
             transforms:
             - {case: upper}
             null_if: ["", "N/A", "00000000000000000000"]
-        # The same LEI as a key for counting (reduce.yaml): none is empty text,
-        # since a reduction refuses a null key.
-        lei_key:
-          text:
-            path: SERIES_LEI
-            default: ""
-            transforms:
-            - {case: upper}
-            - {regex_replace: {pattern: '^(N/A|0{20})$', with: ''}}
   stream:
     framing: delimited
     delimited: {format: tsv, encoding: utf-8}
@@ -177,9 +167,8 @@ dataset_contracts:
                         relationship_start_date_basis: {value: {path: latest.date_basis, type: text}}
           input_fields:
           - series_id
-          - lei
           - latest
-        version: sec-nport-fund-2026-11-06.provisional-file-date
+        version: sec-nport-fund-2026-12-24.series-id-alone-joins
         retain_deferred: true
         source_record_provenance: true
         kind: fund_structure
@@ -187,16 +176,16 @@ dataset_contracts:
         record_key:
         - series_id
         record_key_format: sec_series_id
-        # The series id and the series LEI each join the one Fund holding
-        # them, or create it (operator, 2026-10-14). The registrant's CIK is
+        # The series id alone joins the one Fund holding it, or creates it
+        # (operator, 2026-12-24: "Series id only"). The series LEI is a
+        # lookup-only cross-reference: one LEI moves to a fund's successor
+        # series and is filed by two funds. The registrant's CIK is
         # lookup only for identity; it also resolves the approved relationship
         # to the already mastered N-PORT registrant, without merging identities.
-        # The LEI joins only when it is the one LEI its series files and no
-        # other series files it in the quarter (combine.yaml, `lei`): 15 LEIs
-        # are filed for two series and 1 series files two LEIs (2026q2). Every
-        # filed LEI stays as a lookup-only cross-reference.
         identifiers:
           sec_series_id: series_id
+          # Declared, since one source code's identifiers are fixed; no reading
+          # supplies it, so no record carries it.
           lei: lei
         identifier_formats:
           sec_series_id: sec_series_id
