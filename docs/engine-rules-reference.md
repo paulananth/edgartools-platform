@@ -30,6 +30,7 @@ Each column expression of a `read` block is exactly one call, and calls can cont
 | --- | --- | --- |
 | `test` | `{test: {path: name, kind: text}}` | Native shape/presence/truth check. Kinds: `truthy`, `missing`, `present`, `'null'`, `not_null`, `array`, `object`, `text`. |
 | `equal` | `{equal: {left: {integer: {path: count}}, right: {const: {value: 2}}}}` | Compare typed values without coercing text to integer. |
+| `contains` | `{contains: {left: {value: {path: name}}, right: {const: {value: Fund}}}}` | True when the left text holds the right one; null if either operand is null. |
 | `overlap` | `{overlap: {left: {value: {path: codes}}, right: {sequence: [{const: {value: A}}]}}}` | True when text lists share a value; null if either operand is null. |
 | `coalesce` | `{coalesce: {values: [{value: {path: preferred}}, {value: {path: fallback}}], skip: "null"}}` | First retained value; `falsey` additionally skips zero, false and empty containers/text. |
 | `choose` | `{choose: {condition: {test: {path: active, kind: truthy}}, then: {text: {path: name}}, else: {const: {value: null}}}}` | Execute one branch; condition must be boolean/null. |

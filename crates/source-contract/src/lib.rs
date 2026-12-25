@@ -128,7 +128,7 @@ pub struct Reading {
 }
 
 const FORMATS: [&str; 6] = ["xml", "json", "jsonl", "csv", "tsv", "html"];
-const PRIMITIVES: [&str; 28] = ["found", "first_found", "ordinal", "text", "number", "integer", "date", "const", "steps", "custom", "context", "lookup", "value", "object", "coalesce", "choose", "test", "equal", "overlap", "join", "member", "member_value", "project", "recover", "transform", "sequence", "concat", "pluck"];
+const PRIMITIVES: [&str; 29] = ["found", "first_found", "ordinal", "text", "number", "integer", "date", "const", "steps", "custom", "context", "lookup", "value", "object", "coalesce", "choose", "test", "equal", "overlap", "contains", "join", "member", "member_value", "project", "recover", "transform", "sequence", "concat", "pluck"];
 const CHECKS: [&str; 7] = ["required", "in_set", "in_lookup", "absent", "count", "before", "identifier"];
 
 struct Limits {
@@ -457,7 +457,7 @@ pub(crate) fn expression_children(expr: &Value) -> Vec<&Value> {
             if let Some(child) = args.get(key) { children.push(child); }
         }
     }
-    for call in ["equal", "overlap"] {
+    for call in ["equal", "overlap", "contains"] {
         if let Some(args) = expr.get(call) {
             for key in ["left", "right"] {
                 if let Some(child) = args.get(key) { children.push(child); }
@@ -788,7 +788,7 @@ fn validate_expr(expr: &Value, steps: &Steps) -> Result<(), String> {
             validate_expr(&args["value"], steps)?;
             text_transform::Recipe::compile(&args["transforms"])?;
         }
-        "equal" | "overlap" => {
+        "equal" | "overlap" | "contains" => {
             let map = args.as_mapping().filter(|m| m.len() == 2)
                 .ok_or(format!("{name} requires left and right expressions"))?;
             if map.keys().any(|k| !matches!(k.as_str(), Some("left" | "right"))) {
@@ -1457,6 +1457,16 @@ fn eval(engine: &Engine, context: &Row, lookups: &Lookups, document: &El, item: 
             let left = eval(engine, context, lookups, document, item, ordinal, &args["left"])?;
             let right = eval(engine, context, lookups, document, item, ordinal, &args["right"])?;
             Ok(Val::Bool(left == right))
+        }
+        "contains" => {
+            // Whether the left text holds the right one; null when either is null.
+            let left = eval(engine, context, lookups, document, item, ordinal, &args["left"])?;
+            let right = eval(engine, context, lookups, document, item, ordinal, &args["right"])?;
+            match (left, right) {
+                (Val::Null, _) | (_, Val::Null) => Ok(Val::Null),
+                (Val::Str(left), Val::Str(right)) => Ok(Val::Bool(left.contains(&right))),
+                _ => Err(Rejected::new("value_type", "contains compares two texts")),
+            }
         }
         "overlap" => {
             // Two lists of text share a value (ticket 93); null when either is null.

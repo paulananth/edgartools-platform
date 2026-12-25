@@ -23,6 +23,7 @@ kinds:
     gleif_registration_authority_entity_id: "The company's own identifier in that business register."
     gleif_entity_creation_date: "The date the company was created, as the LEI record gives it."
   security:
+    name: "The security's name: as a filing states it; a fund share class is named by its fund and class, \"fund/class\"."
     asset_category: "The N-PORT code for the kind of asset the holding is (such as debt, common equity or an asset-backed type), as the filing states it."
     currency: "The ISO 4217 code of the currency the holding is denominated in, as the filing states it."
     derivative_category: "The N-PORT code for the kind of derivative the holding is (such as a swap, an option or a future); empty for a holding that is not a derivative."

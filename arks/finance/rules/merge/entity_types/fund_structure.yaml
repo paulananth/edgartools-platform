@@ -1,15 +1,14 @@
 # Fund Structure merge rules (a new kind, ticket 79, part 3). Source: SEC Form
 # N-PORT, one record per fund series over a quarter's data set
-# (sources/sec.nport.fund). Ruling it rests on (operator, 2026-10-14,
-# N-PORT findings q17): "Series id and LEI join (Recommended)": the Fund is
-# kind fund_structure with the fund profile, joined by its SEC series id and
-# its LEI. SEC Form N-CEN's series (sources/sec.ncen.fund) join the
-# same way (operator, 2026-11-14 09:31 ET: "yes, use skills, rules, and
-# generic scripts, follow existing architecture"); N-PORT, filed monthly, wins
-# a field over N-CEN, filed once a year. Form ADV's private funds
-# (sources/iapd.adv.fund) join by their PFID alone (operator, 2026-11-24:
-# "Join by PFID only (Recommended)"); they rank last.
-version: fund_structure-2026-11-24.adv-links-per-filing
+# (sources/sec.nport.fund). The Fund is kind fund_structure with the fund
+# profile, joined by its SEC series id alone (operator, 2026-12-24: "Series id
+# only"); a series' LEI never joins. SEC Form N-CEN's series
+# (sources/sec.ncen.fund) join the same way (operator, 2026-11-14 09:31 ET:
+# "yes, use skills, rules, and generic scripts, follow existing architecture");
+# N-PORT, filed monthly, wins a field over N-CEN, filed once a year. Form ADV's
+# private funds (sources/iapd.adv.fund) join by their PFID alone (operator,
+# 2026-11-24: "Join by PFID only (Recommended)"); they rank last.
+version: fund_structure-2026-12-24.series-id-alone-joins
 defaults:
   allow_unknown_effective: true
 identifiers:
@@ -17,18 +16,6 @@ identifiers:
     authority: SEC/EDGAR
     # rules/identifiers/sec_series_id.yaml: S and nine digits, upper-cased.
     normalizer: normalize_identifier@sec_series_id-v1
-    claim:
-      forward: 1
-      # One value per master (ticket 138): what the engine has always enforced
-      # (a second value sends the master to review), now stated, since the
-      # engine reads this limit and a Security's identifiers have none.
-      reverse: 1
-    compatibility:
-      field: kind
-      predicate: kind_equal@1
-  lei:
-    authority: GLEIF (ISO 17442)
-    normalizer: normalize_identifier@lei-v1
     claim:
       forward: 1
       # One value per master (ticket 138): what the engine has always enforced

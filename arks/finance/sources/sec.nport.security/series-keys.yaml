@@ -3,7 +3,7 @@ pass:
   units: {each: file}
 # Each fund series' LEI with its SEC series id (FUND_REPORTED_INFO.tsv), the pair set by which a holding whose
 # issuer is a fund series finds that series (source.yaml's `series` lookup). It needs no other reading, so it
-# runs beside the holdings' own; the same rows and columns as sec.nport.fund's `filing` table gives them.
+# runs beside the holdings' own.
 execution: {profile: source.read, workers: 1, max_artifacts: 1}
 read:
   format: json

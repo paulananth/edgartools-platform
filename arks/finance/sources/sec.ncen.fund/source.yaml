@@ -7,9 +7,9 @@
 #   tied to a company"; "we need to model reality as close as possible so yes
 #   and yes" (the company a fund ties to is its adviser, from N-CEN); "yes,
 #   use skills, rules, and generic scripts, follow existing architecture"
-#   (the fund series is the existing kind fund_structure, joined by its SEC
-#   series id and its LEI, as N-PORT's series are: "Series id and LEI join
-#   (Recommended)", 2026-10-14).
+#   (the fund series is the existing kind fund_structure).
+# - "Series id only (Recommended)" (2026-12-24): joined by its SEC series id
+#   alone, as N-PORT's series are.
 # - 2026-11-06: "make it valid with the file date until we fix the data
 #   quality": the filing date is the record's time, an observation.
 # The run, in order: N-CEN's SUBMISSION.tsv and REGISTRANT.tsv carry the
@@ -20,7 +20,7 @@
 # each series (a row naming no series, 773 over four quarters, is not read: its
 # registrant is the fund); combine.yaml keeps each series' latest filing whole
 # (by date, then accession number: an N-CEN/A restates its filing, 132 over
-# four quarters) and its LEI when one to one (lei-pairs.yaml); each row of
+# four quarters); each row of
 # advisers-combine.yaml's `fund` table is one record; mdm.prepare and the merge follow.
 # The advisers of each series' latest filing (advisers.yaml, ADVISER.tsv) join
 # it in advisers-combine.yaml: each is a link INVESTMENT_ADVISER_TO from the
@@ -328,15 +328,6 @@ read:
             transforms:
             - {case: upper}
             null_if: ["", "N/A", "00000000000000000000"]
-        # The same LEI as a key for counting (reduce.yaml): none is empty text,
-        # since a reduction refuses a null key.
-        lei_key:
-          text:
-            path: LEI
-            default: ""
-            transforms:
-            - {case: upper}
-            - {regex_replace: {pattern: '^(N/A|0{20})$', with: ''}}
   stream:
     framing: delimited
     delimited: {format: tsv, encoding: utf-8}
@@ -399,11 +390,10 @@ dataset_contracts:
                       fields: {}
           input_fields:
           - series_id
-          - lei
           - latest
           - advisors
           - subadvisors
-        version: sec-ncen-fund-2026-11-14.registrant-trust
+        version: sec-ncen-fund-2026-12-24.series-id-alone-joins
         retain_deferred: true
         source_record_provenance: true
         kind: fund_structure
@@ -411,14 +401,13 @@ dataset_contracts:
         record_key:
         - series_id
         record_key_format: sec_series_id
-        # The series id and the series LEI each join the one Fund holding
-        # them, or create it, as N-PORT's do. The LEI joins only when it is the
-        # one LEI its series files and no other series files it in the quarter
-        # (combine.yaml, `lei`): over four quarters 11 LEIs are filed for two
-        # series and 1 series files two LEIs. Every filed LEI stays as a
-        # lookup-only cross-reference, and the registrant's CIK is lookup only.
+        # The series id alone joins the one Fund holding it, or creates it, as
+        # N-PORT's does (operator, 2026-12-24: "Series id only"). The series LEI
+        # is a lookup-only cross-reference, and so is the registrant's CIK.
         identifiers:
           sec_series_id: series_id
+          # Declared, since one source code's identifiers are fixed; no reading
+          # supplies it, so no record carries it.
           lei: lei
         identifier_formats:
           sec_series_id: sec_series_id
