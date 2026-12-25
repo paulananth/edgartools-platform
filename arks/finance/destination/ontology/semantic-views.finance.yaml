@@ -52,6 +52,8 @@ ai_context:
       - relationship.scope (the filing that states it): SEC ownership, SEC ticker file, SEC N-CEN adviser, director, officer, fund series or share class, SEC N-PORT issuer or fund series, IAPD Form ADV custodian, private fund or related person, GLEIF accounting consolidation or corporate action
       - probable_entity_type: company, person, security, fund_structure, branch, government, international_organization
     - Company figure: one line_item and one currency of silver.company_line_item; never add currencies
+      - one row per company, line_item and fiscal_year
+      - basis and unit describe that row: never filter on them unless the question asks for a basis (a filter drops companies)
       - line_item holds short codes, listed in reference.ref_financial_line_items (operating cash flow is ocf, capital expenditure capex): never guess one
       - a ratio has no currency: a company reports in US dollars when its revenue that year is in US dollars
       - silver.company_line_item_input and silver.company_measure_input hold what a figure was made from: never an answer or a filter
