@@ -82,6 +82,12 @@ Every question pays for the organization instruction, so it is token-efficient M
   politeness; keep the exact table, column and code.
 - **A detail only narrows its rule.** A third idea is a rule of its own; there is no fourth level.
 - **State a rule once:** in section 1 when two domains need it, else in its domain.
+- **Shorten without losing meaning.** Cut every word that changes no query. Keep every table, column, code, filter,
+  exception and which rule wins. Use `=`, `;` and `()` for words; examples only where a rule fails without one.
+- **A line over 160 characters holds two ideas:** split it, or move its narrowing into a detail.
+- **No two rules disagree.** Before adding one, find the rules and metric descriptions on the same table or word, and
+  change them in the same edit; a general rule names its exception.
+- **After a rewrite,** count the characters before and after, and ask each changed domain's questions again.
 
 ## Put it in, and check it
 
