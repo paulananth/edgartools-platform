@@ -32,6 +32,12 @@ Every figure comes from a source that can be named. On this platform, ask for it
 [asking the data a question](../auto-ontology-product-query/SKILL.md), read the query behind the answer, and keep what the
 data lacks beside the figure. An **insight** is a pattern found in the data that the reader did not already see and can act on.
 
+- **The reader's words set the population.** Say which things a phrase such as "the market" counts here, and leave out what
+  a reader would not expect inside it: it can reverse the headline.
+- **Reuse figures already checked** (answers graded right) before asking again; ask nothing while a graded run is going.
+- **Name what may drive a figure:** one contributor holding a large share of the rows can make a finding about it look like
+  a finding about everyone. Say so until it is measured without it.
+
 **Check:** each figure has a source, a period and a unit, and its gaps are written down.
 
 ## 4. Shape the story

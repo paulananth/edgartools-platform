@@ -97,6 +97,10 @@ given. The owner file is used only by provisioning; AutoOntology receives only t
 sync recreates the three application containers with the existing images, preserving volumes, source stores and other
 containers. Check the configured database host port against the existing application Postgres container before running it. The import and the feed embed every text, so first prove the embedding model answers ([its check](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)).
 
+**A table or view taken from the reader stays in AutoOntology** until it is imported again, and leaves its generated terms
+behind. Provision the reader, `sync-auto`, `feed`, apply the [semantic views](../semantic-views/SKILL.md), then, when no
+compilation runs, verify with `--remove-left-over`.
+
 **Recreate the containers only through `catalog-services.sh`.** It loads the checkout's `docker-compose.override.yml`
 beside the upstream file, as every start must: a recreate with the upstream file alone publishes the upstream ports.
 The override sets ports only; a `CONNECTION_STRINGS` line in it would replace the readers in `.env`, and the containers

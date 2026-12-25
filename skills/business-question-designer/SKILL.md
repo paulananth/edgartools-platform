@@ -108,6 +108,13 @@ One date and one list of names does neither: rework it, usually by asking how th
 - Judge the value, not the result: never cut a declared question because the service answers it wrongly. Report each cut with
   its line, and let the operator decide before a graded set changes, since its count is the target.
 
+## Size of a set, and stretch questions
+
+- A graded set holds 150 to 200 questions (operator). Cutting never takes it below: rewrite instead.
+- Add a few **stretch questions**: one big question across several subjects whose answer would change what someone believes
+  ("how few service firms would have to fail to touch half of all private fund assets?"). Each still passes the tests above.
+  Keep them a set apart, outside the accuracy target, and say what could stop each: a link too thin, a what-if assumption.
+
 ## 6. Check originality by business aim
 
 Compare each candidate with the verified questions by: the decision it serves, its main measure, its main dimensions, which
