@@ -93,7 +93,8 @@ views save --snapshot <folder>   # backs up AutoOntology's database, then writes
 3. `apply`, on the operator's word for a live server. It needs the feed's saved token. A second `apply` adds nothing.
 4. **Ask a question of each changed domain** and compare the answer with the same figure computed straight from the store. A view that reads back proves the write, not the answer.
 
-Run `apply` again after every sync: an import clears the keys. It removes a worked query of ours no longer declared (its description starts with a declared view's name), so a reworded question replaces its old query; a metric or zone dropped or renamed in the declaration, and a whole view taken out, are deleted in AutoOntology by hand. To undo a run, restore the backup it names into AutoOntology's own database.
+Run `apply` again after every sync: an import clears the keys. It removes every definition AutoOntology's compile cut from
+query text (filters and totals it names itself): each takes one of a question's three places from a declared metric. It removes a worked query of ours no longer declared (its description starts with a declared view's name), so a reworded question replaces its old query; a metric or zone dropped or renamed in the declaration, and a whole view taken out, are deleted in AutoOntology by hand. To undo a run, restore the backup it names into AutoOntology's own database.
 
 `save` stops after the backup, naming AutoOntology's reason, when AutoOntology cannot express its model as Ossie: its converter
 needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to with

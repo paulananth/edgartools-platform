@@ -248,6 +248,12 @@ def undeclared(wanted, have):
     return [one for name, (one, text, _) in have[1].items() if name not in analyses and (text or "").startswith(ours)]
 
 
+def mined(cursor):
+    """The ids of the definitions AutoOntology's compile cut from query text: fragments that take a question's few places from the declared metrics."""
+    cursor.execute("SELECT id FROM sql_attribute WHERE source = 'sql'")
+    return [one for one, in cursor.fetchall()]
+
+
 def owner(cursor, token):
     """The user id of the token's owner, which creating a zone must name."""
     cursor.execute('SELECT "referenceId" FROM frontend.apikey WHERE enabled AND start <> \'\' AND left(%s, length(start)) = start', (token,))
@@ -536,9 +542,10 @@ def main(argv=None):
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
                 have = present(cursor)
-                return lacking(held, enforced, joins), stale(wanted, have), instruction(filled(rules_of(model), engine), prompts), undeclared(wanted, have)
+                return (lacking(held, enforced, joins), stale(wanted, have), instruction(filled(rules_of(model), engine), prompts),
+                        undeclared(wanted, have), mined(cursor))
 
-        (new_keys, new_links, absent), bodies, rules, gone = state()
+        (new_keys, new_links, absent), bodies, rules, gone, cut = state()
         if args.command == "apply":
             if not feed.TOKEN.exists():
                 sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
@@ -556,14 +563,16 @@ def main(argv=None):
                 site.call("POST" if route == PROMPTS else "PATCH", route, {"content": body})
             for one in gone:
                 site.call("DELETE", f"/api/custom-analyses/{one}", {})
-            (new_keys, new_links, absent), bodies, rules, gone = state()
+            for one in cut:
+                site.call("DELETE", f"/api/sql-attributes/{one}", {})
+            (new_keys, new_links, absent), bodies, rules, gone, cut = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
             **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules),
-            "custom_analyses_not_declared": len(gone)}
+            "custom_analyses_not_declared": len(gone), "sql_attributes_cut_from_queries": len(cut)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 

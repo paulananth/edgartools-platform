@@ -466,3 +466,12 @@ def test_a_metric_that_names_a_value_or_column_the_store_lacks_is_found(tmp_path
                                     "beds": metric("COUNT(beds)"),
                                     "other nights": metric("SUM(nights) FILTER (WHERE COALESCE(kind, '') NOT IN ('urgent'))")}}}
     assert views.unheld(domains, engine) == ["metric day nights: stay.kind holds no 'day'", "metric beds: does not run on stay"]
+
+
+def test_definitions_the_service_cut_from_our_queries_are_named_and_the_declared_ones_are_not():
+    import sqlite3
+
+    cursor = sqlite3.connect(":memory:").cursor()
+    cursor.execute("CREATE TABLE sql_attribute (id TEXT, source TEXT)")
+    cursor.executemany("INSERT INTO sql_attribute VALUES (?, ?)", [("declared", "manual"), ("cut", "sql"), ("imported", "import")])
+    assert views.mined(cursor) == ["cut"]
