@@ -41,10 +41,9 @@ for skill in "$@"; do
   shared_link="$task_home/.agents/skills/$skill"
   claude_link="$task_home/.claude/skills/$skill"
   for link_path in "$shared_link" "$claude_link"; do
+    # A link that already reaches this skill's folder is kept, however it gets there.
     if [[ -e "$link_path" || -L "$link_path" ]]; then
-      expected_target="$skill_path"
-      [[ "$link_path" != "$claude_link" ]] || expected_target="$shared_link"
-      if [[ ! -L "$link_path" || "$(readlink "$link_path")" != "$expected_target" ]]; then
+      if [[ ! -L "$link_path" || "$(cd -P "$link_path" 2>/dev/null && pwd -P)" != "$skill_path" ]]; then
         echo "refusing to replace existing path: $link_path" >&2
         exit 1
       fi
