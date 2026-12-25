@@ -10,8 +10,16 @@ Measured on the hosted store, month end March 31, 2026: 24 latest reports hold n
 report that does. Two of the funds would be among the ten with the largest short positions. The likely cause, not yet
 checked: holdings are loaded for one filing quarter's delivery and the amendments were filed later.
 
+Cause, checked 2026-12-25: the fund-report source loads the quarter's file and every later quarterly file; the holdings
+source (`sec.nport.security/inputs.yaml`) named the 2026 second quarter alone. Counted on the hosted store: of the reports
+filed April to June 2026, 3 of 14,416 hold no holdings; of the reports filed in every other quarter, all hold none. The third
+quarter's file on this machine holds the holdings of the two amended reports checked (8,581 and 8,556 rows).
+
 ## Parts
 
-- [ ] Root cause, on the captured deliveries on this machine
-- [ ] Fix in the load or the reading, and reload what it names
+- [x] Root cause, on the captured deliveries on this machine: counted by filing quarter on the hosted store and in the third quarter's file (2026-12-25 17:59 ET)
+- [x] The holdings source loads the third quarter (`test_amended_fund_reports_have_their_holdings.py` failed first: the holdings source's deliveries held the second quarter alone) (2026-12-25 17:59 ET)
+- [ ] `nport-security-silver` loaded on the hosted store from this machine, and the 24 latest reports counted again
+- [ ] `nport-security` and `nport-security-other-keys` loaded for the third quarter, after hosted-load-aws 27: its identifier file (269,098,230 bytes) is over the reading's 268,435,456 byte bound
+- [ ] ~~The six quarters filed before April 2026~~ moved to data-gaps 08: they hold no amendment of a later report
 - [ ] `Learning → skill`
