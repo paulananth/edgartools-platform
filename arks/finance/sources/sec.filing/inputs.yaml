@@ -33,3 +33,6 @@ inputs:
     folders: "sec.ownership/daily-20[013-9]*"
   insider-company:
     folders: "sec.ownership/company-*"
+  # Companies captured by their CIKs, from a request each or from the downloaded bulk file.
+  named:
+    folders: "sec.submissions.company/named-*"
