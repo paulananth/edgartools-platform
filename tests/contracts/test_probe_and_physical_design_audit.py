@@ -58,7 +58,7 @@ def test_questions_are_made_a_table_at_a_time_and_each_sql_answers_its_question(
 def test_each_join_of_the_model_is_asked_from_both_sides(tmp_path):
     engine = stores(tmp_path)
 
-    made = ask_questions.join_probes(engine, [("silver", "fact", "price", "price_id")])
+    made = ask_questions.join_probes(engine, [(("silver", "fact"), ("silver", "price"), "price_id")])
     with engine.begin() as store:
         store.exec_driver_sql("ALTER TABLE silver.fact ADD COLUMN price_id TEXT")
         store.exec_driver_sql("UPDATE silver.fact SET price_id = 'p9' WHERE fact_id = 'f1'")
@@ -76,7 +76,7 @@ def test_a_foreign_key_is_asked_and_empty_text_is_not_a_value(tmp_path):
         store.exec_driver_sql("CREATE TABLE silver.quote (quote_id TEXT PRIMARY KEY, price_id TEXT REFERENCES price (price_id))")
         store.exec_driver_sql("INSERT INTO silver.quote VALUES ('q1', 'p1'), ('q2', 'p9'), ('q3', ''), ('q4', NULL)")
 
-    made = ask_questions.probes(engine, ["silver"]) + ask_questions.join_probes(engine, [("silver", "quote", "price", "price_id")])
+    made = ask_questions.probes(engine, ["silver"]) + ask_questions.join_probes(engine, [(("silver", "quote"), ("silver", "price"), "price_id")])
 
     asked = [each["sql"] for each in made if each["kind"] == "no parent"]
     assert len(asked) == 2  # the declared key, and the model's join

@@ -214,7 +214,7 @@ datasets:
   source:
     kind: table
     identifier:
-    - silver
+    - silver_shown
     - nport_holding
   metrics:
   - name: total holding value
@@ -293,7 +293,7 @@ datasets:
   source:
     kind: table
     identifier:
-    - silver
+    - silver_shown
     - thirteenf_holding
   metrics:
   - name: total market value held
@@ -323,7 +323,7 @@ datasets:
     - Which companies had the most revenue in a fiscal year?
 - name: institutional_holdings
   source: |-
-    SELECT m.name AS manager, SUM(market_value) AS total FROM silver.thirteenf_holding JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f USING (accession_number) JOIN master.identifier i ON identifier_type = 'cik' AND value = cik JOIN master.company m USING (entity_id) WHERE m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY total DESC FETCH FIRST 20 ROWS ONLY
+    SELECT m.name AS manager, SUM(market_value) AS total FROM silver_shown.thirteenf_holding JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f USING (accession_number) JOIN master.identifier i ON identifier_type = 'cik' AND value = cik JOIN master.company m USING (entity_id) WHERE m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY total DESC FETCH FIRST 20 ROWS ONLY
   description: What investment managers report holding each quarter on Form 13F.
   ai_context:
     instructions: |-
@@ -331,9 +331,9 @@ datasets:
       - 13F-HR/A can repeat the holdings it amends: say so with a total
       - An original holdings report is 13F-HR; 13F-HR/A amends one; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
       - A holding's security: JOIN master.thirteenf_holding_held_security s ON s.accession_number and s.holding_index, then master.security m ON m.entity_id = s.entity_id
-        - that view has no option flag or value: join silver.thirteenf_holding on the same accession_number and holding_index; options left out is put_call IS NULL
+        - that view has no option flag or value: join silver_shown.thirteenf_holding on the same accession_number and holding_index; options left out is put_call IS NULL
         - sum or count by s.entity_id and show m.name; never group by a name
-        - a manager's total and count of securities keep a holding with no security master (LEFT JOIN; group it by its own cusip, never show it); a list of securities holds mastered ones only
+        - a manager's total and count of securities keep a holding with no security master (LEFT JOIN; each such line counts as its own security); a list of securities holds mastered ones only
       - One accession_number can name several managers: group filings by it before summing value, under its lowest cik; count every cik when counting managers
       - Managers with holdings: count cik only of filings that have a row in thirteenf_holding
       - Shares owned: share_type = 'SH' and put_call empty; put_call filled is an option
@@ -342,7 +342,7 @@ datasets:
     - Which managers reported the most market value in a quarter?
 - name: fund_portfolios
   source: |-
-    SELECT m.name, SUM(currency_value) FROM silver.nport_holding JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC) n FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type = 'sec_series_id' AND value = series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
+    SELECT m.name, SUM(currency_value) FROM silver_shown.nport_holding JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC) n FROM silver.nport_fund_report WHERE as_of=DATE '2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type='sec_series_id' AND value=series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
   description: The holdings and size of registered funds, from Form N-PORT.
   ai_context:
     instructions: |-
