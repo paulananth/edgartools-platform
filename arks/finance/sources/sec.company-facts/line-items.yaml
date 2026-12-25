@@ -5,8 +5,8 @@
 # 04), arks/finance/skills/company-financials "Standard line items".
 #
 # The codes are RDM's `financial-line-items` (label, definition, period): its
-# periods are held equal to this file by company_line_item's refusals, its
-# crosswalk to the concepts below by a test. This file holds what a crosswalk cannot say: the try-order, the
+# periods are held equal to this file by company_line_item's refusals.
+# This file holds what a crosswalk cannot say: the try-order, the
 # flags and the computed fallbacks. Each list below is a table the build of
 # `company_line_item` reads as it is, one row a mapping naming only the
 # columns it uses.
@@ -35,7 +35,7 @@
 # line items are built and listed.
 # `split_places`: the decimal places of a figure put on the latest share basis
 # (a split ratio such as 3 does not divide evenly).
-version: line-items-2026-12-24.larger-total
+version: line-items-2026-12-24.ordinary-dividends
 # A line item whose chosen figure is smaller than another total of its list (an
 # unflagged concept: never an industry kind or a flagged figure) filed for the
 # same period, in the same unit, carries this flag for a steward;
@@ -172,6 +172,8 @@ entries:
   - {line_item: da, taxonomy: ifrs-full, position: 4, concept: DepreciationExpense, flag: excludes amortisation}
   - {line_item: dividends_paid, taxonomy: us-gaap, position: 1, concept: PaymentsOfDividendsCommonStock}
   - {line_item: dividends_paid, taxonomy: us-gaap, position: 2, concept: PaymentsOfDividends}
+  # Ordinary dividends alone (data-gaps 34): last, so it fills a year no other concept does.
+  - {line_item: dividends_paid, taxonomy: us-gaap, position: 3, concept: PaymentsOfOrdinaryDividends}
   - {line_item: dividends_paid, taxonomy: ifrs-full, position: 1, concept: DividendsPaidClassifiedAsFinancingActivities}
   - {line_item: dividends_paid, taxonomy: ifrs-full, position: 2, concept: DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities}
   - {line_item: dividends_paid, taxonomy: ifrs-full, position: 3, concept: DividendsPaid}
