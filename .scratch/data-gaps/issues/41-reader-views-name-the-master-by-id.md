@@ -55,6 +55,7 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] The service held 55 definitions its compile cut from our queries, competing with the metrics; apply removes them; test_definitions_the_service_cut_from_our_queries... failed first: no attribute mined (2026-12-25 16:07 ET)
 - [x] A full run missed two: the concentration rule matched "the 50 largest" funds, and a top ten's share dropped unnamed rows; both rules limited, context audit says to search the questions for a rule's words (2026-12-25 16:31 ET)
 - [x] Positions with no percentage sorted as the largest: 13 of 13 right answers skipped them, 6 of 8 wrong did not; the ranking rule says so (2026-12-25 16:44 ET)
+- [x] Two more misses: empty measures counted as having the ratio (both rules on empty figures merged into one); the debt of a named year taken as the largest of three (rule moved under "Every year") (2026-12-25 17:01 ET)
 - [ ] Ask the missed questions and the metric questions five times each on the final context, then one full run
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked

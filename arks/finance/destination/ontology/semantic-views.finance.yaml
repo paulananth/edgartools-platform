@@ -19,10 +19,11 @@ ai_context:
       - code: its label from the code set's reference view, e.g. reference.ref_iso_4217_currencies
     - Rows with no name
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
-      - count, total, percentage, median: keep them; join the master only to group by one of its fields
+      - count, total, percentage, median: keep unnamed rows; join the master only to group by one of its fields
       - a top ten's share of a total ranks every row, named or not: it shows no name
       - "where does it rank": count every row with the figure, named or not; a top-ten list filters names before LIMIT
-    - Ranking, the N largest inside each thing too: filter the figure IS NOT NULL first, since an empty one sorts as the largest
+    - A row whose figure is empty does not have that figure: filter it IS NOT NULL before counting, ranking or a median (the N largest inside each thing too)
+      - an empty one sorts as the largest, and COUNT(*) counts it
     - A ranked list leaves out a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
@@ -30,11 +31,11 @@ ai_context:
     - "Every year", "N years in a row": each asked year needs a figure that passes; a missing figure fails, the year before the first one too
       - count the passing years and require all N: an "all true" test skips an empty one and passes it
       - a total of parts is missing only when every part is
+      - a figure shown or ranked for one year is read from that year alone, never MAX or the latest of the years tested
     - "In each year", "in each of": one row per year or date, never one figure over them; a group's year too, when the figure is from another year
       - each figure asked has its own column
       - it does not ask that one company passes in every year
     - A total over years adds only the years asked; a year read only to compare is never added
-      - a figure shown for a year comes from that year alone, never the largest or latest of the years tested
     - A ranking shows the figure it ranks by
     - Round every figure the same way, in the query and the text: an amount to 2 decimals, a percent to 4, a fraction (0.25 = 25%) to 6; never fewer
       - a count is whole
@@ -603,7 +604,7 @@ datasets:
     instructions: |-
       - Measure: filter one measure, window_years and fiscal_year; never sum it
         - margin, return, debt ratio, growth: a fraction (0.25 = 25%); per-share: an amount in its currency
-      - Empty value: null_reason says why
+      - Empty measure_value: the row is still there, and null_reason says why
       - fiscal_year is not the year of period_end: a year ending January to May belongs to the year before
         - "fiscal year N": filter fiscal_year; "year ended on a date": filter period_end
         - one company's figure: show period_end
