@@ -56,7 +56,10 @@ ordinary (class letters not compared); the rest are a unit, warrant, fund or oth
 - [x] Ruling on the Form 4 Securities (operator, 2026-12-24: "yes, join the 124 and name the rest Company/symbol"): the 124
   whose company has exactly one other named Security, that one common stock, with a filed title saying common or ordinary,
   join it; every other one is named "Company/symbol" (2026-12-24 22:07 ET)
-- [ ] Form 4 Securities: join the 124 and name the rest, as ruled
+- [x] Form 4 Securities are named "Company/symbol" where no other source names them:
+  test_a_form_4_security_is_named_by_its_company_and_symbol, failed first (no name) (2026-12-24 23:32 ET)
+- [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
+- [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load
 - [ ] Reload N-CEN share classes, N-CEN funds and N-PORT funds by forced load, every loaded quarter (a fund record
   not reloaded still carries its LEI, and a fund with two stays in review); split the funds the LEI joined

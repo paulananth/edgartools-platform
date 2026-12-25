@@ -27,6 +27,25 @@ read:
             fields:
               accession_number: {context: {name: accession_number}}
               issuer_cik: {text: {path: issuer.issuerCik.$}}
+              # "Company/symbol" (data-gaps 29), both as the filing names them, the symbol as cleaned below; none
+              # without the company's name.
+              name:
+                choose:
+                  condition:
+                    equal:
+                      left: {text: {path: issuer.issuerName.$, default: ""}}
+                      right: {const: {value: ""}}
+                  then: {const: {value: ""}}
+                  else:
+                    concat:
+                    - {text: {path: issuer.issuerName.$, default: ""}}
+                    - {const: {value: /}}
+                    - text:
+                        path: issuer.issuerTradingSymbol.$
+                        default: ""
+                        transforms:
+                        - {case: upper}
+                        - {regex_replace: {pattern: '[^A-Z0-9]', with: ''}}
               symbol:
                 text:
                   path: issuer.issuerTradingSymbol.$

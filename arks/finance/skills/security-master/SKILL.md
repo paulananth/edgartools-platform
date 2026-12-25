@@ -93,8 +93,9 @@ CUSIPs, the old one with its last-seen date).
 - **Form 4** finds its Security by the issuer's trading symbol: the
   `security_symbols` target reads only each filing's issuer and symbol, and
   `form4-security-ticker` binds the symbol to the one Security OpenFIGI gave
-  that ticker to. None held waits unbound, several go to review, and it makes
-  nothing, so OpenFIGI is mastered first. The symbol is never an identifier of
+  that ticker to. Several go to review; none held makes one for the issuer and
+  symbol, so OpenFIGI is mastered first. Its name is "Company/symbol", which
+  stands only where no other source names the Security. The symbol is never an identifier of
   the Security it finds. A single-valued identifier that fails its shape refuses
   the whole record, so OpenFIGI's record rule leaves a bond's description in the
   ticker field empty instead.
