@@ -126,7 +126,7 @@ needs no writer of its own:
     is frozen, every string equal to the token is replaced by the run fact (text)
     or the sha256 of the run file's canonical content; a token the contract
     never carries is refused;
-  - `lookups`: `{<set>: {from, table, column, value_column, max_input_bytes,
+  - `lookups`: `{<set>: {from, table, column, value_column,
     max_input_rows}}`, a pair set read from the unit of `from` (an `{each:
     file}` step) with the same pair key, `{dir}/{base}`; a read with lookups
     is cut into groups or each file, one composed slot per document. `over:
