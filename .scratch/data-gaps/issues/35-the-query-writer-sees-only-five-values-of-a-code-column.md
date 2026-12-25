@@ -17,5 +17,5 @@ descriptions, expose every value, and make it a rule.
 - [ ] `basis` spells one note "amortisation" and "amortization" (line-items.yaml): one spelling, then derive again
 - [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload
 - [x] Saved queries: the rules reach the query writer whole, in the organization instruction; the query's SQL is cut at 500 characters (2026-12-24 19:19 ET; live instruction compared with the files)
-- [x] The five longer queries shortened, each returning the same 20 rows on the hosted store; a longer one is refused (2026-12-24 19:19 ET; its test failed first: did not raise)
+- [x] The five longer queries are within 500 characters and a longer one is refused (2026-12-24 19:22 ET; `test_a_model_that_cannot_be_read_whole_is_refused_by_name` failed first: did not raise; reviewed, reviewer: Standards, Spec, GoF)
 - [x] Learning → skill: auto-ontology, "Every value of a code column is shown" (2026-12-24 18:42 ET)

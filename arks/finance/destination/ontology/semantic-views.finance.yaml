@@ -342,7 +342,7 @@ datasets:
     - Which managers reported the most market value in a quarter?
 - name: fund_portfolios
   source: |-
-    SELECT m.name, SUM(currency_value) FROM silver.nport_holding JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) n FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type = 'sec_series_id' AND value = series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY 2 DESC
+    SELECT m.name, SUM(currency_value) FROM silver.nport_holding JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC) n FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type = 'sec_series_id' AND value = series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
   description: The holdings and size of registered funds, from Form N-PORT.
   ai_context:
     instructions: |-
@@ -356,7 +356,7 @@ datasets:
       - Net money into a fund: the three months' sales plus reinvestments less redemptions, an empty month as 0; redemptions are filed as positive amounts
       - balance is in its own unit: never sum across units
     examples:
-    - Which funds hold the most in each currency?
+    - Which funds hold the most in euros?
 - name: registered_funds
   source: >-
     SELECT m.name AS registrant, c.label AS country, r.total_series FROM silver.ncen_registrant r
