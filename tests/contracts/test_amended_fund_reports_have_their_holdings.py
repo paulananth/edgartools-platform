@@ -27,7 +27,8 @@ def loaded(source, monkeypatch):
 def deliveries(source, monkeypatch):
     monkeypatch.setattr(load_jobs, "captures", lambda: "captures")
     monkeypatch.setattr(load_jobs, "found", lambda captures, pattern: tuple(
-        (folder, {"revision": 2026122115535700000}) for folder in sorted(EARLIER | LATER | AGAIN) if Path(folder).match(pattern)))
+        (folder, {"revision": 2026122115535700000 + place}) for place, folder in enumerate(sorted(EARLIER | LATER | AGAIN))
+        if Path(folder).match(pattern)))
     step = {"name": source, "source": source, "capture_run": "run", "minutes": 1}
     return load_jobs.resolve_input(step, SOURCES)
 
