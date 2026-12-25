@@ -715,7 +715,7 @@ datasets:
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
       - the latest private fund filing is the highest filing_id, compared as a number
       - Any count by country, state or place: one place per fund, from its row with the highest filing_id
-        - a question counting a fund in each place it is reported: COUNT(DISTINCT fund_id) by place over all its rows
+        - a question counting a fund in each place it is reported: group all its rows by place, each fund_id once in each
         - a "state or country" place is COALESCE(NULLIF(state, ''), country), one column; never state and country as two places
       - A count of funds by type, Y/N fact or audit opinion: each fund_id once; fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
