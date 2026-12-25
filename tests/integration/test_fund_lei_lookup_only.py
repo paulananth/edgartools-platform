@@ -14,7 +14,7 @@ from bezalel.mdm import adapters
 from bezalel.rules import files
 from tests.support import source_chain as chain
 
-LEIS = ["ZZZZ00INVENTED000156", "ZZZZ00INVENTED000257"]
+LEIS = ["ZZZZ00INVENTED000156", "ZZZZ00INVENTED000253"]
 ACCESSION, CIK = "0000000117-26-000001", "0000000118"
 PUBLICATION = {"publication_key": "invented", "revision": 1, "artifact_sha256": "a" * 64, "member": "invented"}
 
