@@ -30,9 +30,18 @@ def test_a_rule_stated_in_two_places_is_found():
     assert audit.findings([], [model]) == ["stated twice: count each ward once"]
 
 
+def test_a_question_declared_twice_is_found():
+    questions = [{"question": "How many wards are full?"}, {"question": "How many wards  are full?"}]
+
+    assert audit.findings([], [], questions) == ["asked twice: how many wards are full?"]
+
+
 def test_the_declared_context_holds_each_fact_and_rule_once():
     sources = audit.sources_of(ROOT / "infra/catalog-sources.json")
     models = [yaml.safe_load(path.read_text()) for path in ROOT.glob("arks/*/destination/ontology/semantic-views.*.yaml")]
 
-    assert models
-    assert audit.findings(sources, models) == []
+    questions = [each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                 for each in yaml.safe_load(path.read_text())["ontology_questions"]]
+
+    assert models and questions
+    assert audit.findings(sources, models, questions) == []

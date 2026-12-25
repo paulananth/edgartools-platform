@@ -63,14 +63,22 @@ The instructions every question carries are token-efficient Markdown, numbered 1
 - A stored rule is not a shown rule: the service can cut descriptions short. Put what every answer keeps where it
   arrives whole ([lesson](../auto-ontology/SKILL.md#lessons)).
 
-## 5 Audit
+## 5 Questions are context
+
+The declared questions of an Ark are part of its context: each held once, in the Ark, and audited with the rest.
+
+- Each passes the usefulness test ([business-question-designer](../business-question-designer/SKILL.md#is-the-question-worth-asking)).
+- **A graded question's answer is never shown to the service.** A question it has been shown with its query no longer
+  measures anything: take it out of the graded set.
+
+## 6 Audit
 
 ```sh
 uv run --no-project --with pyyaml python <this skill's folder>/scripts/context_audit.py \
-  --sources <catalog sources JSON> --views <semantic views yaml> [--views ...]
+  --sources <catalog sources JSON> --views <semantic views yaml> [--views ...] --questions <question yaml>
 ```
 
-It fails on a view that repeats a table the reader reads and on a rule line stated twice; a test runs it on the declared
+It fails on a view that repeats a table the reader reads, a rule line stated twice and a question declared twice; a test runs it on the declared
 context. Judge the rest by hand, in this order, and report each finding with its two places:
 
 1. A fact readable in two places (section 1).

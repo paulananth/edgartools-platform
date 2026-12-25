@@ -29,6 +29,9 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] A fact in one place only (operator: "one fact cannot have two copies"): the latest fund views removed, "one row per fund" is a definition (test_the_declared_context_holds_each_fact_and_rule_once, failed first: the two views repeat their tables) (2026-12-25 11:17 ET)
 - [x] The context-building rules live in the `context-audit` skill; semantic-views and answer-accuracy link to it (2026-12-25 11:17 ET)
 - [ ] Hosted: readers reprovisioned (drops the views), AutoOntology holds them no more, rules applied
+- [x] Questions tested for value; 30 with none cut, 214 to 184 (operator: "still have 150 - 200 questions"); questions audited as ark context (test_a_question_declared_twice_is_found, failed first: TypeError) (2026-12-25 11:21 ET)
+- [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
+- [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
 - [ ] A join on `series_id` AutoOntology inferred on the latest fund view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
