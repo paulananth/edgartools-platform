@@ -6,9 +6,55 @@ Found grading AutoOntology (2026-12-24): a ranking that keeps named records only
 store, private fund filings of March 31, 2026: 115 of 9,449 reporting advisers' Company records have an empty name. At
 least one registered fund with a large securities loan value has no name on its fund record.
 
+## Counts
+
+Read on the hosted store as the catalog reader, 2026-12-24, through the master views.
+
+| Entity type | Records | No name | Where the unnamed ones are |
+|---|---|---|---|
+| Company | 2,969,677 | 174 | all held in review |
+| Fund | 138,887 | 96 | all held in review |
+| Security | 458,916 | 27,240 | 27,239 accepted, 1 in review |
+| Person | 55,561 | 0 | |
+
+## Causes
+
+A record held in review publishes no field, so it has no name.
+
+- **Company, 174:** each carries a Form ADV filing, the cause ticket 13 fixed in the rules. Ticket 13's hosted
+  reload of Form ADV is still open.
+- **Fund, 96:** each holds two identifiers of one kind: 62 hold two series ids and one LEI, 30 one series id and two
+  LEIs, 4 two of each. The reading lends an LEI as a matching identifier when it is one to one within one quarterly
+  delivery; across deliveries it is not. 14,815 series in the captured reports: 108 ever file two or more LEIs, and
+  104 LEIs are ever filed by two or more series.
+- **Security, 25,698:** made from a Form N-CEN share class. The filed class name is published as the title of class
+  and no source states a name.
+- **Security, 1,539:** made from a Form 4 symbol no Security held. The record reads the issuer and symbol only, so
+  no title and no name. 2 more come from OpenFIGI, cause not read.
+
+## Rulings (operator, 2026-12-24)
+
+- Fund LEI: "Series id only (Recommended)". The series id alone joins a Fund; a series' LEI is kept for lookup.
+- Share class name: "Fund name + class (Recommended)". "fund/class", both as filed; a class name that holds the
+  fund's name stands alone.
+
+## Form 4 Securities: matching check
+
+Read on the hosted store, 2026-12-24; nothing merged. Of 1,539, 1,470 have a company by its CIK and 69 none. No
+other Security holds any of their symbols. Of the 1,470, the company has no other named Security for 1,050, one for
+307 and two or more for 113. Of the 307, 124 are a common stock where the filing's share title says common or
+ordinary (class letters not compared); the rest are a unit, warrant, fund or other type, or file no share title.
+
 ## Checklist
 
-- [ ] Count records with no name by entity type and source
-- [ ] Find why the name the source files does not reach the record
-- [ ] Fix it at the source rule, and reload the records it reaches
+- [x] Count records with no name by entity type and source: the table and causes above, hosted store (2026-12-24 20:45 ET)
+- [x] Find why a Company, Fund or share class record has no name: the causes above (2026-12-24 20:45 ET)
+- [x] Fund: the series id alone joins; the LEI is lookup only: test_a_fund_record_is_identified_by_its_series_id_alone, failed on main (2026-12-24 21:33 ET)
+- [x] Share classes are named "fund/class": test_a_share_class_is_named_by_its_fund_and_class (2026-12-24 21:33 ET)
+- [ ] The cause for the 2 OpenFIGI Securities
+- [ ] Company: Form ADV reloaded on the hosted store (ticket 13)
+- [ ] Form 4 Securities: which Security they are, and the name they take (needs a ruling)
+- [ ] Deploy the image with the engine's `contains` test before the share classes load
+- [ ] Reload N-CEN share classes, N-CEN funds and N-PORT funds by forced load, every loaded quarter (a fund record
+  not reloaded still carries its LEI, and a fund with two stays in review); split the funds the LEI joined
 - [ ] Learning → skill

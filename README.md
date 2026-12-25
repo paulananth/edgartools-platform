@@ -58,7 +58,7 @@ and 13F filings) declares none.
 | [SEC 13F information tables](arks/finance/sources/sec.thirteenf.securities/source.yaml) | Security evidence keyed by CUSIP, keeping the filed issuer name and security title. |
 | [SEC N-PORT registrants](arks/finance/sources/sec.nport.registrant/source.yaml) | Filing registrants mapped to Company by CIK, retaining the latest filing's name and address together. |
 | [SEC N-PORT securities](arks/finance/sources/sec.nport.security/source.yaml) | Security evidence through separate CUSIP and ISIN-only Dataset Contracts. |
-| [SEC N-PORT fund series](arks/finance/sources/sec.nport.fund/source.yaml) | Fund Structure evidence by SEC series ID and eligible LEI, keeping the registrant CIK as a lookup reference. |
+| [SEC N-PORT fund series](arks/finance/sources/sec.nport.fund/source.yaml) | Fund Structure evidence by SEC series ID, keeping the series LEI and the registrant CIK as lookup references. |
 | [SEC N-CEN](arks/finance/sources/sec.ncen.fund/source.yaml) (registrant, fund, adviser, class, director and compliance officer sources) | Fund series, registrants, advisers, share classes and officers reported on Form N-CEN; each source is its own folder. |
 | [IAPD Form ADV funds](arks/finance/sources/iapd.adv.fund/source.yaml) | Private funds an adviser reports. |
 | Silver-only sources: [company facts](arks/finance/sources/sec.company-facts), [filings](arks/finance/sources/sec.filing), [IPOs](arks/finance/sources/sec.ipo), [prospectuses](arks/finance/sources/sec.prospectus), [registrations](arks/finance/sources/sec.registration), [13F filings](arks/finance/sources/sec.thirteenf.filings) | Source-shaped silver tables; they master nothing. |

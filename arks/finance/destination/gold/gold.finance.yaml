@@ -74,7 +74,7 @@ objects:
 - name: dim_fund_structure
   kind: dimension
   master_kind: fund_structure
-  identifiers: [sec_series_id, lei]
+  identifiers: [sec_series_id]
   requirement: silver_spec
   grain: one row per canonical fund master, plus the unknown and not-applicable members
 
