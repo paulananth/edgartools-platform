@@ -49,7 +49,7 @@ ordinary (class letters not compared); the rest are a unit, warrant, fund or oth
 
 - [x] Count records with no name by entity type and source: the table and causes above, hosted store (2026-12-24 20:45 ET)
 - [x] Find why a Company, Fund or share class record has no name: the causes above (2026-12-24 20:45 ET)
-- [x] Fund: the series id alone joins; the LEI is lookup only: test_two_series_that_file_one_lei_keep_their_own_identity, failed on main (2026-12-24 21:33 ET)
+- [x] Fund: the series id alone joins; the LEI is lookup only: test_a_fund_record_is_identified_by_its_series_id_alone, failed on main (2026-12-24 21:33 ET)
 - [x] Share classes are named "fund/class": test_a_share_class_is_named_by_its_fund_and_class (2026-12-24 21:33 ET)
 - [ ] The cause for the 2 OpenFIGI Securities
 - [ ] Company: Form ADV reloaded on the hosted store (ticket 13)
