@@ -434,21 +434,21 @@ datasets:
       group_labels:
       - fund_portfolios
   - name: share of net assets in short positions
-    description: Percent of net assets sold short, a positive figure. Group by series_id. Add the positions of one fund only, never across funds.
+    description: Percent of net assets sold short, a positive figure. The latest report of each fund. Group by series_id. Add the positions of one fund only, never across funds.
     expression:
       sql: -SUM(percentage) FILTER (WHERE payoff_profile = 'Short')
     extended_metadata:
       group_labels:
       - fund_portfolios
   - name: share of net assets at fair value level 3
-    description: Percent of net assets in hard-to-value holdings. Group by series_id. Add the positions of one fund only, never across funds.
+    description: Percent of net assets in hard-to-value holdings. The latest report of each fund. Group by series_id. Add the positions of one fund only, never across funds.
     expression:
       sql: SUM(percentage) FILTER (WHERE fair_value_level = '3')
     extended_metadata:
       group_labels:
       - fund_portfolios
   - name: total holding value
-    description: Value of the holdings. Filter one as_of and one currency_code. Add across holders, never across dates.
+    description: Value of the holdings, the latest report of each fund. Filter one as_of and one currency_code. Add across holders, never across dates.
     expression:
       sql: SUM(currency_value)
     extended_metadata:
@@ -713,9 +713,8 @@ datasets:
       - silver.private_fund_report has a row per filing and fund: on it, count each fund_id once, in a share's numerator and denominator too
       - A fund's country is the country column of its report, never its adviser's
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
-      - the latest private fund filing is the highest filing_id, compared as a number
-      - Any count by country, state or place: one place per fund, from its row with the highest filing_id
-        - a question counting a fund in each place it is reported: group all its rows by place, each fund_id once in each
+      - Counting funds by country, state or place: group every row of the published date by place, each fund_id once in each place
+        - only a question that says "latest filing" takes one row per fund: the highest filing_id, compared as a number
         - a "state or country" place is COALESCE(NULLIF(state, ''), country), one column; never state and country as two places
       - A count of funds by type, Y/N fact or audit opinion: each fund_id once; fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
@@ -752,8 +751,8 @@ datasets:
       - stage (draft = confidential, filed = first public registration): {silver.ipo_filing.stage}
       - A company offering as a foreign company registers on form F-1: go by the form of its first public filing, never by where it is incorporated
         - first public filing: earliest of stage filed, never a draft
-        - first priced in a year: take each cik's earliest priced filing, then filter the year
-        - priced after filing publicly: only a pricing dated on or after that first public filing counts
+        - first filing or first pricing "in a year": take each cik's earliest over all years, then filter the year
+        - a share of filers that priced counts only a pricing dated on or after the first public filing
       - Shares underwriters agreed to buy add up within one filing
     examples:
     - Which companies filed to go public, most recent first?
