@@ -1278,9 +1278,9 @@ ontology_questions:
 
 - view: insider_ownership
   question: >-
-    How many shares did insiders buy and sell on the open market in each quarter of 2026, up to September? Add trades up as filed, even where two owners report the same one.
+    How many shares did insiders buy and sell on the open market in each quarter of 2026, up to September? Show each quarter by its first day. Add trades up as filed, even where two owners report the same one.
   sql: >-
-    SELECT EXTRACT(QUARTER FROM p.transaction_date) AS quarter, SUM(CASE WHEN p.transaction_code = 'P' THEN p.transaction_shares END), SUM(CASE WHEN p.transaction_code = 'S' THEN p.transaction_shares END) FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-09-30' GROUP BY 1 ORDER BY 1
+    SELECT CAST(DATE_TRUNC('quarter', p.transaction_date) AS DATE) AS quarter, SUM(CASE WHEN p.transaction_code = 'P' THEN p.transaction_shares END), SUM(CASE WHEN p.transaction_code = 'S' THEN p.transaction_shares END) FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-09-30' GROUP BY 1 ORDER BY 1
 
 - view: insider_ownership
   question: >-
@@ -1536,7 +1536,7 @@ ontology_questions:
 
 - view: registered_funds
   question: >-
-    In each filing quarter from October 2025 to September 2026, how many fund companies filed a yearly report, and how many of them noted a material weakness?
+    In each filing quarter from October 2025 to September 2026, how many fund companies filed a yearly report, and how many of them noted a material weakness? Show each quarter by its last day.
   sql: >-
     SELECT CAST(period AS DATE), COUNT(DISTINCT cik), COUNT(DISTINCT cik) FILTER (WHERE is_material_weakness_noted = 'Y') FROM silver.ncen_registrant WHERE period BETWEEN '2025-12-31' AND '2026-09-30T23' GROUP BY period ORDER BY period
 
@@ -1566,7 +1566,7 @@ ontology_questions:
 
 - view: registered_funds
   question: >-
-    How many registered funds filed their first yearly report, in each filing quarter from October 2025 to September 2026? A fund counts in every quarter in which it filed a report marked as its first.
+    How many registered funds filed their first yearly report, in each filing quarter from October 2025 to September 2026? A fund counts in every quarter in which it filed a report marked as its first. Show each quarter by its last day.
   sql: >-
     SELECT CAST(period AS DATE), COUNT(*) FROM (SELECT DISTINCT f.period, g.cik, f.series_id FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.is_first_filing = 'Y' AND f.period BETWEEN '2025-12-31' AND '2026-09-30T23') x GROUP BY period ORDER BY period
 

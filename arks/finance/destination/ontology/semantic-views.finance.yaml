@@ -17,7 +17,7 @@ ai_context:
     - Rows with no name
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
-      - a place in a ranking: work it out over every row that has the figure, named or not; filter names only from what is then listed
+      - a rank number asked for one thing ("where does it rank"): count over every row that has the figure, named or not; a top-ten list still filters names before LIMIT
     - Ranking: leave out rows with no figure; group by the thing's own key (cik, series_id, entity_id), never by its name
       - order by the asked figure first; the key comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
@@ -28,12 +28,18 @@ ai_context:
       - each figure asked has its own column
       - it does not ask that one company passes in every year
     - A total over years adds only the years asked; a year read only to compare is never added
+      - a figure shown for a year comes from that year alone, never the largest or latest of the years tested
+    - A ranking shows the figure it ranks by
+    - Several named figures about one population ("only, only and both"; "A, B and other funds") go in one row, a column each; "by each" stays one row each
     - Adding parts of one total (buybacks and dividends paid): a part not filed counts as 0, in the sum and in every test; this wins over "a missing figure fails"
     - A loss or a fall the question names is given as a positive number: turn the negative result round; money lost by a company or a fund too
       - net income or net flow keeps its sign only when asked by that name, or when the question asks for a negative figure
       - filed amounts are added as filed: never through ABS
     - Never type a list of filing numbers or other keys into a query: select the filings by their form and date
-    - A period with no rows held: say none is held, and give no figure
+    - A period with no rows held: it gets no row in the result, never a 0 or an empty one; say in words that none is held
+      - a question only about such a period gets no query: answer that it is not held
+    - "Without", "never", "no ...": keep those that file nothing (NOT EXISTS a figure above 0), never only those that file 0
+    - A count of things by a field one thing can report twice: take one row per thing first, then group, unless the question says it counts in each
     - Codes a column holds (all of them)
       - company_line_item.line_item: assets, liabilities, current_assets, current_liabilities, cash, total_debt, book_value, revenue, gross_profit, operating_income, pretax_income, income_tax, interest_expense, net_income, ocf (operating cash flow), capex, da (depreciation and amortisation), buybacks, dividends_paid, dps (dividends per share), eps_diluted, diluted_shares, shares_outstanding
       - company_line_item.basis: cash only, continuing operations, cover-page date, excludes amortization, excludes amortisation (the same note), includes impairment, includes intangibles and other assets, includes leases, includes NCI, includes other finance costs, includes restricted cash, includes software and intangibles, larger total filed, revenue quality check
@@ -350,6 +356,7 @@ datasets:
       - Filter one as_of before summing
       - Amended reports repeat a fund: per series_id take the latest filed, then highest accession_number, before counting, summing or ranking
         - join holdings on that accession_number
+      - a short position's percentage is negative: the largest short share is the most negative sum, shown positive; leave out funds with none
       - Share of net assets: sum percentage, already in percent (5 = 5%)
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
@@ -367,11 +374,14 @@ datasets:
     instructions: |-
       - Each row is one yearly report
         - "filed in": period, on every silver.ncen_ table: filter the table being counted; the filing quarter as text, '2025-12-31T00:00:00+00:00' = October to December 2025
+        - show a filing quarter as its period, never a truncated filing_date
         - "year ended": silver.ncen_filing.report_ending_period, a date
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number; never build it from fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
-      - N-CEN/A repeats its funds: count a fund once per cik and series_id, from the latest silver.ncen_filing.filing_date
+      - N-CEN/A repeats its funds: a fund is one cik and series_id, taken from the latest silver.ncen_filing.filing_date
         - series_id can be empty: partition by cik and series_id together, never series_id alone
+        - to count funds: SELECT DISTINCT cik, series_id, then COUNT(*), keeping an empty series_id; never count fund_id
+      - A fund company's reports for different year ends are separate reports: it noted something in a quarter when the latest report of any of its year ends says so
       - What a fund is: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a row in a detail table such as ncen_fund_etf; an exchange-traded fund is is_etf, not is_etmf
       - fund_id is a row's key, not a fund's identifier
       - Average net assets: monthly_avg_net_assets; money market fund: daily_avg_net_assets
@@ -398,6 +408,8 @@ datasets:
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
       - silver.private_fund_report has a row per filing and fund: count funds as COUNT(DISTINCT fund_id), in a share's numerator and denominator too
       - A fund's country is silver.private_fund_report.country
+      - that one row for a fund reported several times is its filing with the highest filing_id, as a number
+      - published is each month's last day already: filter a range, never a day number
       - Custody dollars are per adviser and custodian
     examples:
     - Which advisers report the most private fund assets?
@@ -413,6 +425,8 @@ datasets:
         - sum shares for one code at a time
       - Shares owned after a line is a balance: never sum over time
       - A filing can name several owners: joining owners repeats positions
+      - open-market buying and selling is of the security itself: line_table = 'non_derivative_transaction'
+      - the company of a trade is silver.insider_position.issuer_cik; silver.company_filing also lists the filing under each owner's cik
       - Filings are incomplete: give the count by month, and say so when a month holds far fewer
     examples:
     - Which issuers had the most shares bought by insiders?
@@ -428,6 +442,7 @@ datasets:
       - A company offering as a foreign company registers on form F-1: go by the form of its first public filing, never by where it is incorporated
         - first public filing: earliest of stage filed, never a draft
         - first priced in a year: take each cik's earliest priced filing, then filter the year
+        - priced after filing publicly: only a pricing dated on or after that first public filing counts
       - Shares underwriters agreed to buy add up within one filing
     examples:
     - Which companies filed to go public, most recent first?
