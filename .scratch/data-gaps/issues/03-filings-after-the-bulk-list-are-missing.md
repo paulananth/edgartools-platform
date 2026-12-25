@@ -21,7 +21,8 @@ The filing list comes from one bulk capture taken in mid 2026 and a few daily fo
 
 ## Checklist
 
-- [ ] The operator's word on the provider requests: one new bulk submissions file, or the missing days one by one; the bulk file is one request and recommended
+- [x] The operator's word on the provider requests: one bulk submissions file and one bulk company facts file ("yes"); both downloaded once, sizes as the SEC stated them (2026-12-25 18:15 ET)
+- [x] A downloaded bulk file is captured as a `named` folder that every company source loads (`test_a_bulk_file_is_captured_as_a_named_folder.py` failed first: `--zip` unknown, and five sources left the named folder out) (2026-12-25 18:15 ET)
 - [ ] Captured to the capture place and loaded
 - [ ] August and November 2026 quarterly reports are within a tenth of 2025's, or the difference is explained
 - [ ] The daily capture runs on [its schedule](../../source-parity/issues/33-capture-schedule-on-the-mac.md), so the hole does not return; [13F filing history](../../source-parity/issues/25-sec-thirteenf-filing-history.md) is the same gap before mid 2026
