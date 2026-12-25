@@ -87,3 +87,22 @@ def test_a_declared_code_set_or_dataset_that_is_missing_still_fails():
     assert graded(reference={"codes": 0, "code_sets": 2})["REFERENCE"] is False
     assert graded(reference={"silver_tables": 3, "specs": 4})["REFERENCE"] is False
     assert graded(registered={"datasets": 0, "declared_datasets": 3})["REGISTERED"] is False
+
+
+def test_a_hosted_store_behind_this_commit_is_not_ready():
+    facts = {"loader": None, "reference": None, "logins": {}, "state": None, "registered": None, "loads_running": 0,
+             "loader_sessions": 0, "account": "x", "mirror": "x",
+             "commit": {"rules_deployed": False, "other_specs": ["holding"]}}
+    grade = next(r for r in readiness.evaluate(facts) if r["id"] == "COMMIT")
+    assert grade["ok"] is False and grade["evidence"] == {"rules_deployed": False, "other_specs": ["holding"]}
+    held = {**facts, "commit": {"rules_deployed": True, "other_specs": []}}
+    assert next(r for r in readiness.evaluate(held) if r["id"] == "COMMIT")["ok"] is True
+    unread = next(r for r in readiness.evaluate({**facts, "commit": None}) if r["id"] == "COMMIT")
+    assert unread["ok"] is False
+    assert "COMMIT" not in {r["id"] for r in readiness.evaluate(facts, hosted=False)}  # a disposable store deploys as it is made
+
+
+def test_a_clear_preflight_does_not_ask_for_this_commit_since_the_clear_can_be_what_brings_it():
+    facts = {"loader": None, "reference": None, "logins": {}, "state": None, "registered": None, "loads_running": 0,
+             "loader_sessions": 0, "account": "x", "mirror": "not asked", "commit": "not asked"}
+    assert "COMMIT" not in {r["id"] for r in readiness.evaluate(facts, include_mirror=False)}

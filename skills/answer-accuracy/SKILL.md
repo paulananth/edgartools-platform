@@ -24,6 +24,11 @@ from [business-question-designer](../business-question-designer/SKILL.md); refus
   figure that moves or a query that times out reads as a wrong answer. Stop what shares the machine and is not needed.
 - A question reworded or an expected query corrected since the last run is no gain of the model's: count those apart.
 
+## Data first
+
+A count the service gets from a gap in the store grades the gap, not the service. Fix the open data tickets the question set
+reads before the next grading run ([data-gap-audit](../data-gap-audit/SKILL.md) finds and tickets them).
+
 ## Trace every miss
 
 Set the expected rows, the answer's rows and its query side by side, read its words, which often say which reading it took, and
