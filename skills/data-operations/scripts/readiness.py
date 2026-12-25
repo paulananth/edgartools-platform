@@ -123,10 +123,10 @@ def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = F
     if hosted:  # the loader's role hardening, its Snowflake account and the mirror exist only on the hosted deployment
         results.insert(0, check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
                                 None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}))
+        results.append(check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}))
+    if hosted and include_mirror:  # a clear's preflight asks neither: the clear can be what brings the store to this commit
         held = facts.get("commit")
         results.append(check("COMMIT", held is not None and held["rules_deployed"] and not held["other_specs"], held))
-        results.append(check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}))
-    if hosted and include_mirror:
         results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
     if include_gold:
         results.append(check("GOLD", facts["gold"] == "built", {"gold": facts["gold"]}))
@@ -443,7 +443,7 @@ def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = Fa
             "loads_running": loads_running(), "loader_sessions": sessions,
             "logins": login_facts(stores, hosted), "state": state_facts(env),
             "registered": registration_facts(reader, env),
-            "commit": commit_facts(env) if hosted else "not asked",
+            "commit": commit_facts(env) if hosted and include_mirror else "not asked",
             "account": worker_account_fact(env) if hosted else "not asked",
             "mirror": mirror_fact() if hosted and include_mirror else "not asked",
             "gold": gold_fact() if include_gold else "not asked"}
@@ -475,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.progress_run_id:
         from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
-        total = len(CHECKS) - (4 if args.disposable else int(preflight)) + int(args.gold and not preflight)
+        total = len(CHECKS) - (4 if args.disposable else 2 * preflight) + int(args.gold and not preflight)
         set_step_total(args.progress_run_id, args.progress_step, total, stores)
         set_step_state(args.progress_run_id, args.progress_step, "running", stores)
     sys.path.insert(0, str(HERE))

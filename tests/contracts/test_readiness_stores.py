@@ -100,3 +100,9 @@ def test_a_hosted_store_behind_this_commit_is_not_ready():
     unread = next(r for r in readiness.evaluate({**facts, "commit": None}) if r["id"] == "COMMIT")
     assert unread["ok"] is False
     assert "COMMIT" not in {r["id"] for r in readiness.evaluate(facts, hosted=False)}  # a disposable store deploys as it is made
+
+
+def test_a_clear_preflight_does_not_ask_for_this_commit_since_the_clear_can_be_what_brings_it():
+    facts = {"loader": None, "reference": None, "logins": {}, "state": None, "registered": None, "loads_running": 0,
+             "loader_sessions": 0, "account": "x", "mirror": "not asked", "commit": "not asked"}
+    assert "COMMIT" not in {r["id"] for r in readiness.evaluate(facts, include_mirror=False)}
