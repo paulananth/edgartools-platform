@@ -61,9 +61,6 @@ The operator has authorized stored-value sampling and NVIDIA inference for
 these stores. Apply that standing authorization on subsequent syncs.
 Keep generated concepts as proposals until reviewed.
 
-A table that repeats a thing for each filing of it, such as an amended yearly report, is also shown as a `latest` view
-(`infra/catalog-sources.json`): one row each, from the latest filing, so a query never picks the report itself.
-
 Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names, the withheld tables excepted
 (a local test store without TLS needs `--plain-loopback`), granted table by table, never a schema-wide or future-table grant. The provisioning
 command proves the effective grants against the stores' relations. A reader file left by an earlier deployment that names another instance is set aside, kept, not adopted. A missing reader is provisioned by

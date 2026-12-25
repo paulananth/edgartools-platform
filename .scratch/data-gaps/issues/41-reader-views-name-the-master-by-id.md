@@ -1,4 +1,4 @@
-# Reader views name the master by id
+# One definition per fact for the question service, graded to 99%
 
 Status: open
 
@@ -6,29 +6,33 @@ A query reached a fund's or company's master through the identifier list. The op
 reference the master data"; the chosen way is the ids as columns of the reader's views, looked up when the view is
 read, so no master id is stored on a silver row.
 
+The operator then ruled "one fact cannot have two copies": the views that carried the ids repeated their tables and are
+removed, so a query reaches a master through the identifier list. The parts struck through below are withdrawn by that
+ruling.
+
 The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 
 ## Parts
 
-- [x] `latest` views carry their master ids; a private fund view, one row per fund, fund type and month (tests in
-  `test_autoontology_reader.py`, 12 passed) (2026-12-25 08:59 ET)
-- [x] Rules point at them, with one line each for three other misses of that run (2026-12-25 08:59 ET)
+- [ ] ~~`latest` views carry their master ids; a private fund view, one row per fund, fund type and month (tests in
+  `test_autoontology_reader.py`, 12 passed) (2026-12-25 08:59 ET)~~ withdrawn: one fact, one copy
+- [ ] ~~Rules point at them, with one line each for three other misses of that run (2026-12-25 08:59 ET)~~ withdrawn: one fact, one copy
 - [x] Contradictions removed from the rules, one metric and two worked queries (the registrant query listed 20 rows
   for 12 registrants), long rules shortened; contract tests 1049 passed (2026-12-25 09:26 ET)
 - [x] The writing rule for token-efficient, non-contradicting instructions is in the semantic-views skill (2026-12-25 09:26 ET)
-- [x] The views on the hosted store, imported by AutoOntology, rules applied and confirmed by export (2026-12-25 09:51 ET)
+- [ ] ~~The views on the hosted store, imported by AutoOntology, rules applied and confirmed by export (2026-12-25 09:51 ET)~~ withdrawn: one fact, one copy
 - [x] The registered fund, private fund and missed questions asked again: 39 of 47; five that the 208 run had right
   were wrong (2026-12-25 09:51 ET)
 - [x] Causes fixed: a latest view's columns take their tables' definitions; the private fund view keeps one row per
   fund type and a yes spelled 'Yes'; a holding's percentage and the two `position` columns say what they are; rules
   for counting yearly-report funds, detail tables and owner joins (failed first: `test_a_latest_view_takes_the_definitions_of_the_tables_it_shows`, `overlay` took no views;
   `test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_by_id`, it showed `No` where a filing said `Yes`) (2026-12-25 09:51 ET)
-- [ ] Specs registered, readers reprovisioned, feed and rules applied, confirmed by export
+- [ ] ~~Specs registered, readers reprovisioned, feed and rules applied, confirmed by export~~ withdrawn: one fact, one copy
 - [x] A run stops at its first miss: `--stop-at-wrong` (test_a_run_told_to_stop_asks_nothing_after_the_first_miss, failed first: TypeError, unexpected keyword) (2026-12-25 11:17 ET)
-- [ ] Median securities counted from the matched-holdings view (102 for 100, measured both ways): rule names the trap; apply and ask again
+- [x] Median securities counted from the matched-holdings view (102 for 100, measured both ways): rule names the trap; apply and ask again; asked again, right (2026-12-25 14:32 ET)
 - [x] A fact in one place only (operator: "one fact cannot have two copies"): the latest fund views removed, "one row per fund" is a definition (test_the_declared_context_holds_each_fact_and_rule_once, failed first: the two views repeat their tables) (2026-12-25 11:17 ET)
 - [x] The context-building rules live in the `context-audit` skill; semantic-views and answer-accuracy link to it (2026-12-25 11:17 ET)
-- [ ] Hosted: readers reprovisioned (drops the views), AutoOntology holds them no more, rules applied
+- [x] Hosted: readers reprovisioned (drops the views), AutoOntology holds them no more, rules applied (verifier: 0 left over) (2026-12-25 14:32 ET)
 - [x] Questions tested for value; 30 with none cut, 214 to 184 (operator: "still have 150 - 200 questions"); questions audited as ark context (test_a_question_declared_twice_is_found, failed first: TypeError) (2026-12-25 11:21 ET)
 - [x] True data only, a rule every task reads (CLAUDE.md, operator's words) (2026-12-25 11:28 ET)
 - [x] The service's instructions say it too: no figure or name the query did not return (applied) (2026-12-25 11:47 ET)
@@ -38,11 +42,14 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] Context audit, one definition and no typed values: code lists read from the store (one typed list was wrong, one stale); bare terms qualified; test_a_term_defined_twice_is_found_and_a_qualified_one_is_not and test_a_rule_that_names_a_code_column... failed first (2026-12-25 13:26 ET)
 - [x] A refusal saying data "is not held" graded right (failed first: 'no answer' == 'right') (2026-12-25 13:26 ET)
 - [x] A question about a period still to come was once answered from the catalog's descriptions; the rule now says the whole answer (2026-12-25 13:34 ET)
-- [x] A run stopped after 62 right: margins rounded to two decimals in the query; the query now returns figures as computed (2026-12-25 13:52 ET)
+- [x] A run stopped after 62 right: margins rounded to two decimals in the query; the query now returns figures as computed (2026-12-25 13:52 ET); replaced by the one rounding below
 - [x] One rounding for every figure (operator: "2 for amount 4 or 6 for %"): amount 2, percent 4, fraction 6 (2026-12-25 13:59 ET)
+- [x] Three reviews of PR 3031 (risky-reviewer): a rule naming two removed columns, a dead copy check, a lost docstring, typed lists, overlong lines, a stale skill line, one rule shaped on a question: fixed (2026-12-25 14:32 ET)
+- [x] "Monthly average" and "daily average" take that column alone: two rules had collided in a run (2026-12-25 14:32 ET)
+- [x] A run asks first what earlier runs missed (operator: "start from failed question"); test_questions_missed_before_are_asked_first_and_kept_in_their_place failed first: no attribute missed_before (2026-12-25 14:32 ET)
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
-- [ ] A join on `series_id` AutoOntology inferred on the latest fund view
+- [ ] ~~A join on `series_id` AutoOntology inferred on the latest fund view~~ gone with that view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
-- [ ] `Learning → skill`: semantic-views, "Write the instructions as a numbered list"
+- [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)

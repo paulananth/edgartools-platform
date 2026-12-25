@@ -200,6 +200,24 @@ def test_a_run_in_progress_shows_the_answered_questions_and_those_still_waiting(
     assert [each["question"] for each in done] == ["How many wards?", "How many beds?"]
 
 
+def test_questions_missed_before_are_asked_first_and_kept_in_their_place(monkeypatch, tmp_path):
+    questions = [{"question": words, "view": "wards"} for words in ("How many wards?", "How many beds?", "How many doors?")]
+    (tmp_path / "answers-1.json").write_text(json.dumps([
+        {"question": "How many doors?", "verdict": "wrong"}, {"question": "How many wards?", "verdict": "waiting"}]))
+    asked = []
+
+    def graded(engine, site, refused, question):
+        asked.append(question["question"])
+        return {"question": question["question"], "verdict": "right"}
+
+    monkeypatch.setattr(asking, "graded", graded)
+
+    done = asking.graded_all(None, None, None, questions, 1, lambda results: None, first=asking.missed_before(tmp_path))
+
+    assert asked == ["How many doors?", "How many wards?", "How many beds?"]
+    assert [each["question"] for each in done] == ["How many wards?", "How many beds?", "How many doors?"]
+
+
 def test_a_run_told_to_stop_asks_nothing_after_the_first_miss(monkeypatch):
     questions = [{"question": words, "view": "wards"} for words in ("How many wards?", "How many beds?", "How many doors?")]
     verdicts = {"How many wards?": "right", "How many beds?": "wrong", "How many doors?": "right"}

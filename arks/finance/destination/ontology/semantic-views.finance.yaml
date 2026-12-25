@@ -11,10 +11,11 @@ ai_context:
     - Give only figures and names the query returned: never fill one in, estimate one or recall one from memory
     - Show names, never a series_id, fund_id, entity_id or other identifier in their place; never show a CUSIP
       - names: master.company (companies and advisers), master.fund_structure, master.security, master.person, one row per entity_id
-      - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id; private fund: 'pfid' = fund_id), value = key; master on entity_id
+      - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id; private fund: 'pfid' = fund_id), value = key
+      - no entity id: after that join, the master on entity_id
       - never join on a CUSIP value: masked
       - by filing: master.cross_reference b ON b.source_code and b.source_key give b.entity_id
-      - fund name: master of fund_entity_id or series_id; never company_entity_id or cik (= its trust), never fund_name or series_name
+      - fund name: master of series_id ('sec_series_id'); never the master of cik (= its trust), never fund_name or series_name
       - code: its label from the code set's reference view, e.g. reference.ref_iso_4217_currencies
     - Rows with no name
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
@@ -181,7 +182,7 @@ datasets:
       group_labels:
       - registered_funds
   - name: median average net assets
-    description: The middle monthly average net assets of the funds; a money market fund has none. Filter one period.
+    description: The middle monthly average net assets of the funds; a money market fund has none, so this is never the CASE average. Filter one period.
     expression:
       sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY monthly_avg_net_assets)
     extended_metadata:
@@ -363,10 +364,11 @@ datasets:
     instructions: |-
       - Registered funds "as of" a date and their net assets: silver.nport_fund_report (as_of, net_assets), never the yearly reports
       - Filter one as_of before summing
-      - silver.nport_fund_report only: amended reports repeat a fund: per series_id take the latest filed, then highest accession_number, before counting, summing or ranking
+      - silver.nport_fund_report only: amended reports repeat a fund: before counting, summing or ranking take one per series_id
+        - the latest filed, then highest accession_number
         - join holdings on that accession_number
       - a short position's percentage is negative: the largest short share is the most negative sum, shown positive; leave out funds with none
-      - Share of net assets: sum percentage, already in percent (5 = 5%, so more than half is a sum above 50)
+      - Share of net assets: sum percentage, already in percent (5 = 5%)
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
       - Net money into a fund: the three months' sales plus reinvestments less redemptions, an empty month as 0; redemptions are filed as positive amounts
@@ -382,7 +384,8 @@ datasets:
     instructions: |-
       - A row of silver.ncen_filing or ncen_registrant is one yearly report; silver.ncen_fund holds one fund in it
         - "yearly reports" of funds always means registered funds (silver.ncen_*), never private funds (silver.private_fund_*, advisers' filings)
-        - "filed in": period, on every silver.ncen_ table: filter the table being counted; the filing quarter as text, '2025-12-31T00:00:00+00:00' = October to December 2025
+        - "filed in": period, on every silver.ncen_ table: filter the table being counted
+        - period is the filing quarter as text: '2025-12-31T00:00:00+00:00' = October to December 2025
         - show a filing quarter as its period, never a truncated filing_date
         - "year ended": silver.ncen_filing.report_ending_period, a date
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number, never on fund_id
@@ -399,6 +402,7 @@ datasets:
       - fund kind: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
       - In the yearly reports fund_id is a row's key, not a fund's identifier
       - Average net assets: CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets (both can be filled: never COALESCE)
+        - a question that says "monthly average" or "daily average" takes that column alone, money market funds too
       - Fees are text, as filed
       - fund figures: the one-row-per-fund rows; filing tables (registrant, series) hold many funds: joining on accession_number repeats funds
         - detail tables never join on row
@@ -415,7 +419,8 @@ datasets:
         - private fund "filings as of" a date means that published date; a total over funds never takes each adviser's latest
       - A private fund is fund_id, not reference_id; count or total each fund_id once
         - leave out rows with no fund_id: they are no fund, in a count or a share
-        - a yes or no about a fund reported several times is yes when any report says yes; unqualified_opinion holds 'Yes', 'No' or 'Report Not Yet Received'
+        - a yes or no about a fund reported several times is yes when any report says yes
+        - unqualified_opinion: {silver.private_fund_report.unqualified_opinion}
         - several advisers, two filings or both adviser classes can report one fund
         - an adviser's total: one figure per adviser and fund_id, then sum
       - The reporting adviser: master.cross_reference b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = filing_id
@@ -437,7 +442,7 @@ datasets:
   description: The holdings and trades of company insiders, from Forms 3, 4 and 5.
   ai_context:
     instructions: |-
-      - line_table: a transaction or a holding, of the security (non_derivative) or a derivative
+      - line_table (a transaction or a holding, of the security = non_derivative, or of a derivative): {silver.insider_position.line_table}
       - transaction_code alone decides: P purchase, S sale
         - never also filter transaction_acquired_disposed_code: its A covers grants
         - sum shares for one code at a time
@@ -457,7 +462,7 @@ datasets:
   ai_context:
     instructions: |-
       - Count companies by cik, not filings
-      - stage: draft (confidential), filed (first public registration), amended, effective, listed, priced, withdrawn
+      - stage (draft = confidential, filed = first public registration): {silver.ipo_filing.stage}
       - A company offering as a foreign company registers on form F-1: go by the form of its first public filing, never by where it is incorporated
         - first public filing: earliest of stage filed, never a draft
         - first priced in a year: take each cik's earliest priced filing, then filter the year

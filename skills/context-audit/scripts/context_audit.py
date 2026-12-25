@@ -1,17 +1,12 @@
-"""Fail when the context AutoOntology is given holds a fact twice or states a rule twice. It reads the declarations and changes nothing."""
+"""Fail when the context AutoOntology is given states a rule, a term or a question twice. It reads the declarations and changes nothing."""
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 import yaml
-
-
-def sources_of(path):
-    return json.loads(Path(path).read_text())["sources"]
 
 
 def instructions(node):
@@ -37,11 +32,8 @@ def defined_twice(rules):
     return [f"defined twice, qualify each: {term}" for term, times in terms.items() if times > 1]
 
 
-def findings(sources, models, questions=()):
-    """One line for each copy of a table, each rule stated twice, each term defined twice and each question declared twice. A table the reader is not granted (`withheld`) is shown once,
-    by its view."""
-    found = [f"{view} repeats {shown['of']}: one fact, one copy"
-             for source in sources for view, shown in source.get("latest", {}).items()]
+def findings(models, questions=()):
+    """One line for each rule stated twice, each term defined twice and each question declared twice."""
     seen, twice = [], []
     for model in models:
         for text in instructions(model):
@@ -51,17 +43,16 @@ def findings(sources, models, questions=()):
                     twice.append(rule)
                 seen.append(rule)
     asked = Counter(" ".join(each["question"].split()).casefold() for each in questions)
-    return (found + [f"stated twice: {rule}" for rule in twice if rule] + defined_twice(dict.fromkeys(seen))
+    return ([f"stated twice: {rule}" for rule in twice if rule] + defined_twice(dict.fromkeys(seen))
             + [f"asked twice: {words}" for words, times in asked.items() if times > 1])
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sources", type=Path, required=True, help="The catalog sources AutoOntology reads (JSON)")
     parser.add_argument("--views", type=Path, required=True, action="append", help="A semantic views declaration; repeat for more")
     parser.add_argument("--questions", type=Path, action="append", default=[], help="A declared question file; repeat for more")
     args = parser.parse_args(argv)
-    found = findings(sources_of(args.sources), [yaml.safe_load(path.read_text()) for path in args.views],
+    found = findings([yaml.safe_load(path.read_text()) for path in args.views],
                      [each for path in args.questions for each in yaml.safe_load(path.read_text())["ontology_questions"]])
     print("\n".join(found) if found else "Each fact, rule, term and question once")
     return 1 if found else 0

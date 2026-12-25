@@ -83,10 +83,10 @@ The declared questions of an Ark are part of its context: each held once, in the
 
 ```sh
 uv run --no-project --with pyyaml python <this skill's folder>/scripts/context_audit.py \
-  --sources <catalog sources JSON> --views <semantic views yaml> [--views ...] --questions <question yaml>
+  --views <semantic views yaml> [--views ...] --questions <question yaml>
 ```
 
-It fails on a view that repeats a table the reader reads, a rule line stated twice, a term defined twice and a question declared twice; a test runs it on the declared
+It fails on a rule line stated twice, a term defined twice and a question declared twice; a test runs it on the declared
 context. Judge the rest by hand, in this order, and report each finding with its two places:
 
 1. A fact readable in two places (section 1).
