@@ -16,4 +16,6 @@ CUSIP; the silver holding tables, which the same login reads, do not.
   view (tests/integration/test_autoontology_reader.py) (2026-12-24 22:04 ET)
 - [ ] Provision and sync the hosted reader, verify, compile, feed, apply
 - [ ] Run every changed reference query as the reader, scan every column it reads for CUSIPs, and ask one question for a CUSIP
+- [x] Meaning: a holding with no Security (931 of 11.9KK 13F holdings) counts as its own security in two declared queries
+  (filing and line, never the CUSIP) (2026-12-24 22:10 ET)
 - [x] Learning → skill: auto-ontology, "Source scope and repeatable sync": what `withheld` and `shown` do (2026-12-24 22:04 ET)

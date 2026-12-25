@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Provision and verify restricted catalog readers; keep credentials in private files.
 
-Run with uv run --no-project --with 'psycopg[binary]' python.
+Run with PYTHONPATH=. uv run --no-project --with 'psycopg[binary]' --with sqlalchemy python.
 
 A reader holds SELECT on every table and view of the stores (schemas) its source names, read from the database itself (operator, 2026-12-18:
 "all 126, no exceptions"), and nothing else: no write privilege, and no schema-wide or future-table grant, so a table added later is
-readable after the next provisioning.
+readable after the next provisioning. The withheld tables below are the one exception.
 
 A source may withhold columns (`withheld`: {"schema.table": [columns]}; operator, 2026-12-24: a CUSIP is stored and never shown).
 The reader is not granted that table; it reads a view of the table without those columns, under the table's own name, in the schema
-`shown` names, which is one of its stores. Making the views needs SQLAlchemy.
+`<schema>_shown`, which is one of its stores. Making the views needs SQLAlchemy.
 """
 
 import argparse
@@ -124,7 +124,7 @@ def owner_url(owner, store):
 
 
 def show(source, owner):
-    """Make the views of the source's withheld tables: each without its withheld columns, and no other view in that schema. A view
+    """Make the views of the source's withheld tables anew: each without its withheld columns, and no other view in that schema. A view
     reads its table with its owner's rights, so the reader needs no grant on the table."""
     import sqlalchemy as sa
 
@@ -143,7 +143,8 @@ def show(source, owner):
             if missing := set(hidden) - set(columns):
                 raise ValueError(f"{name} has no column {', '.join(sorted(missing))} to withhold")
             selects[table] = sa.select(sa.table(table, *(sa.column(each) for each in columns if each not in hidden), schema=schema))
-        set_views(engine, source["shown"], selects)
+        set_views(engine, f"{schema}_shown", {})  # a view cannot be replaced by one with fewer columns
+        set_views(engine, f"{schema}_shown", selects)
     finally:
         engine.dispose()
 
@@ -221,7 +222,8 @@ def revoke_other_schemas(cur, role, stores):
 
 
 def provision(source, owner, reader_file, plain_loopback=False):
-    """One reader login for one database: SELECT on every relation of each store (a schema of that database) the source names."""
+    """One reader login for one database: SELECT on every relation of each store (a schema of that database) the source names, the
+    withheld tables excepted."""
     key = source["variable"]
     stores = source["stores"]
     endpoint = pg_url(owner_url(owner, stores[0]))

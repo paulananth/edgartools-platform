@@ -425,3 +425,14 @@ def test_a_withheld_table_is_joined_and_keyed_through_its_view():
     found = views.keyed(enforced, columns, "silver")
     assert found[("silver_shown", "bed")] == ["visit", "row"]
     assert ("silver_shown", "note") not in found  # its key is a withheld column
+
+
+def test_no_declared_query_names_a_table_the_reader_is_not_granted():
+    [source] = json.loads((ROOT / "infra/catalog-sources.json").read_text())["sources"]
+    withheld = {tuple(name.split(".")) for name in source["withheld"]}
+    declared = views.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
+
+    named = {pair for view in declared.values() for pair in views.tables_of(view)}
+
+    assert not named & withheld
+    assert all((schema.removesuffix("_shown"), table) in withheld for schema, table in named if schema.endswith("_shown"))

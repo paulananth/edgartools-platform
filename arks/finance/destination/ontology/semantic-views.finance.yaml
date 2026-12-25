@@ -214,7 +214,7 @@ datasets:
   source:
     kind: table
     identifier:
-    - silver
+    - silver_shown
     - nport_holding
   metrics:
   - name: total holding value
@@ -293,7 +293,7 @@ datasets:
   source:
     kind: table
     identifier:
-    - silver
+    - silver_shown
     - thirteenf_holding
   metrics:
   - name: total market value held

@@ -211,8 +211,7 @@ def test_a_withheld_column_is_read_through_neither_the_table_nor_its_view_even_a
         readers.provision({**source, "stores": ["silver"]}, {}, reader_file, plain_loopback=True)  # reads every column
 
         withheld = {"silver.visit_row": ["badge"]}
-        reader, result = readers.provision({**source, "shown": "silver_shown", "withheld": withheld}, {}, reader_file,
-                                           plain_loopback=True)
+        reader, result = readers.provision({**source, "withheld": withheld}, {}, reader_file, plain_loopback=True)
 
         assert result["readable_relations"] == 1  # silver_shown.visit_row alone
         with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
@@ -221,6 +220,13 @@ def test_a_withheld_column_is_read_through_neither_the_table_nor_its_view_even_a
             for refused in ("SELECT badge FROM silver.visit_row", "SELECT ward FROM silver.visit_row"):
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
                     cur.execute(refused)
+
+        reader, _ = readers.provision({**source, "withheld": {"silver.visit_row": ["badge", "ward"]}}, {}, reader_file,
+                                      plain_loopback=True)  # one more column withheld later
+
+        with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
+            cur.execute("SELECT * FROM silver_shown.visit_row")
+            assert cur.fetchall() == [(1,)]
 
 
 def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):
@@ -234,7 +240,7 @@ def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_pa
             cur.execute("CREATE TABLE silver.visit_row (id bigint, badge_number text)")
         monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
         source = {"variable": "DATA_DATABASE_URL", "role": "invented_renamed_reader", "stores": ["silver", "silver_shown"],
-                  "shown": "silver_shown", "withheld": {"silver.visit_row": ["badge"]}}
+                  "withheld": {"silver.visit_row": ["badge"]}}
 
         with pytest.raises(ValueError, match="badge"):
             readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)
