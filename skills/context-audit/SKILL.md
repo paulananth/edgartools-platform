@@ -61,6 +61,9 @@ The instructions every question carries are token-efficient Markdown, numbered 1
 - **A line over 160 characters holds two ideas:** split it, or move its narrowing into a detail.
 - **No two rules disagree.** Before adding one, find the rules and metric descriptions on the same table or word, and
   change them in the same edit; a general rule names its exception.
+- **A rule is applied to every question whose words it matches.** Before adding one, search the declared questions for its
+  trigger words and read each match: the rule must be right for all of them, or name what it is limited to ("one fund's
+  positions", never "the top N"). Two rules that can both apply to one figure say which wins.
 - **Name the trap** a rule guards against: a master with an empty name, a masked identifier that matches nothing, a table
   of a filing that repeats each of its rows, a table that holds only matched rows.
 - **Name exactly what changes**, since a rule is applied wherever its words fit: say which clause a column goes in and in

@@ -53,6 +53,7 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] A metric for every calculated figure (36 more; operator: "add metrics for all"), validated by the context audit, which now checks metrics; test_a_metric_named_twice..., test_a_rule_that_repeats... and test_a_metric_that_names_a_value... failed first; the audit found the fund count formula also written in two rules (2026-12-25 16:01 ET)
 - [x] Every metric says how it adds up (additive, semi-additive, non-additive; operator: "is there any non-additive / semi-additive metrics audit"), checked by the context audit; test_a_ratio_or_median... and test_a_metric_that_does_not_say_how_it_adds_up... failed first (2026-12-25 16:01 ET)
 - [x] The service held 55 definitions its compile cut from our queries, competing with the metrics; apply removes them; test_definitions_the_service_cut_from_our_queries... failed first: no attribute mined (2026-12-25 16:07 ET)
+- [x] A full run missed two: the concentration rule matched "the 50 largest" funds, and a top ten's share dropped unnamed rows; both rules limited, context audit says to search the questions for a rule's words (2026-12-25 16:31 ET)
 - [ ] Ask the missed questions and the metric questions five times each on the final context, then one full run
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked

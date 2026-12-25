@@ -20,6 +20,7 @@ ai_context:
     - Rows with no name
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
+      - a top ten's share of a total ranks every row, named or not: it shows no name
       - "where does it rank": count every row with the figure, named or not; a top-ten list filters names before LIMIT
     - Ranking: leave out rows with no figure, and a group with no value (a country, a code); group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
@@ -645,7 +646,8 @@ datasets:
         - join holdings on that accession_number
       - short positions: the definition "share of net assets in short positions" (their percentages are negative); leave out funds with none
       - Share of net assets: sum percentage, already in percent (5 = 5%)
-        - a share held "in N or fewer positions" or "in the top N": each fund's N largest percentages summed; never a filter on how many positions it holds
+        - one fund's net assets "in N or fewer positions": its N largest percentages summed; never a filter on how many positions it holds
+        - "the N largest funds" ranks funds by net_assets, not positions
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
       - Net money into or out of a fund: the definition "net money into funds"
