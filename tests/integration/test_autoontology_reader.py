@@ -267,15 +267,15 @@ def test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_b
         with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
             cur.execute("CREATE SCHEMA silver")
             cur.execute("CREATE SCHEMA master")
-            cur.execute("CREATE TABLE silver.visit (slip text, patient text, outcome text)")
+            cur.execute("CREATE TABLE silver.visit (slip text, patient text, outcome text, cleared text)")
             # slip 100 is later than slip 99, though it sorts before it as text
-            cur.execute("INSERT INTO silver.visit VALUES ('99', 'p1', 'first'), ('100', 'p1', 'amended'), "
-                        "('5', 'p2', 'two masters'), ('6', 'p3', 'no master')")
+            cur.execute("INSERT INTO silver.visit VALUES ('99', 'p1', 'first', 'Yes'), ('100', 'p1', 'amended', 'No'), "
+                        "('5', 'p2', 'two masters', 'Not yet'), ('6', 'p3', 'no master', NULL)")
             cur.execute("CREATE TABLE master.identifier (entity_id text, entity_type text, identifier_type text, value text)")
             cur.execute("INSERT INTO master.identifier VALUES ('m1', 'person', 'badge', 'p1'), ('x', 'company', 'badge', 'p1'), "
                         "('m2', 'person', 'badge', 'p2'), ('m3', 'person', 'badge', 'p2')")
         monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
-        latest = {"silver.visit_latest": {"of": "silver.visit", "one_row_per": ["patient"], "latest_by": ["slip"], "numbers": ["slip"],
+        latest = {"silver.visit_latest": {"of": "silver.visit", "one_row_per": ["patient"], "latest_by": ["slip"], "numbers": ["slip"], "any_yes": ["cleared"],
                                           "masters": {"person_entity_id": {"column": "patient", "identifier_type": "badge",
                                                                            "entity_type": "person"}}}}
         source = {"variable": "DATA_DATABASE_URL", "role": "invented_master_reader", "stores": ["silver", "silver_shown"],
@@ -286,6 +286,9 @@ def test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_b
         with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
             cur.execute("SELECT patient, outcome, person_entity_id FROM silver_shown.visit_latest ORDER BY patient")
             assert cur.fetchall() == [("p1", "amended", "m1"), ("p2", "two masters", None), ("p3", "no master", None)]
+            cur.execute("SELECT patient, cleared FROM silver_shown.visit_latest ORDER BY patient")
+            # a yes spelled 'Yes' stands too; with no yes the latest filing's own words stay
+            assert cur.fetchall() == [("p1", "Yes"), ("p2", "Not yet"), ("p3", None)]
 
 
 def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):

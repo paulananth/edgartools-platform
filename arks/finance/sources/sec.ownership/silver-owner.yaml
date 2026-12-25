@@ -26,7 +26,7 @@ columns:
 - name: position
   type: BIGINT
   nullable: false
-  definition: The owner's place among the filing's reporting owners, from 1.
+  definition: "The owner's place among the filing's reporting owners, from 1. It is not a line number: a filing's owners and lines join on the accession number alone."
   source: the owner's order in the filing
   sensitivity: none
 - name: rpt_owner_cik

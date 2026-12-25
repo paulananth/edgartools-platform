@@ -38,7 +38,8 @@
           "of": "silver.private_fund_report",
           "one_row_per": [
             "published",
-            "fund_id"
+            "fund_id",
+            "fund_type"
           ],
           "latest_by": [
             "filing_id",
@@ -47,7 +48,7 @@
           "numbers": [
             "filing_id"
           ],
-          "any_yes": ["relies_on_section_3c1_exclusion", "relies_on_section_3c7_exclusion", "master_fund", "feeder_fund", "fund_of_funds", "fund_invested_in_securities", "reported_as_subadviser", "other_ias_advise", "clients_solicited", "exempt_from_registration", "annual_audit", "audited_under_gaap", "financial_statements_distributed", "uses_prime_brokers", "uses_custodians", "uses_administrator", "uses_marketers", "fund_invested_in_self_or_related", "sales_limited"],
+          "any_yes": ["relies_on_section_3c1_exclusion", "relies_on_section_3c7_exclusion", "master_fund", "feeder_fund", "fund_of_funds", "fund_invested_in_securities", "reported_as_subadviser", "other_ias_advise", "clients_solicited", "exempt_from_registration", "annual_audit", "audited_under_gaap", "financial_statements_distributed", "uses_prime_brokers", "uses_custodians", "uses_administrator", "uses_marketers", "fund_invested_in_self_or_related", "sales_limited", "unqualified_opinion"],
           "masters": {
             "fund_entity_id": {
               "column": "fund_id",

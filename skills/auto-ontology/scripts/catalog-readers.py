@@ -164,8 +164,8 @@ def show(source, owner):
 
 def latest_of(rows, filings, view):
     """`rows`, with what their filing states when it is another table, one row for each `one_row_per`: the one from the latest
-    filing by `latest_by`, a column of `numbers` compared as a whole number. An `any_yes` column is Y when any of those filings
-    says Y, such as a fund marked first on a report later amended."""
+    filing by `latest_by`, a column of `numbers` compared as a whole number. An `any_yes` column says yes ('Y' or 'Yes') when
+    any of those filings does, such as a fund marked first on a report later amended."""
     import sqlalchemy as sa
 
     filed = [] if filings is None else [column for column in filings.c if column.name not in rows.c]
@@ -174,8 +174,8 @@ def latest_of(rows, filings, view):
     order = [sa.cast(both[name], sa.BigInteger) if name in view.get("numbers", []) else both[name] for name in view["latest_by"]]
     place = sa.func.row_number().over(partition_by=group, order_by=[each.desc() for each in order])
     for name in view.get("any_yes", []):
-        said = sa.func.max(sa.case((both[name] == "Y", 1), else_=0)).over(partition_by=group)
-        both[name] = sa.case((said == 1, "Y"), else_=both[name]).label(name)
+        said = sa.func.max(sa.case((both[name].in_(["Y", "Yes"]), both[name]))).over(partition_by=group)
+        both[name] = sa.func.coalesce(said, both[name]).label(name)
     query = sa.select(*both.values(), place.label("place"))
     if filings is not None:
         query = query.select_from(rows.join(filings, rows.c[view["on"]] == filings.c[view["on"]]))

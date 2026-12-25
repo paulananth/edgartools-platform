@@ -10,13 +10,21 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 
 ## Parts
 
-- [x] `latest` views carry their master ids; a private fund view, one row per fund and month (tests in
+- [x] `latest` views carry their master ids; a private fund view, one row per fund, fund type and month (tests in
   `test_autoontology_reader.py`, 12 passed) (2026-12-25 08:59 ET)
 - [x] Rules point at them, with one line each for three other misses of that run (2026-12-25 08:59 ET)
 - [x] Contradictions removed from the rules, one metric and two worked queries (the registrant query listed 20 rows
   for 12 registrants), long rules shortened; contract tests 1049 passed (2026-12-25 09:26 ET)
 - [x] The writing rule for token-efficient, non-contradicting instructions is in the semantic-views skill (2026-12-25 09:26 ET)
-- [ ] Model-written text AutoOntology holds on the views: column descriptions, and a join on `series_id` it inferred
-- [ ] The views on the hosted store, imported by AutoOntology
-- [ ] The failed questions asked again
+- [x] The views on the hosted store, imported by AutoOntology, rules applied and confirmed by export (2026-12-25 09:51 ET)
+- [x] The registered fund, private fund and missed questions asked again: 39 of 47; five that the 208 run had right
+  were wrong (2026-12-25 09:51 ET)
+- [x] Causes fixed: a latest view's columns take their tables' definitions; the private fund view keeps one row per
+  fund type and a yes spelled 'Yes'; a holding's percentage and the two `position` columns say what they are; rules
+  for counting yearly-report funds, detail tables and owner joins (failed first: `test_a_latest_view_takes_the_definitions_of_the_tables_it_shows`, `overlay` took no views;
+  `test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_by_id`, it showed `No` where a filing said `Yes`) (2026-12-25 09:51 ET)
+- [ ] Specs registered, readers reprovisioned, feed and rules applied, confirmed by export
+- [ ] The same questions asked twice, then one full run
+- [ ] A join on `series_id` AutoOntology inferred on the latest fund view
+- [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
 - [ ] `Learning → skill`: semantic-views, "Write the instructions as a numbered list"

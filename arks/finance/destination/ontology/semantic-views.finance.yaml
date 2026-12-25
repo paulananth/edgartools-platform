@@ -10,7 +10,7 @@ ai_context:
     - Answer in business words: never name a table, view, column or query in the answer's text
     - Show names, never a series_id, fund_id, entity_id or other identifier in their place; never show a CUSIP
       - names: master.company (companies and advisers), master.fund_structure, master.security, master.person, one row per entity_id
-      - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id), value = key; master on entity_id
+      - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id; private fund: 'pfid' = fund_id), value = key; master on entity_id
       - never join on a CUSIP value: masked
       - by filing: master.cross_reference b ON b.source_code and b.source_key give b.entity_id
       - fund name: master of fund_entity_id or series_id; never company_entity_id or cik (= its trust), never fund_name or series_name
@@ -19,7 +19,7 @@ ai_context:
       - ranking or list: join the master and filter m.name IS NOT NULL before ORDER BY and LIMIT (a master can have an empty name), say how many had none
       - count, total, percentage, median: keep them; join the master only to group by one of its fields
       - "where does it rank": count every row with the figure, named or not; a top-ten list filters names before LIMIT
-    - Ranking: leave out rows with no figure; group by the thing's own key (cik, series_id, entity_id), never by its name
+    - Ranking: leave out rows with no figure; group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
@@ -168,7 +168,7 @@ datasets:
     - ncen_fund
   metrics:
   - name: registered funds reporting
-    description: Different fund series that reported. Filter one period.
+    description: Different fund series that reported, not funds (some funds have no series). Filter one period.
     expression:
       sql: COUNT(DISTINCT series_id)
     extended_metadata:
@@ -336,7 +336,7 @@ datasets:
       - Filter one report_date before summing; never add quarters
       - 13F-HR/A can repeat the holdings it amends: say so with a total
       - original holdings report = 13F-HR; 13F-HR/A amends; 13F-NT = notice, holds nothing, never counts, even with empty reports
-        - "none for any earlier quarter" looks for the same kind of report the question names, not every form
+        - a "none earlier" test looks only at the kind of report named, not every form
       - holding's security: master.thirteenf_holding_held_security s ON accession_number, holding_index; master.security ON entity_id
         - no option flag or value there: join silver_shown.thirteenf_holding on the same two columns; no options = put_call IS NULL
         - sum or count by s.entity_id and show m.name; never group by a name
@@ -350,7 +350,7 @@ datasets:
     - Which managers reported the most market value in a quarter?
 - name: fund_portfolios
   source: |-
-    SELECT m.name, SUM(currency_value) FROM silver_shown.nport_holding JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC,accession_number DESC) n FROM silver.nport_fund_report WHERE as_of='2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type='sec_series_id' AND value=series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name IS NOT NULL GROUP BY entity_id, m.name ORDER BY 2 DESC
+    SELECT m.name,SUM(currency_value) FROM silver_shown.nport_holding JOIN (SELECT accession_number,ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC,accession_number DESC) n FROM silver.nport_fund_report WHERE as_of='2026-03-31') r USING (accession_number) JOIN master.identifier ON identifier_type='sec_series_id' AND value=series_id JOIN master.fund_structure m USING (entity_id) WHERE n=1 AND currency_code='EUR' AND m.name>'' GROUP BY entity_id,1 ORDER BY 2 DESC FETCH FIRST 20 ROWS ONLY
   description: The holdings and size of registered funds, from Form N-PORT.
   ai_context:
     instructions: |-
@@ -381,7 +381,9 @@ datasets:
       - Order yearly reports by silver.ncen_filing.filing_date
       - yearly-report funds: silver_shown.ncen_fund_latest = one row per fund and filing quarter, latest report; has cik, filing_date
         - count rows, never series_id (some empty); detail tables join on fund_id
-        - within one filing quarter it is one row per fund already: never deduplicate it again; yearly reports only, never for a figure "as of" a date
+        - in one filing quarter each row is one fund: count, sum and rank its rows as they are, even when asked to count each fund once
+        - series_id and fund_entity_id are each empty for some funds: never group, number or filter rows by them to find a fund
+        - yearly reports only, never for a figure "as of" a date
         - its fund_entity_id and company_entity_id join master.fund_structure and master.company on entity_id, with no identifier lookup
         - "filed a report marked as its first": is_first_filing = 'Y' on this view already means any report of the quarter
       - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
@@ -412,12 +414,15 @@ datasets:
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
       - silver.private_fund_report has a row per filing and fund: on it, count funds as COUNT(DISTINCT fund_id), in a share's numerator and denominator too
       - A fund's country is the country column of its report, never its adviser's
-      - published is each month's last day: compare it with a date or a range, never with a day number
+      - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
       - the latest filing is the highest filing_id, compared as a number
-      - silver_shown.private_fund_latest = one row per fund and published month, latest filing; Y/N = Y if any filing says so
-      - fund_entity_id joins master.fund_structure
-        - use it to count funds, their Y/N facts, country, type
-        - use silver.private_fund_report for: unqualified_opinion, per type or place, filing detail tables, largest value, per-adviser totals
+      - silver_shown.private_fund_latest = one row per fund, fund type and published month, latest filing
+        - Y/N and clean opinion = yes if any filing says so
+        - use it to count funds, also by type, with their Y/N facts and audit opinion: COUNT(DISTINCT fund_id)
+        - its fund_entity_id joins master.fund_structure
+        - use silver.private_fund_report for: country or place (as filed), filing detail tables, largest value, per-adviser totals
+      - A detail table (silver.fund_administrator and the like) has no fund_id
+        - join silver.private_fund_report on filing_id, reference_id, adviser_class, published; count its fund_id
       - Custody dollars are per adviser and custodian
     examples:
     - Which advisers report the most private fund assets?
@@ -432,7 +437,7 @@ datasets:
         - never also filter transaction_acquired_disposed_code: its A covers grants
         - sum shares for one code at a time
       - Shares owned after a line is a balance: never sum over time
-      - A filing can name several owners: joining owners repeats positions
+      - A filing can name several owners: join owners to lines on accession_number only, never on position; count owners DISTINCT, never sum shares across them
       - open-market buying and selling is of the security itself: line_table = 'non_derivative_transaction'
       - a trade's date is its transaction_date, never an owner's period_of_report
       - the company of a trade is silver.insider_position.issuer_cik; silver.company_filing also lists the filing under each owner's cik
