@@ -54,5 +54,7 @@ ordinary (class letters not compared); the rest are a unit, warrant, fund or oth
 - [ ] The cause for the 2 OpenFIGI Securities
 - [ ] Company: Form ADV reloaded on the hosted store (ticket 13)
 - [ ] Form 4 Securities: which Security they are, and the name they take (needs a ruling)
-- [ ] Reload N-CEN share classes, N-CEN funds and N-PORT funds by forced load; split the funds the LEI joined
+- [ ] Deploy the image with the engine's `contains` test before the share classes load
+- [ ] Reload N-CEN share classes, N-CEN funds and N-PORT funds by forced load, every loaded quarter (a fund record
+  not reloaded still carries its LEI, and a fund with two stays in review); split the funds the LEI joined
 - [ ] Learning → skill
