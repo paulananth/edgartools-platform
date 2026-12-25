@@ -51,7 +51,7 @@ DELIVERED_PARTS = (frozenset({"year", "quarter"}), frozenset({"year", "month"}),
 MATCH_PROPERTIES = frozenset({"receipts_sha256"})
 PROJECTION_PARTS = 16
 NAME = r"[a-z][a-z0-9_]*"
-LOOKUP_KEYS = frozenset({"from", "table", "column", "value_column", "max_input_bytes", "max_input_rows"})
+LOOKUP_KEYS = frozenset({"from", "table", "column", "value_column", "max_input_rows"})
 # A lookup reads the same file's unit of its prerequisite (`over: file`, the default), or every unit of it in
 # one reading (`over: all`, ticket 177 slice 4): one read of a large shared file per bundle, not per group.
 LOOKUP_OVER = frozenset({"file", "all"})
@@ -217,9 +217,10 @@ def _plan(step: dict) -> None:
             or any(not _named(v, "file") and (
                        not isinstance(v, dict)
                        or v.get("over", "file") not in LOOKUP_OVER
-                       or not (set(v) - {"over"} in (LOOKUP_KEYS, LOOKUP_KEYS - {"value_column"})
+                       # a lookup may state max_input_bytes; nothing reads it, since no file is refused for its size
+                       or not (set(v) - {"over", "max_input_bytes"} in (LOOKUP_KEYS, LOOKUP_KEYS - {"value_column"})
                                and v["from"] in step["requires"])
-                       or any(type(v[k]) is not int or v[k] < 1 for k in ("max_input_bytes", "max_input_rows")))
+                       or type(v["max_input_rows"]) is not int or v["max_input_rows"] < 1)
                    for v in lookups.values())):
         raise Blocked("A step's lookups each read the same file's unit of one prerequisite (from, table, "
                       "column, value_column and their bounds; `over: all` reads every unit of it), "
