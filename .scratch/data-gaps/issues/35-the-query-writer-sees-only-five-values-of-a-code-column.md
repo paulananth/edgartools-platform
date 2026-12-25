@@ -12,9 +12,10 @@ descriptions, expose every value, and make it a rule.
 - [x] Rule in the auto-ontology skill (2026-12-24 18:42 ET)
 - [x] The `custody_type` definition gives the words the column holds, in place of the numbers 1 to 9 (2026-12-24 18:42 ET)
 - [x] Three reviews (reviewer, Haiku: Standards, Spec, GoF); wrong meanings, the full `basis` notes and whole-word matching fixed (2026-12-24 18:46 ET; 291 tests passed, the new one failed first)
-- [ ] Pull request and merge
+- [x] Pull request and merge of the code meanings (2026-12-24 19:19 ET; #3018)
 - [ ] After the revenue rebuild: register the changed specs (a definition only, no reload), feed, apply the views
 - [ ] `basis` spells one note "amortisation" and "amortization" (line-items.yaml): one spelling, then derive again
 - [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload
-- [ ] Check whether a saved query's instructions, cut at 160 characters, reach the query writer
+- [x] Saved queries: the rules reach the query writer whole, in the organization instruction; the query's SQL is cut at 500 characters (2026-12-24 19:19 ET; live instruction compared with the files)
+- [x] The five longer queries shortened, each returning the same 20 rows on the hosted store; a longer one is refused (2026-12-24 19:19 ET; its test failed first: did not raise)
 - [x] Learning → skill: auto-ontology, "Every value of a code column is shown" (2026-12-24 18:42 ET)
