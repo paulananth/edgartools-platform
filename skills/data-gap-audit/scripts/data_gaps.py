@@ -214,7 +214,8 @@ class OnTheStore:
 def measured(semantic, engine, schema, pair):
     """The join the store bears out for one declared pair, or why none: a refused probe is a reason, never a stopped audit."""
     try:
-        return semantic.measure(engine, schema, *pair)
+        child, parent, columns = pair
+        return semantic.measure(engine, (schema, child), (schema, parent), columns)
     except sa.exc.SQLAlchemyError as error:  # its message can hold the address
         return None, f"refused: {type(error).__name__}", 0, 0
 

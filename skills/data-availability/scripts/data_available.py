@@ -84,7 +84,9 @@ def main(argv=None):
     try:
         from bezalel.database_connections import store_engine
 
-        stores = [store for source in json.loads(args.sources.read_text())["sources"] for store in source["stores"]]
+        # a `<schema>_shown` store holds views of tables its schema already answers for
+        stores = [store for source in json.loads(args.sources.read_text())["sources"] for store in source["stores"]
+                  if not store.endswith("_shown")]
         found = available(store_engine("silver"), stores, args.words, args.count)
     except Exception as error:  # a driver's message can quote the address
         why = f": {error}" if type(error) is LookupError else ""

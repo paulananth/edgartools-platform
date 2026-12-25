@@ -8,7 +8,14 @@ CUSIP; the silver holding tables, which the same login reads, do not.
 
 ## Checklist
 
-- [ ] List every column the AutoOntology login reads that holds a CUSIP
-- [ ] Keep those columns from that login, without losing the joins that answers need
-- [ ] An answer asking for a CUSIP gets none, shown by a test
-- [ ] Learning → skill
+- [x] List every column the AutoOntology login reads that holds a CUSIP (hosted store, check-digit test on samples: 13F holding
+  `cusip`, N-PORT holding `security_key`, master binding `source_key` of security sources, two unit-trust holding tables) (2026-12-24 22:04 ET)
+- [x] Keep those columns from that login, without losing the joins that answers need: five views in `silver_shown`, holdings join
+  their Securities through the master views; queries and the feed name the views (contract and reader tests) (2026-12-24 22:04 ET)
+- [x] An answer asking for a CUSIP gets none, shown by a test: the login is refused the column through the table and finds it in no
+  view (tests/integration/test_autoontology_reader.py) (2026-12-24 22:04 ET)
+- [ ] Provision and sync the hosted reader, verify, compile, feed, apply
+- [ ] Run every changed reference query as the reader, scan every column it reads for CUSIPs, and ask one question for a CUSIP
+- [x] Meaning: a holding with no Security (931 of 11.9KK 13F holdings) counts as its own security in two declared queries
+  (filing and line, never the CUSIP) (2026-12-24 22:10 ET)
+- [x] Learning → skill: auto-ontology, "Source scope and repeatable sync": what `withheld` and `shown` do (2026-12-24 22:04 ET)

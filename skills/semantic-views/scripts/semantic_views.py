@@ -104,10 +104,10 @@ def declared_joins(inventory, extra):
     return sorted(made + [(each["child"], each["parent"], each["columns"]) for each in extra])
 
 
-def measure(engine, schema, child, parent, columns):
+def measure(engine, child, parent, columns):
     """The column that joins child to parent, or why none does: (column or None, reason, rows, rows found). A key names its record first and a line
     of it last, so only its leading columns are tried: two tables' line numbers match by chance."""
-    one, other = (sa.table(name, *(sa.column(each) for each in columns), schema=schema) for name in (child, parent))
+    one, other = (sa.table(name, *(sa.column(each) for each in columns), schema=schema) for schema, name in (child, parent))
     with engine.connect() as store:
         rows = store.execute(sa.select(sa.func.count()).select_from(one)).scalar_one()
         if not rows:
@@ -126,6 +126,29 @@ def measure(engine, schema, child, parent, columns):
                 return part[0], None, rows, found
             best = (*best[:3], max(best[3], found))
         return best
+
+
+def located(readable, schema, table):
+    """(schema, table) as the login reads it: in `schema`, else wherever it reads a table of that name (a withheld table's view)."""
+    return (schema, table) if (schema, table) in readable else next((pair for pair in sorted(readable) if pair[1] == table), (schema, table))
+
+
+def measured_joins(engine, schema, pairs):
+    """[(((schema, child), (schema, parent)), what `measure` answers)] for each declared pair, each table where the login reads it."""
+    with engine.connect() as store, store.connection.cursor() as cursor:
+        readable = loaded("catalog-readers").readable(cursor)
+    placed = [(located(readable, schema, child), located(readable, schema, parent)) for child, parent, _ in pairs]
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        return list(zip(placed, pool.map(lambda each: measure(engine, *each[0], each[1][2]), zip(placed, pairs))))
+
+
+def keyed(enforced, columns, schema):
+    """The keys, a view taking the key of the table of its name in `schema` when it holds every column of it."""
+    held = {}
+    for place, table, column in columns:
+        held.setdefault((place, table), set()).add(column)
+    return {**{pair: enforced[schema, pair[1]] for pair, names in held.items()
+               if (schema, pair[1]) in enforced and set(enforced[schema, pair[1]]) <= names}, **enforced}
 
 
 def keys(engine, schemas):
@@ -153,10 +176,10 @@ def lacking(held, wanted_keys, joins):
     tables, columns, links = held
     new_keys = [(tables[pair][0], key) for pair, key in sorted(wanted_keys.items()) if pair in tables and tables[pair][1] != key]
     new_links, absent = [], []
-    for schema, child, parent, column in joins:
-        source, target = columns.get((schema, child, column)), columns.get((schema, parent, column))
+    for child, parent, column in joins:
+        source, target = columns.get((*child, column)), columns.get((*parent, column))
         if not source or not target or not target[1]:
-            absent.append(f"{child}.{column} to {parent}")
+            absent.append(f"{child[1]}.{column} to {parent[1]}")
         elif (source[0], target[1]) not in links:
             new_links.append((source[0], target[1]))
     return new_keys, new_links, absent
@@ -456,15 +479,14 @@ def main(argv=None):
         url = reader_url(args.reader_env)
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
         pairs = declared_joins(inventory.build()["datasets"], model["semantic_joins"])
-        with concurrent.futures.ThreadPoolExecutor(8) as pool:
-            measured = list(pool.map(lambda each: measure(engine, args.schema, *each), pairs))
-        joins = [(args.schema, child, parent, found[0]) for (child, parent, _), found in zip(pairs, measured) if found[0]]
-        refused = [f"{child} to {parent}: {why} ({hits} of {rows} rows)" for (child, parent, _), (column, why, rows, hits) in zip(pairs, measured) if not column]
+        measured = measured_joins(engine, args.schema, pairs)
+        joins = [(child, parent, found[0]) for (child, parent), found in measured if found[0]]
+        refused = [f"{child[1]} to {parent[1]}: {why} ({hits} of {rows} rows)" for (child, parent), (column, why, rows, hits) in measured if not column]
 
         def state():
             with verify.application(env) as own, own.cursor() as cursor:
                 held = catalog(cursor, engine.url.database)
-                enforced = keys(engine, sorted({schema for schema, _ in held[0]}))
+                enforced = keyed(keys(engine, sorted({schema for schema, _ in held[0]} | {args.schema})), held[1], args.schema)
                 cursor.execute("SELECT c.table_id, MIN(r.term_id) FROM catalog_column c JOIN column__has_attribute h ON h.column_id = c.id "
                                "JOIN column_attribute__term r ON r.attribute_id = h.attribute_id GROUP BY c.table_id")
                 wanted = wanted_views(model["semantic_views"], held[0], dict(cursor.fetchall()))

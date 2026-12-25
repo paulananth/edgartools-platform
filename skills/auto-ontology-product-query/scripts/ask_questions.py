@@ -237,18 +237,18 @@ def orphans(quote, child, parent, pairs, text):
 
 
 def join_probes(engine, joins):
-    """Data model questions: each join (store, child, parent, column) asked from both sides, a child with no parent and a parent with
-    no child."""
+    """Data model questions: each join ((store, child), (store, parent), column) asked from both sides, a child with no parent and a
+    parent with no child."""
     held, quote = sa.inspect(engine), engine.dialect.identifier_preparer.quote
     made = []
-    for store, child, parent, column in joins:
-        lone, sql = orphans(quote, (store, child), (store, parent), [(column, column)], text_columns(held, store, child))
-        childless = (f"How many rows of the {parent.replace('_', ' ')} table in {store} have no row in the {child.replace('_', ' ')} "
+    for (store, child), (above, parent), column in joins:
+        lone, sql = orphans(quote, (store, child), (above, parent), [(column, column)], text_columns(held, store, child))
+        childless = (f"How many rows of the {parent.replace('_', ' ')} table in {above} have no row in the {child.replace('_', ' ')} "
                      f'table in {store} with the same value in the column "{column}"?')
-        missing = (f"SELECT COUNT(*) FROM {quote(store)}.{quote(parent)} p WHERE NOT EXISTS "
+        missing = (f"SELECT COUNT(*) FROM {quote(above)}.{quote(parent)} p WHERE NOT EXISTS "
                    f"(SELECT 1 FROM {quote(store)}.{quote(child)} c WHERE c.{quote(column)} = p.{quote(column)})")
         made += [{"kind": "no parent", "view": f"{store}.{child}", "question": lone, "sql": sql},
-                 {"kind": "no child", "view": f"{store}.{parent}", "question": childless, "sql": missing}]
+                 {"kind": "no child", "view": f"{above}.{parent}", "question": childless, "sql": missing}]
     return made
 
 
@@ -262,9 +262,7 @@ def model_joins(engine, store="silver"):
     spec.loader.exec_module(views)
     model = views.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
     pairs = views.declared_joins(inventory.build()["datasets"], model["semantic_joins"])
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        columns = list(pool.map(lambda each: views.measure(engine, store, *each)[0], pairs))
-    return [(store, child, parent, column) for (child, parent, _), column in zip(pairs, columns) if column]
+    return [(child, parent, found[0]) for (child, parent), found in views.measured_joins(engine, store, pairs) if found[0]]
 
 
 def probes(engine, stores, skip=()):
