@@ -413,7 +413,7 @@ datasets:
       - published is each month's last day already: filter a range, never a day number
       - the latest filing is the highest filing_id, compared as a number
       - silver_shown.private_fund_latest is one row per fund and published month, from its latest filing: a yes/no is Y when any filing says so; fund_entity_id joins master.fund_structure
-        - use it to count funds and their yes/no facts, country or type; use silver.private_fund_report for "counts in each", a largest value or per-adviser totals
+        - use it to count funds and their yes/no facts, country or type; use silver.private_fund_report when a fund counts in each type or place reported, when a filing's auditors, brokers or other detail tables are joined, and for a largest value or per-adviser totals
       - Custody dollars are per adviser and custodian
     examples:
     - Which advisers report the most private fund assets?
