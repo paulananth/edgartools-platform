@@ -378,7 +378,7 @@ datasets:
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number; never build it from fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
       - Funds in the yearly reports: silver_shown.ncen_fund_latest, one row per fund and filing quarter from its latest report, with cik and filing_date; count its rows, never series_id (empty for some); detail tables join on fund_id
-        - "filed a report marked X" asks any report, not the latest: SELECT DISTINCT period, cik, series_id from silver.ncen_fund with its filing
+        - "filed a report marked as its first": is_first_filing = 'Y' on this view already means any report of the quarter
       - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
       - What a fund is: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a row in a detail table such as ncen_fund_etf; an exchange-traded fund is is_etf, not is_etmf

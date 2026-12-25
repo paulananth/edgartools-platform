@@ -7,7 +7,7 @@ A reader holds SELECT on every table and view of the stores (schemas) its source
 "all 126, no exceptions"), and nothing else: no write privilege, and no schema-wide or future-table grant, so a table added later is
 readable after the next provisioning. The withheld tables below are the one exception.
 
-A source may also name `latest` views ({"schema.view": {of, filed_in, on, one_row_per, latest_by}}): a table that repeats a thing for
+A source may also name `latest` views ({"schema.view": {of, filed_in, on, one_row_per, latest_by, any_yes}}): a table that repeats a thing for
 each filing of it, shown with one row each, from the latest filing.
 
 A source may withhold columns (`withheld`: {"schema.table": [columns]}; operator, 2026-12-24: a CUSIP is stored and never shown).
@@ -160,7 +160,8 @@ def show(source, owner):
 
 
 def latest_of(rows, filings, view):
-    """`rows` with what their filing states, one row for each `one_row_per`: the one from the latest filing by `latest_by`."""
+    """`rows` with what their filing states, one row for each `one_row_per`: the one from the latest filing by `latest_by`. An
+    `any_yes` column is Y when any of those filings says Y, such as a fund marked first on a report later amended."""
     import sqlalchemy as sa
 
     on = view["on"]
@@ -168,6 +169,9 @@ def latest_of(rows, filings, view):
     both = {column.name: column for column in [*rows.c, *filed]}
     place = sa.func.row_number().over(partition_by=[both[name] for name in view["one_row_per"]],
                                       order_by=[both[name].desc() for name in view["latest_by"]])
+    for name in view.get("any_yes", []):
+        said = sa.func.max(sa.case((both[name] == "Y", 1), else_=0)).over(partition_by=[both[key] for key in view["one_row_per"]])
+        both[name] = sa.case((said == 1, "Y"), else_=both[name]).label(name)
     ranked = sa.select(*both.values(), place.label("place")).select_from(
         rows.join(filings, rows.c[on] == filings.c[on])).subquery()
     return sa.select(*(ranked.c[name] for name in both)).where(ranked.c.place == 1)
