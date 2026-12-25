@@ -335,6 +335,7 @@ datasets:
       - Filter one report_date before summing; never add quarters
       - 13F-HR/A can repeat the holdings it amends: say so with a total
       - An original holdings report is 13F-HR; 13F-HR/A amends one; 13F-NT is a notice and holds nothing, never a holdings report, even where reports with no holdings count
+        - "none for any earlier quarter" looks for the same kind of report the question names, not every form
       - A holding's security: JOIN master.thirteenf_holding_held_security s ON s.accession_number and s.holding_index, then master.security m ON m.entity_id = s.entity_id
         - that view has no option flag or value: join silver_shown.thirteenf_holding on the same accession_number and holding_index; options left out is put_call IS NULL
         - sum or count by s.entity_id and show m.name; never group by a name
@@ -356,7 +357,7 @@ datasets:
       - Amended reports repeat a fund: per series_id take the latest filed, then highest accession_number, before counting, summing or ranking
         - join holdings on that accession_number
       - a short position's percentage is negative: the largest short share is the most negative sum, shown positive; leave out funds with none
-      - Share of net assets: sum percentage, already in percent (5 = 5%)
+      - Share of net assets: sum percentage, already in percent (5 = 5%, so more than half is a sum above 50)
         - never from currency_value and exchange_rate, empty for US dollars
       - currency_value is in the row's currency_code: filter one currency
       - Net money into a fund: the three months' sales plus reinvestments less redemptions, an empty month as 0; redemptions are filed as positive amounts
@@ -378,6 +379,8 @@ datasets:
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number; never build it from fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
       - Funds in the yearly reports: silver_shown.ncen_fund_latest, one row per fund and filing quarter from its latest report, with cik and filing_date; count its rows, never series_id (empty for some); detail tables join on fund_id
+        - it is one row already: never rank or group it again; yearly reports only, never for a figure "as of" a date
+        - its fund_entity_id and company_entity_id join master.fund_structure and master.company on entity_id, with no identifier lookup
         - "filed a report marked as its first": is_first_filing = 'Y' on this view already means any report of the quarter
       - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
@@ -409,6 +412,8 @@ datasets:
       - A fund's country is silver.private_fund_report.country
       - published is each month's last day already: filter a range, never a day number
       - the latest filing is the highest filing_id, compared as a number
+      - silver_shown.private_fund_latest is one row per fund and published month, from its latest filing: a yes/no is Y when any filing says so; fund_entity_id joins master.fund_structure
+        - use it to count funds and their yes/no facts, country or type; use silver.private_fund_report for "counts in each", a largest value or per-adviser totals
       - Custody dollars are per adviser and custodian
     examples:
     - Which advisers report the most private fund assets?
@@ -425,6 +430,7 @@ datasets:
       - Shares owned after a line is a balance: never sum over time
       - A filing can name several owners: joining owners repeats positions
       - open-market buying and selling is of the security itself: line_table = 'non_derivative_transaction'
+      - a trade's date is its transaction_date, never an owner's period_of_report
       - the company of a trade is silver.insider_position.issuer_cik; silver.company_filing also lists the filing under each owner's cik
       - Filings are incomplete: give the count by month, and say so when a month holds far fewer
     examples:
