@@ -43,8 +43,10 @@ read:
                     - text:
                         path: issuer.issuerTradingSymbol.$
                         default: ""
+                        # as the symbol below
                         transforms:
                         - {case: upper}
+                        - {regex_replace: {pattern: '^(NONE|N/A|N\.A\.|NOT APPLICABLE)$', with: ''}}
                         - {regex_replace: {pattern: '[^A-Z0-9]', with: ''}}
               symbol:
                 text:

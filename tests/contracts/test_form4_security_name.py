@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 
 from bezalel.mdm import adapters
+from bezalel.mdm.evidence import assertion
+from bezalel.mdm.survivorship import current_claims, select_fields
 from bezalel.rules import files
 from bezalel.rules.source_engine import SourceEngine
 from tests.support.ownership_documents import FOLDER, document, filing, submission
@@ -30,3 +32,13 @@ def test_a_form_4_security_is_named_by_its_company_and_symbol(issuer, symbol, ex
     record = adapters.normalize(row["record"], source_code=CODE, publication=PUBLICATION, policy=files.policy(),
                                 contract=files.source("sec.ownership")["dataset_contracts"][CODE]["contract"])
     assert record["fields"].get("name_of_issuer", {}).get("value") == expected
+
+
+def test_another_sources_name_stands_over_the_form_4_name():
+    at = "2026-01-05T00:00:00+00:00"
+    records = [assertion(source_code=source, record_key="1", publication_key="invented", revision=1, effective_at=at,
+                         kind="security", fields={"name_of_issuer": name})
+               for source, name in ((CODE, "Example Widgets Inc/EXW"), ("sec.thirteenf.securities.v2", "EXAMPLE WIDGETS"))]
+    fields, *_ = select_fields("security", [r["subject"] for r in records], current_claims(records, at, set()),
+                               files.policy(), [], as_of=at, policy_digest="invented")
+    assert fields["name_of_issuer"]["value"] == "EXAMPLE WIDGETS"
