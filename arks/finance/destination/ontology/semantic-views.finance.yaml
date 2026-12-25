@@ -37,9 +37,8 @@ ai_context:
       - filed amounts are added as filed: never through ABS
     - Never type a list of filing numbers or other keys into a query: select the filings by their form and date
     - A period with no rows held: it gets no row in the result, never a 0 or an empty one; say in words that none is held
-      - a question only about such a period gets no query: answer that it is not held
+      - a question only about a period still to come gets no query: answer that it is not held
     - "Without", "never", "no ...": keep those that file nothing (NOT EXISTS a figure above 0), never only those that file 0
-    - A count of things by a field one thing can report twice: take one row per thing first, then group, unless the question says it counts in each
     - Codes a column holds (all of them)
       - company_line_item.line_item: assets, liabilities, current_assets, current_liabilities, cash, total_debt, book_value, revenue, gross_profit, operating_income, pretax_income, income_tax, interest_expense, net_income, ocf (operating cash flow), capex, da (depreciation and amortisation), buybacks, dividends_paid, dps (dividends per share), eps_diluted, diluted_shares, shares_outstanding
       - company_line_item.basis: cash only, continuing operations, cover-page date, excludes amortization, excludes amortisation (the same note), includes impairment, includes intangibles and other assets, includes leases, includes NCI, includes other finance costs, includes restricted cash, includes software and intangibles, larger total filed, revenue quality check
@@ -378,10 +377,10 @@ datasets:
         - "year ended": silver.ncen_filing.report_ending_period, a date
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number; never build it from fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
-      - N-CEN/A repeats its funds: a fund is one cik and series_id, taken from the latest silver.ncen_filing.filing_date
-        - series_id can be empty: partition by cik and series_id together, never series_id alone
-        - to count funds: SELECT DISTINCT cik, series_id, then COUNT(*), keeping an empty series_id; never count fund_id
-      - A fund company's reports for different year ends are separate reports: it noted something in a quarter when the latest report of any of its year ends says so
+      - Funds in the yearly reports: silver_shown.ncen_fund_latest, one row per fund and filing quarter from its latest report, with cik and filing_date; count its rows, never series_id (empty for some); detail tables join on fund_id
+        - "filed a report marked as its first": is_first_filing = 'Y' on this view already means any report of the quarter
+      - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
+      - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
       - What a fund is: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a row in a detail table such as ncen_fund_etf; an exchange-traded fund is is_etf, not is_etmf
       - fund_id is a row's key, not a fund's identifier
       - Average net assets: monthly_avg_net_assets; money market fund: daily_avg_net_assets
@@ -408,8 +407,8 @@ datasets:
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
       - silver.private_fund_report has a row per filing and fund: count funds as COUNT(DISTINCT fund_id), in a share's numerator and denominator too
       - A fund's country is silver.private_fund_report.country
-      - that one row for a fund reported several times is its filing with the highest filing_id, as a number
       - published is each month's last day already: filter a range, never a day number
+      - the latest filing is the highest filing_id, compared as a number
       - Custody dollars are per adviser and custodian
     examples:
     - Which advisers report the most private fund assets?

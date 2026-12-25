@@ -7,6 +7,9 @@ A reader holds SELECT on every table and view of the stores (schemas) its source
 "all 126, no exceptions"), and nothing else: no write privilege, and no schema-wide or future-table grant, so a table added later is
 readable after the next provisioning. The withheld tables below are the one exception.
 
+A source may also name `latest` views ({"schema.view": {of, filed_in, on, one_row_per, latest_by, any_yes}}): a table that repeats a thing for
+each filing of it, shown with one row each, from the latest filing.
+
 A source may withhold columns (`withheld`: {"schema.table": [columns]}; operator, 2026-12-24: a CUSIP is stored and never shown).
 The reader is not granted that table; it reads a view of the table without those columns, under the table's own name, in the schema
 `<schema>_shown`, which is one of its stores. Making the views needs SQLAlchemy.
@@ -124,29 +127,54 @@ def owner_url(owner, store):
 
 
 def show(source, owner):
-    """Make the views of the source's withheld tables anew: each without its withheld columns, and no other view in that schema. A view
-    reads its table with its owner's rights, so the reader needs no grant on the table."""
+    """Make the views of the source's `<schema>_shown` schema anew, and no other view in it: each withheld table without its withheld
+    columns, and each `latest` view. A view reads its table with its owner's rights, so the reader needs no grant on the table."""
     import sqlalchemy as sa
 
     from bezalel.reader_views import set_views
 
-    withheld = source.get("withheld", {})
-    if not withheld:
+    withheld, latest = source.get("withheld", {}), source.get("latest", {})
+    if not (withheld or latest):
         return
-    [schema] = {name.split(".")[0] for name in withheld}
+    [schema] = {name.split(".")[0] for name in [*withheld, *latest]}
     engine = sa.create_engine(sa.make_url(owner_url(owner, schema)).set(drivername="postgresql+psycopg"))
     try:
-        selects = {}
-        for name, hidden in withheld.items():
+        def held(name):
             table = name.split(".")[1]
             columns = [column["name"] for column in sa.inspect(engine).get_columns(table, schema=schema)]
-            if missing := set(hidden) - set(columns):
+            hidden = set(withheld.get(name, ()))
+            if missing := hidden - set(columns):
                 raise ValueError(f"{name} has no column {', '.join(sorted(missing))} to withhold")
-            selects[table] = sa.select(sa.table(table, *(sa.column(each) for each in columns if each not in hidden), schema=schema))
+            return sa.table(table, *(sa.column(each) for each in columns if each not in hidden), schema=schema)
+
+        selects = {}
+        for name in withheld:
+            table = held(name)
+            selects[table.name] = sa.select(*table.c)
+        for name, view in latest.items():
+            selects[name.split(".")[1]] = latest_of(held(view["of"]), held(view["filed_in"]), view)
         set_views(engine, f"{schema}_shown", {})  # a view cannot be replaced by one with fewer columns
         set_views(engine, f"{schema}_shown", selects)
     finally:
         engine.dispose()
+
+
+def latest_of(rows, filings, view):
+    """`rows` with what their filing states, one row for each `one_row_per`: the one from the latest filing by `latest_by`. An
+    `any_yes` column is Y when any of those filings says Y, such as a fund marked first on a report later amended."""
+    import sqlalchemy as sa
+
+    on = view["on"]
+    filed = [column for column in filings.c if column.name not in rows.c]
+    both = {column.name: column for column in [*rows.c, *filed]}
+    place = sa.func.row_number().over(partition_by=[both[name] for name in view["one_row_per"]],
+                                      order_by=[both[name].desc() for name in view["latest_by"]])
+    for name in view.get("any_yes", []):
+        said = sa.func.max(sa.case((both[name] == "Y", 1), else_=0)).over(partition_by=[both[key] for key in view["one_row_per"]])
+        both[name] = sa.case((said == 1, "Y"), else_=both[name]).label(name)
+    ranked = sa.select(*both.values(), place.label("place")).select_from(
+        rows.join(filings, rows.c[on] == filings.c[on])).subquery()
+    return sa.select(*(ranked.c[name] for name in both)).where(ranked.c.place == 1)
 
 
 def shared_password(saved, role):

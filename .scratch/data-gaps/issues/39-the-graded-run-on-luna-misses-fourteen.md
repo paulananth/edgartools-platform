@@ -21,5 +21,5 @@ Question numbers count from 0 in the run's answer file.
 - [x] The fourteen asked again: 13 right; the other had right counts and a quarter label the question now states (2026-12-25 01:28 ET)
 - [x] One full run reported: 204 of 214 (first 114: 111; new 100: 93), up from 200; 1 of the 10 misses is no answer (2026-12-25 02:19 ET)
 - [x] Review findings fixed: a misplaced join instruction, two rules stated twice, and the one-row rule against "counts in each" (2026-12-25 02:19 ET)
-- [ ] ~~99% reached~~ deferred to a further ticket: repeated filings are still counted by hand in each query
+- [ ] ~~99% reached~~ deferred to data-gaps 40: repeated filings are still counted by hand in each query
 - [ ] `Learning → skill`

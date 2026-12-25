@@ -23,7 +23,7 @@ columns:
 - name: adviser_type
   type: VARCHAR
   nullable: false
-  definition: Possible values are 'Adviser', 'Subadviser', 'Terminated Adviser' and 'Terminated Subadviser'
+  definition: "Values: 'Advisor', 'Subadvisor', 'Terminated Advisor', 'Terminated Subadvisor' (spelled with -or)"
   source: ADVISER_TYPE
   sensitivity: none
 - name: adviser_name
