@@ -340,7 +340,8 @@ datasets:
       - holding's security: master.thirteenf_holding_held_security s ON accession_number, holding_index; master.security ON entity_id
         - no option flag or value there: join silver_shown.thirteenf_holding on the same two columns; no options = put_call IS NULL
         - sum or count by s.entity_id and show m.name; never group by a name
-        - manager totals and counts keep holdings with no security master (LEFT JOIN; each line = one security)
+        - manager totals, counts and medians: FROM silver_shown.thirteenf_holding LEFT JOIN the security view; each unmatched holding = one security
+        - that view lists matched holdings only: never the base of a count, never inner joined for one
         - lists of securities: mastered only
       - One accession_number can name several managers: group filings by it before summing value, under its lowest cik; count every cik when counting managers
       - Managers with holdings: count cik only of filings that have a row in thirteenf_holding
@@ -379,20 +380,19 @@ datasets:
         - "year ended": silver.ncen_filing.report_ending_period, a date
       - Join silver.ncen_fund, ncen_registrant and ncen_filing on accession_number, never on fund_id
       - Order yearly reports by silver.ncen_filing.filing_date
-      - yearly-report funds: silver_shown.ncen_fund_latest = one row per fund and filing quarter, latest report; has cik, filing_date
-        - count rows, never series_id (some empty); detail tables join on fund_id
-        - in one filing quarter each row is one fund: count, sum and rank its rows as they are, even when asked to count each fund once
-        - series_id and fund_entity_id are each empty for some funds: never group, number or filter rows by them to find a fund
+      - One row per fund = silver.ncen_fund f JOIN silver.ncen_filing n USING accession_number, one period, RANK() = 1 by n.cik, f.series_id
+        - rank by filing_date as a date, then accession_number, newest first
+        - count rows, never series_id (some empty); never group or filter by series_id to find a fund
+        - detail tables join those rows on fund_id; fund master 'sec_series_id' = series_id, company 'cik' = cik
+        - "filed a report marked as its first": is_first_filing = 'Y' on any report of the quarter, tested before ranking
         - yearly reports only, never for a figure "as of" a date
-        - its fund_entity_id and company_entity_id join master.fund_structure and master.company on entity_id, with no identifier lookup
-        - "filed a report marked as its first": is_first_filing = 'Y' on this view already means any report of the quarter
       - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
-      - fund kind: is_etf, is_index, is_money_market = 'Y' on silver_shown.ncen_fund_latest, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
+      - fund kind: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
       - In the yearly reports fund_id is a row's key, not a fund's identifier
       - Average net assets: CASE WHEN is_money_market = 'Y' THEN daily_avg_net_assets ELSE monthly_avg_net_assets (both can be filled: never COALESCE)
       - Fees are text, as filed
-      - fund figures: silver_shown.ncen_fund_latest; filing tables (registrant, series) hold many funds: joining on accession_number repeats funds
+      - fund figures: the one-row-per-fund rows; filing tables (registrant, series) hold many funds: joining on accession_number repeats funds
         - detail tables never join on row
       - Count fund companies from silver.ncen_registrant, never through silver.ncen_fund: many have no fund row
     examples:
@@ -416,12 +416,8 @@ datasets:
       - A fund's country is the country column of its report, never its adviser's
       - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
       - the latest filing is the highest filing_id, compared as a number
-      - silver_shown.private_fund_latest = one row per fund, fund type and published month, latest filing
-        - Y/N and clean opinion = yes if any filing says so
-        - use it to count funds, also by type, with their Y/N facts and audit opinion: COUNT(DISTINCT fund_id)
-        - its fund_entity_id joins master.fund_structure
-        - use silver.private_fund_report for: filing detail tables, largest value, per-adviser totals
-      - Any count by country, state or place: silver.private_fund_report, never private_fund_latest (it holds one filing's place)
+      - Any count by country, state or place: one place per fund, from its row with the highest filing_id
+      - A count of funds by type, Y/N fact or audit opinion: COUNT(DISTINCT fund_id); fund master 'pfid' = fund_id
       - A detail table (silver.fund_administrator and the like) has no fund_id
         - join silver.private_fund_report on filing_id, reference_id, adviser_class, published; count its fund_id
       - silver.adv_custodian has a row per filing and custodian: dollars add up, advisers are COUNT(DISTINCT entity_id), never COUNT(*)

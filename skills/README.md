@@ -53,6 +53,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - No general analyst workflow skill is maintained here.
 - [business-question-designer](business-question-designer/SKILL.md) creates checked business questions from a semantic model.
 - [question-boundary-testing](question-boundary-testing/SKILL.md) tests that ambiguous and unsupported questions are asked back or refused.
+- [context-audit](context-audit/SKILL.md) holds the rules for building a question service's context, and audits it: one fact, one copy.
 - [answer-accuracy](answer-accuracy/SKILL.md) raises the share of questions answered correctly, cause by cause.
 - [root-cause-analysis](root-cause-analysis/SKILL.md) finds why something failed or surprised, from evidence, before it is fixed.
 

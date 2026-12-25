@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -328,12 +329,23 @@ def graded(engine, site, refused, question):
                      "expected": wanted, "answer": answer}
 
 
-def graded_all(engine, site, refused, questions, at_once, wrote):
-    """Each question graded, in the order given. `wrote` gets the results at the start and after each answer, the unanswered ones waiting."""
+def graded_all(engine, site, refused, questions, at_once, wrote, stop_at_wrong=False):
+    """Each question graded, in the order given. `wrote` gets the results at the start and after each answer, the unanswered ones waiting.
+    With `stop_at_wrong`, no question is asked after the first answer that is not right; those left stay waiting."""
     results = [{"question": each["question"], "view": each["view"], "kind": each.get("kind"), "verdict": "waiting"} for each in questions]
     wrote(results)
+    missed_one = threading.Event()
+
+    def ask(place):
+        if missed_one.is_set():
+            return results[place]
+        result = graded(engine, site, refused, questions[place])
+        if stop_at_wrong and result["verdict"] != "right":
+            missed_one.set()
+        return result
+
     with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
-        asked = {pool.submit(graded, engine, site, refused, question): place for place, question in enumerate(questions)}
+        asked = {pool.submit(ask, place): place for place in range(len(questions))}
         for done in concurrent.futures.as_completed(asked):
             results[asked[done]] = done.result()
             wrote(results)
@@ -350,6 +362,7 @@ def main(argv=None):
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--missed", type=Path, metavar="RUN", help="Ask only what this saved run of every question did not get right")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
+    parser.add_argument("--stop-at-wrong", action="store_true", help="With --out: ask nothing more after the first answer that is not right")
     parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
     parser.add_argument("--joins", action="store_true", help="With --probe: ask about the semantic model's joins instead")
     parser.add_argument("--stores", default="master,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
@@ -413,7 +426,7 @@ def grades(site, feed, args):
 
                 question_dashboard.write(args.dashboard)
 
-        results = graded_all(engine, site, feed.Refused, questions, args.at_once, wrote)
+        results = graded_all(engine, site, feed.Refused, questions, args.at_once, wrote, args.stop_at_wrong)
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     for each in results:

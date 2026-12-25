@@ -204,7 +204,7 @@ def described(rules, schema):
 def fed(model, inventory, schema):
     """The model with the Certified definitions in its terms, attributes, tables and columns; what the plan did not feed."""
     feed = loaded(Path(__file__).with_name("catalog-feed.py"))
-    wanted, patches, report = feed.overlay(copy.deepcopy(model), inventory, schema, feed.latest_views())
+    wanted, patches, report = feed.overlay(copy.deepcopy(model), inventory, schema)
     text = {patch["node_id"]: patch["description"] for patch in patches}
     for database in wanted["data_layer"]["databases"]:
         for one in database["schemas"]:

@@ -81,22 +81,6 @@ def test_each_gap_is_reported_a_certified_table_not_imported_and_a_column_the_in
     assert report["columns_without_definition"] == {"visit": ["ward"]}
 
 
-def test_a_latest_view_takes_the_definitions_of_the_tables_it_shows():
-    imported = model()
-    shown = [{"id": "v-id", "name": "visit_id", "description": "generated"}, {"id": "v-slip", "name": "slip", "description": "generated"}]
-    imported["data_layer"]["databases"][0]["schemas"].append(
-        {"id": "s2", "name": "silver_shown", "tables": [{"id": "v", "name": "visit_latest", "description": "generated", "columns": shown}]})
-    inventory = [dataset(["visit", "slip"], table("visit", "One visit.", visit_id="The visit's number."),
-                         table("slip", "One slip.", visit_id="The slip's copy.", slip="The slip it came on."))]
-    latest = {"silver.visit_latest": {"of": "silver.visit", "filed_in": "silver.slip"}}
-
-    _, patches, _ = feed.overlay(imported, inventory, "silver", latest)
-
-    said = {patch["node_id"]: patch["description"] for patch in patches}
-    assert said["v-id"] == "The visit's number." and said["v-slip"] == "The slip it came on."
-    assert "v" not in said  # the view keeps its own description: it is not the table
-
-
 def test_only_tables_inside_the_ceiling_and_signed_off_are_fed():
     inventory = [dataset(["visit"], table("visit", "One visit."), within_ceiling=False), dataset(None, table("draft_visit", "Draft."))]
     _, patches, report = feed.overlay(model(), inventory, "silver")

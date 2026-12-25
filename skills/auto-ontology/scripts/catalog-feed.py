@@ -77,24 +77,9 @@ def _names(definition, value):
     return re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", definition) is not None
 
 
-def latest_views(config=Path("infra/catalog-sources.json")):
-    """The `latest` views the catalog sources make: each is defined by the tables it shows."""
-    return {view: shown for source in json.loads(config.read_text())["sources"] for view, shown in source.get("latest", {}).items()}
-
-
-def with_views(held, latest):
-    """`held` and each `latest` view of the catalog sources, defined by the tables whose columns it shows."""
-    held = dict(held)
-    for view, shown in latest.items():
-        tables = [held.get(name.split(".")[1]) for name in (shown.get("filed_in"), shown["of"]) if name]
-        if all(tables):  # the view keeps its own description
-            held[view.split(".")[1]] = {"description": None, "columns": [column for table in tables for column in table["columns"]]}
-    return held
-
-
-def overlay(model, inventory, schema, latest=None):
+def overlay(model, inventory, schema):
     """(the model fed, the node patches, the report) for the tables of `schema` in an exported native model file."""
-    held = with_views(certified(inventory), latest or {})
+    held = certified(inventory)
     # a withheld table is imported as its view, under the table's own name in the `<schema>_shown` schema
     tables = {each["name"]: each for database in model["data_layer"]["databases"]
               for one in sorted(database["schemas"], key=lambda one: one["name"] == schema)
@@ -143,7 +128,7 @@ def main():
     parser.add_argument("--rules", type=Path, default=Path("install/rules"))
     parser.add_argument("--out", type=Path, required=True, help="Folder for model.yaml and patches.json")
     args = parser.parse_args()
-    fed, patches, report = overlay(yaml.safe_load(args.model.read_text()), described(args.rules, args.schema), args.schema, latest_views())
+    fed, patches, report = overlay(yaml.safe_load(args.model.read_text()), described(args.rules, args.schema), args.schema)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "model.yaml").write_text(yaml.safe_dump(fed, sort_keys=False))
     (args.out / "patches.json").write_text(json.dumps(patches, indent=2))

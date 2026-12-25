@@ -6,13 +6,6 @@ Run with PYTHONPATH=. uv run --no-project --with 'psycopg[binary]' --with sqlalc
 A reader holds SELECT on every table and view of the stores (schemas) its source names, read from the database itself (operator, 2026-12-18:
 "all 126, no exceptions"), and nothing else: no write privilege, and no schema-wide or future-table grant, so a table added later is
 readable after the next provisioning. The withheld tables below are the one exception.
-
-A source may also name `latest` views ({"schema.view": {of, filed_in, on, one_row_per, latest_by, numbers, any_yes, masters}}): a table that repeats a thing for
-each filing of it, shown with one row each, from the latest filing, with the ids of its masters.
-
-A source may withhold columns (`withheld`: {"schema.table": [columns]}; operator, 2026-12-24: a CUSIP is stored and never shown).
-The reader is not granted that table; it reads a view of the table without those columns, under the table's own name, in the schema
-`<schema>_shown`, which is one of its stores. Making the views needs SQLAlchemy.
 """
 
 import argparse
@@ -128,15 +121,15 @@ def owner_url(owner, store):
 
 def show(source, owner):
     """Make the views of the source's `<schema>_shown` schema anew, and no other view in it: each withheld table without its withheld
-    columns, and each `latest` view. A view reads its table with its owner's rights, so the reader needs no grant on the table."""
+    columns. A view reads its table with its owner's rights, so the reader needs no grant on the table."""
     import sqlalchemy as sa
 
     from bezalel.reader_views import set_views
 
-    withheld, latest = source.get("withheld", {}), source.get("latest", {})
-    if not (withheld or latest):
+    withheld = source.get("withheld", {})
+    if not withheld:
         return
-    [schema] = {name.split(".")[0] for name in [*withheld, *latest]}
+    [schema] = {name.split(".")[0] for name in withheld}
     engine = sa.create_engine(sa.make_url(owner_url(owner, schema)).set(drivername="postgresql+psycopg"))
     try:
         def held(name):
@@ -151,55 +144,10 @@ def show(source, owner):
         for name in withheld:
             table = held(name)
             selects[table.name] = sa.select(*table.c)
-        for name, view in latest.items():
-            filings = held(view["filed_in"]) if "filed_in" in view else None
-            identifiers = sa.table("identifier", *map(sa.column, ["entity_id", "entity_type", "identifier_type", "value"]),
-                                   schema="master")
-            selects[name.split(".")[1]] = with_masters(latest_of(held(view["of"]), filings, view), identifiers, view)
         set_views(engine, f"{schema}_shown", {})  # a view cannot be replaced by one with fewer columns
         set_views(engine, f"{schema}_shown", selects)
     finally:
         engine.dispose()
-
-
-def latest_of(rows, filings, view):
-    """`rows`, with what their filing states when it is another table, one row for each `one_row_per`: the one from the latest
-    filing by `latest_by`, a column of `numbers` compared as a whole number. An `any_yes` column says yes ('Y' or 'Yes') when
-    any of those filings does, such as a fund marked first on a report later amended."""
-    import sqlalchemy as sa
-
-    filed = [] if filings is None else [column for column in filings.c if column.name not in rows.c]
-    both = {column.name: column for column in [*rows.c, *filed]}
-    group = [both[name] for name in view["one_row_per"]]
-    order = [sa.cast(both[name], sa.BigInteger) if name in view.get("numbers", []) else both[name] for name in view["latest_by"]]
-    place = sa.func.row_number().over(partition_by=group, order_by=[each.desc() for each in order])
-    for name in view.get("any_yes", []):
-        said = sa.func.max(sa.case((both[name].in_(["Y", "Yes"]), both[name]))).over(partition_by=group)
-        both[name] = sa.func.coalesce(said, both[name]).label(name)
-    query = sa.select(*both.values(), place.label("place"))
-    if filings is not None:
-        query = query.select_from(rows.join(filings, rows.c[view["on"]] == filings.c[view["on"]]))
-    ranked = query.subquery()
-    return sa.select(*(ranked.c[name] for name in both)).where(ranked.c.place == 1)
-
-
-def with_masters(rows, identifiers, view):
-    """`rows` with the id of each master its `masters` names, looked up by the identifier a column holds, so a query joins the
-    master by id. A value that two masters hold gives no id, never two rows."""
-    import sqlalchemy as sa
-
-    if not view.get("masters"):
-        return rows
-    found = rows.subquery("latest")
-    columns, joined = list(found.c), found
-    for name, master in view["masters"].items():
-        held = (sa.select(identifiers.c.value, sa.func.min(identifiers.c.entity_id).label("entity_id"))
-                .where(identifiers.c.identifier_type == master["identifier_type"],
-                       identifiers.c.entity_type == master["entity_type"])
-                .group_by(identifiers.c.value).having(sa.func.count() == 1).subquery(name))
-        joined = joined.outerjoin(held, held.c.value == found.c[master["column"]])
-        columns.append(held.c.entity_id.label(name))
-    return sa.select(*columns).select_from(joined)
 
 
 def shared_password(saved, role):

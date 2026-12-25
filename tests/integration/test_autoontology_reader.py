@@ -229,68 +229,6 @@ def test_a_withheld_column_is_read_through_neither_the_table_nor_its_view_even_a
             assert cur.fetchall() == [(1,)]
 
 
-def test_the_latest_view_holds_one_row_per_key_from_the_latest_filing(tmp_path, monkeypatch):
-    with pg16.server() as server:
-        if server.port is None:
-            pytest.skip("the reader's own login is verified over a loopback port")
-        url = server.url(driver="postgresql")
-        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
-            cur.execute("CREATE SCHEMA silver")
-            cur.execute("CREATE TABLE silver.visit (slip text, ward text, outcome text, is_new text)")
-            cur.execute("CREATE TABLE silver.slip (slip text, patient text, filed date, patient_note text)")
-            cur.execute("INSERT INTO silver.slip VALUES ('a1', 'p1', '2026-01-01', 'x'), ('a2', 'p1', '2026-02-01', 'x'), ('a3', 'p2', '2026-01-01', 'x')")
-            # p1 amends the north slip; a ward with no name is a ward of its own
-            cur.execute("INSERT INTO silver.visit VALUES ('a1', 'north', 'first', 'Y'), ('a2', 'north', 'amended', 'N'), "
-                        "('a1', '', 'unnamed', 'N'), ('a3', 'north', 'other', 'N')")
-        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
-        latest = {"silver.visit_latest": {"of": "silver.visit", "filed_in": "silver.slip", "on": "slip",
-                                          "one_row_per": ["patient", "ward"], "latest_by": ["filed", "slip"],
-                                          "any_yes": ["is_new"]}}
-        source = {"variable": "DATA_DATABASE_URL", "role": "invented_latest_reader", "stores": ["silver", "silver_shown"],
-                  "latest": latest, "withheld": {"silver.slip": ["patient_note"]}}
-
-        reader, _ = readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)
-
-        with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
-            cur.execute("SELECT patient, ward, outcome, is_new FROM silver_shown.visit_latest ORDER BY patient, ward")
-            # an earlier filing's yes stands, though the latest one says no
-            assert cur.fetchall() == [("p1", "", "unnamed", "N"), ("p1", "north", "amended", "Y"), ("p2", "north", "other", "N")]
-            with pytest.raises(psycopg.errors.UndefinedColumn):  # a withheld column is in no view of the schema
-                cur.execute("SELECT patient_note FROM silver_shown.visit_latest")
-
-
-def test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_by_id(tmp_path, monkeypatch):
-    with pg16.server() as server:
-        if server.port is None:
-            pytest.skip("the reader's own login is verified over a loopback port")
-        url = server.url(driver="postgresql")
-        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
-            cur.execute("CREATE SCHEMA silver")
-            cur.execute("CREATE SCHEMA master")
-            cur.execute("CREATE TABLE silver.visit (slip text, patient text, outcome text, cleared text)")
-            # slip 100 is later than slip 99, though it sorts before it as text
-            cur.execute("INSERT INTO silver.visit VALUES ('99', 'p1', 'first', 'Yes'), ('100', 'p1', 'amended', 'No'), "
-                        "('5', 'p2', 'two masters', 'Not yet'), ('6', 'p3', 'no master', NULL)")
-            cur.execute("CREATE TABLE master.identifier (entity_id text, entity_type text, identifier_type text, value text)")
-            cur.execute("INSERT INTO master.identifier VALUES ('m1', 'person', 'badge', 'p1'), ('x', 'company', 'badge', 'p1'), "
-                        "('m2', 'person', 'badge', 'p2'), ('m3', 'person', 'badge', 'p2')")
-        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
-        latest = {"silver.visit_latest": {"of": "silver.visit", "one_row_per": ["patient"], "latest_by": ["slip"], "numbers": ["slip"], "any_yes": ["cleared"],
-                                          "masters": {"person_entity_id": {"column": "patient", "identifier_type": "badge",
-                                                                           "entity_type": "person"}}}}
-        source = {"variable": "DATA_DATABASE_URL", "role": "invented_master_reader", "stores": ["silver", "silver_shown"],
-                  "latest": latest}
-
-        reader, _ = readers.provision(source, {}, tmp_path / "reader.env", plain_loopback=True)
-
-        with psycopg.connect(reader, autocommit=True) as read, read.cursor() as cur:
-            cur.execute("SELECT patient, outcome, person_entity_id FROM silver_shown.visit_latest ORDER BY patient")
-            assert cur.fetchall() == [("p1", "amended", "m1"), ("p2", "two masters", None), ("p3", "no master", None)]
-            cur.execute("SELECT patient, cleared FROM silver_shown.visit_latest ORDER BY patient")
-            # a yes spelled 'Yes' stands too; with no yes the latest filing's own words stay
-            assert cur.fetchall() == [("p1", "Yes"), ("p2", "Not yet"), ("p3", None)]
-
-
 def test_a_withheld_column_the_table_does_not_have_stops_the_provisioning(tmp_path, monkeypatch):
     """A renamed column must not be shown in silence."""
     with pg16.server() as server:

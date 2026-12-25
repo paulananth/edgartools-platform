@@ -24,6 +24,11 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
   for counting yearly-report funds, detail tables and owner joins (failed first: `test_a_latest_view_takes_the_definitions_of_the_tables_it_shows`, `overlay` took no views;
   `test_the_latest_view_orders_filing_numbers_as_numbers_and_names_the_master_by_id`, it showed `No` where a filing said `Yes`) (2026-12-25 09:51 ET)
 - [ ] Specs registered, readers reprovisioned, feed and rules applied, confirmed by export
+- [x] A run stops at its first miss: `--stop-at-wrong` (test_a_run_told_to_stop_asks_nothing_after_the_first_miss, failed first: TypeError, unexpected keyword) (2026-12-25 11:17 ET)
+- [ ] Median securities counted from the matched-holdings view (102 for 100, measured both ways): rule names the trap; apply and ask again
+- [x] A fact in one place only (operator: "one fact cannot have two copies"): the latest fund views removed, "one row per fund" is a definition (test_the_declared_context_holds_each_fact_and_rule_once, failed first: the two views repeat their tables) (2026-12-25 11:17 ET)
+- [x] The context-building rules live in the `context-audit` skill; semantic-views and answer-accuracy link to it (2026-12-25 11:17 ET)
+- [ ] Hosted: readers reprovisioned (drops the views), AutoOntology holds them no more, rules applied
 - [ ] The same questions asked twice, then one full run
 - [ ] A join on `series_id` AutoOntology inferred on the latest fund view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart

@@ -43,51 +43,19 @@ AutoOntology reads PostgreSQL keys from a view that hides them from a login that
 
 ## Declare a domain
 
-A rule about a join names its trap: a master with an empty name, a masked identifier that matches nothing, a table of a
-filing that repeats each of its rows.
-
-A rule names exactly what it changes, since it is applied wherever its words fit: say which clause a column goes in and in
-what place ("order by the figure; the key only breaks a tie"), and which figure changes sign, never a kind of figure.
-
-A question's words steer the choice of domain: where a phrase of one domain's name also asks for another domain's figure,
-say in the rules which one holds it.
+How a rule is worded, and what may be declared at all (one fact, one copy), is [context-audit](../context-audit/SKILL.md): read it first.
 
 Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Ossie](https://ossie.apache.org/) semantic model
 (core-spec 0.3); `tests/fixtures/ossie/ossie-schema.json` is the official schema it is checked against.
 
 | Ossie place | Write |
 |---|---|
-| The model's `ai_context.instructions` | What every answer keeps, whatever its domain, as a [numbered list](#write-the-instructions-as-a-numbered-list) |
+| The model's `ai_context.instructions` | What every answer keeps, whatever its domain, as a [numbered list](../context-audit/SKILL.md#2-write-a-rule) |
 | A dataset whose `source` is a query, named for the domain | The domain's worked query: one business question in `ai_context.examples`, its full query (with the master-view and reference-view lookups the domain needs) as the `source`, the domain in `description`, and in `ai_context.instructions` what makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat. The domain's tables are the ones its SQL names. A question is shown only the query's first 500 characters, so a longer one is refused |
 | A `metrics` entry of a table's dataset (`source: {kind: table, identifier: [schema, table]}`) | A name no other metric uses, a description that names the filters it needs, the aggregate as `expression.sql`, and the domain as its one `extended_metadata.group_labels`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
 | `relationships` | A join between two silver tables that no spec declares as parent and child |
 
 Write standard SQL on the silver tables, the master views and the reference views; a master view shows the attributes its Gold dimension declares. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
-
-## Write the instructions as a numbered list
-
-Every question pays for the organization instruction, so it is token-efficient Markdown, numbered 1, 1.1, 1.1.1:
-
-```
-1 Every answer
-1.1 Show names, never identifiers
-1.1.1 code: its label from the code set's reference view
-2 Company fundamentals
-2.1 Measure: filter one measure and fiscal_year; never sum it
-```
-
-- **The script numbers.** Declare a literal block (`|-`) of `- rule` lines, each with `  - detail` lines under it; section 1 is the
-  model's, then one section for each domain. A line that is neither is refused. Never type a number: one rule added would move the rest.
-- **One rule a line, one idea a rule.** Lead with the subject, then the filter, column or value to use. Drop articles, reasons and
-  politeness; keep the exact table, column and code.
-- **A detail only narrows its rule.** A third idea is a rule of its own; there is no fourth level.
-- **State a rule once:** in section 1 when two domains need it, else in its domain.
-- **Shorten without losing meaning.** Cut every word that changes no query. Keep every table, column, code, filter,
-  exception and which rule wins. Use `=`, `;` and `()` for words; examples only where a rule fails without one.
-- **A line over 160 characters holds two ideas:** split it, or move its narrowing into a detail.
-- **No two rules disagree.** Before adding one, find the rules and metric descriptions on the same table or word, and
-  change them in the same edit; a general rule names its exception.
-- **After a rewrite,** count the characters before and after, and ask each changed domain's questions again.
 
 ## Put it in, and check it
 

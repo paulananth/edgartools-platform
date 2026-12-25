@@ -53,17 +53,16 @@ not fix, and say which questions it answered.
 
 ## Fix the cause, not the question
 
-- Never write a question's answer, names or numbers into a rule or an example.
-- Before adding a rule, check the instructions do not already hold it. State each rule once.
-- A rule must be right for the next question of its kind. If it serves one question only, it is not a rule.
+- A rule or definition is written by [context-audit](../context-audit/SKILL.md), which also holds that no fact is copied.
 - Loosen nothing to raise the score: not the grader, not the expected answer, not the question.
 
 ## Repeat
 
-1. Ask the missed questions again on the same setup, to check each fix. This tests a fix; it is not a score. Only a question
+1. Stop a run at its first miss (`ask_questions.py --stop-at-wrong`), trace it, fix the context, then start the run again.
+2. Ask the missed questions again on the same setup, to check each fix. This tests a fix; it is not a score. Only a question
    missed again is a steady miss, and a steady miss is what a stronger model is for.
-2. Run the whole set again. A fix can break a question that was right.
-3. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
-4. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
+3. Run the whole set again. A fix can break a question that was right.
+4. An answer can be right once and wrong the next time with no change. Count it, and treat a repeat as a rule not followed.
+5. Stop when one full run meets the target. When two rounds bring no gain, report the misses by cause and what each would need.
 
 Record each run's score, model and causes with the work's ticket, and put each general learning into the skill that owns it.

@@ -1,6 +1,6 @@
 ---
 name: business-question-designer
-description: Creates original business questions that span several subjects, from a semantic model, worded as a business person would ask them and checked to be answerable. Use when asked to generate, improve, check or de-duplicate business questions, a question set or a grading list.
+description: Creates original business questions that span several subjects, from a semantic model, worded as a business person would ask them and checked to be answerable. Use when asked to generate, improve, check or de-duplicate business questions, a question set or a grading list, or to judge whether a question is useful or what its business value is.
 ---
 
 # Business question designer
@@ -60,7 +60,7 @@ Every kept question:
 
 | Check | The question passes when |
 |---|---|
-| Business value | The intended reader would care about the answer, and a decision it supports can be named |
+| Business value | It passes [the usefulness test](#is-the-question-worth-asking) |
 | Semantic support | The model supports every measure, noun, filter, time idea and calculation asked for |
 | Connection | A declared relationship path joins every subject it needs, with no forbidden join, direct or indirect |
 | Execution safety | Grain, adding up, double counting, dates, required filters, units and balances follow the model's instructions |
@@ -78,6 +78,35 @@ Wording that has been read two ways:
 
 Replace a question that fails one. Wording that sounds plausible proves nothing: write the query for its expected answer, run
 it as the reader, and keep the question only when it returns a sensible result inside the service's time limit.
+
+## Is the question worth asking
+
+Run this on every question, new or already declared, before anything else about it. Write one line:
+**who asks, what they decide, and what they do differently for a high answer than for a low one.** No line, no question.
+
+Then ask **why does it matter?**, ask it again of that answer, and go on until it ends at money, a risk or a choice someone
+makes. A chain that ends at "it is interesting" or "good to know" is a cut. Write the chain for a kept question too: a
+question is never kept by default.
+
+**Does the answer lead somewhere?** A kept question also passes one of these:
+
+- **Trend:** it reads two or more periods, so the answer can show what is rising, falling or turning.
+- **Story:** it sets groups side by side, or a part against its whole, so the answer can surprise and raise the next question
+  ([data-storytelling](../data-storytelling/SKILL.md)).
+
+One date and one list of names does neither: rework it, usually by asking how the list or the figure changed since an earlier period.
+
+| Verdict | When |
+|---|---|
+| Keep | The line is written, and the answer names what to act on (which company, fund or adviser) or shows a change that calls for action |
+| Rework | The subject matters but the answer only describes a crowd: a count, a median, a share |
+| Cut | The same action follows whatever the answer is, or it checks the data itself |
+
+- A figure about a crowd is useful as a **benchmark** only when the question also says what is compared with it: a named
+  company, fund or adviser, or an earlier period.
+- Hard to compute is not useful to know.
+- Judge the value, not the result: never cut a declared question because the service answers it wrongly. Report each cut with
+  its line, and let the operator decide before a graded set changes, since its count is the target.
 
 ## 6. Check originality by business aim
 
