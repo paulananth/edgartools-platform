@@ -37,7 +37,8 @@ ai_context:
       - a count is whole
     - Several named figures about one population ("only, only and both"; "A, B and other funds") go in one row, a column each; "by each" stays one row each
       - asked "in one line", or for one group and "other": never GROUP BY the group; one column each, by FILTER (WHERE ...)
-    - Adding parts of one total (buybacks and dividends paid): a part not filed counts as 0, in the sum and in every test; this wins over "a missing figure fails"
+    - Adding parts of one total (buybacks and dividends paid): one figure, SUM(line_item_amount) FILTER (WHERE line_item IN (the parts))
+      - never a column per part, and never count or require the parts filed: a part not filed adds nothing; this wins over "a missing figure fails"
     - A loss or a fall the question names is given as a positive number: turn the negative result round; money lost by a company or a fund too
       - net income or net flow keeps its sign only when asked by that name, or when the question asks for a negative figure
       - filed amounts are added as filed: never through ABS

@@ -47,6 +47,7 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] Three reviews of PR 3031 (risky-reviewer): a rule naming two removed columns, a dead copy check, a lost docstring, typed lists, overlong lines, a stale skill line, one rule shaped on a question: fixed (2026-12-25 14:32 ET)
 - [x] "Monthly average" and "daily average" take that column alone: two rules had collided in a run (2026-12-25 14:32 ET)
 - [x] A run asks first what earlier runs missed (operator: "start from failed question"); test_questions_missed_before_are_asked_first_and_kept_in_their_place failed first: no attribute missed_before (2026-12-25 14:32 ET)
+- [x] A run stopped after 7: companies with no buybacks were dropped; the rule gives the one-sum form; asked three times, right twice, a rule not always followed (2026-12-25 14:49 ET)
 - [ ] Rewrite the 41 that only describe a crowd and add a time comparison where the data allows (of 66), each expected answer run on the store
 - [ ] Six moonshot questions as a stretch set, outside the 99% count: answerability checked
 - [ ] The same questions asked twice, then one full run
