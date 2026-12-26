@@ -15,7 +15,6 @@ Missing data: never captured. Read on the hosted store as the catalog reader, 20
 ## Checklist
 
 - [x] Scope decided and requests permitted: 424B4, 424B1 and 424B5 filings of the last two years, about 15K, never 424B2. Asked with those forms and figures (estimated from 529 daily indexes on this Mac), the operator answered "yes, use many lanes as possible" (2026-12-25 20:36 ET)
-- [ ] Decided with source-parity 31: which prospectuses, and how far back (the operator's word on the requests)
 - [ ] Captured and loaded; priced IPOs with a prospectus counted
 - [ ] Registrations with no price read against a few filings: not stated, or missed by the reader
 - [ ] Learning → skill

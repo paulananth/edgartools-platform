@@ -15,7 +15,6 @@ and no provider request is sent without permission.
 ## Checklist
 
 - [x] Scope decided and requests permitted: 424B4, 424B1 and 424B5 filings of the last two years, about 15K, never 424B2. Asked with those forms and figures (estimated from 529 daily indexes on this Mac), the operator answered "yes, use many lanes as possible" (2026-12-25 20:36 ET)
-- [ ] The operator decides which 424B form types and how many years to capture, and permits the requests
 - [ ] The count of filings, the requests and the bytes estimated from the daily index before the capture
 - [ ] The captured folder added to `sources/sec.prospectus/inputs.yaml`, and loaded
 - [ ] `prospectus_offering`, `prospectus_cover_line` and `prospectus_underwriter` counted again on the hosted store
