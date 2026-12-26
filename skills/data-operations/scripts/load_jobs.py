@@ -257,11 +257,20 @@ def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.paren
     defaults = chain.get("defaults") or {}
     subpipelines = [resolve_input({**defaults, "capture_run": f"{chain['capture_label']}-{definition['name']}", **definition}, sources)
                     for definition in defined(chain)]
-    # A forced load's revision ends with the delivery's position: each publishes its own, numbered in the order the deliveries rank unforced,
-    # not the order they are listed in, so an older period never stands over a newer one. One that states no rank is below every one that does.
-    every = [one for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())]
-    for place, delivery in enumerate(sorted(every, key=lambda one: one.get("revision") or 0)):
+    # A forced load's revision ends with a place: one a bundle, numbered in the order the deliveries rank unforced, not the order they are
+    # listed in, so an older period never stands over a newer one. One that states no rank is below every one that does.
+    every = [(subpipeline, one) for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())]
+    ordered = sorted(every, key=lambda held: held[1].get("revision") or 0)
+    counts = [1] * len(ordered)
+    if os.environ.get(FORCE):  # many deliveries, each a read of its receipts: read side by side
+        for source in {subpipeline["source"] for subpipeline, _ in ordered}:
+            reading_of(source)  # once, before the readers would each read it
+        with ThreadPoolExecutor(capture_folders.READERS) as readers:
+            counts = list(readers.map(lambda held: bundle_count(held[0]["source"], held[0]["target"], capture_of(held[1])), ordered))
+    place = 0
+    for (_, delivery), count in zip(ordered, counts, strict=True):
         delivery["position"] = place
+        place += count
     for subpipeline in subpipelines:
         priority = subpipeline.get("priority", 3)
         if type(priority) is not int or priority not in (1, 2, 3):  # `true` and `2.0` are not tiers
@@ -1690,6 +1699,29 @@ def capture_of(subpipeline: dict) -> str:
     return f"{captures().rstrip('/')}/{subpipeline['capture']}"
 
 
+@functools.cache
+def reading_of(source: str) -> dict:
+    """A source's rules, read once a process: a forced load asks them for each of thousands of deliveries."""
+    from bezalel.rules import files
+
+    return files.source(source)
+
+
+@functools.cache
+def bundle_count(source: str, target: str, capture: str) -> int:
+    """The bundles a delivery is cut into, by the engine's own cut: the places a forced load's revisions take for it."""
+    from bezalel.mdm import raw_capture
+    from bezalel.rules import loading
+
+    try:
+        cut = loading.cut_bundles(reading_of(source), target, raw_capture.located(capture))
+    except (FileNotFoundError, ValueError):  # S3 answers a missing object with a ValueError
+        if capture_folders.RECEIPTS in capture_folders.located(capture).files(""):
+            raise  # held but unreadable: a guessed count would rank deliveries wrongly
+        return 1  # a capture this place does not hold: its own load stops on it
+    return max(1, len(cut))
+
+
 def arguments(subpipeline: dict) -> list[str]:
     args = ["--source", subpipeline["source"], "--target", subpipeline["target"], "--capture", capture_of(subpipeline),
             "--capture-run", subpipeline["capture_run"], "--stores", str(STORES),
@@ -1699,9 +1731,12 @@ def arguments(subpipeline: dict) -> list[str]:
         args += ["--document", document]
     if "revision" in subpipeline and not os.environ.get(FORCE):
         args += ["--revision", str(subpipeline["revision"])]
-    # Each bundle of a delivery publishes one second above the one before it: a subject two bundles both hold is two
-    # publications in order, not one revision with two contents. Only a revision on the time scale has the room.
-    if os.environ.get(FORCE) or capture_folders.on_time_scale(subpipeline.get("revision", 0)):
+    # Each bundle of a delivery publishes above the one before it: a subject two bundles both hold is two publications in
+    # order, not one revision with two contents. A forced load steps one place, inside the delivery's own places; a
+    # captured revision steps one second, and only one on the time scale has the room.
+    if os.environ.get(FORCE):
+        args += ["--bundle-step", "1"]
+    elif capture_folders.on_time_scale(subpipeline.get("revision", 0)):
         args += ["--bundle-step", str(capture_folders.SECOND)]
     for name, value in (subpipeline.get("facts") or {}).items():
         args += ["--fact", f"{name}={value}"]
@@ -1709,8 +1744,8 @@ def arguments(subpipeline: dict) -> list[str]:
         # The engine names a forced capture run `<run>+force-<its time>`: one time for every attempt, so all of them are one
         # publication. Each attempt prepares every document again (`--all`), those an earlier attempt loaded too.
         # A forced load is a new publication: the engine refuses one revision with other content (the run name changes, and a
-        # source's quarters each publish their own), so each delivery's revision is the forced time and its place in the
-        # file (`capture_folders.revision`). The place has a fixed width, so a later forced load ranks above an earlier one
+        # source's quarters each publish their own), so each delivery's revision is the forced time and its first bundle's
+        # place (`capture_folders.revision`). The place has a fixed width, so a later forced load ranks above an earlier one
         # however many dated folders add deliveries, and a folder captured after a forced load ranks above it.
         at = datetime.fromisoformat(os.environ[FORCE]).astimezone(timezone.utc)
         args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, subpipeline.get("position", 0)))]

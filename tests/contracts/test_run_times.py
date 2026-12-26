@@ -49,10 +49,10 @@ def test_a_revision_on_the_time_scale_steps_each_bundle_by_one_second(monkeypatc
     assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 2026051400000000000})) == "100000"
 
 
-def test_a_forced_load_steps_each_bundle_by_one_second(monkeypatch):
+def test_a_forced_load_steps_each_bundle_by_one_place(monkeypatch):
     import load_jobs
     monkeypatch.setenv(load_jobs.FORCE, "2026-12-21T17:00:00Z")
-    assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 3})) == "100000"
+    assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 3})) == "1"
 
 
 def test_a_revision_counted_in_ones_has_no_room_for_a_step(monkeypatch):
