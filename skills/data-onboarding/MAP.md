@@ -143,6 +143,19 @@ Do not ask:
 - whether a defect blocks (it does);
 - which value fills a shared field, when the entity type file already says.
 
+### A value read from prose is checked for correctness, not only for fill
+
+A pattern over a document's text finds the first sentence that looks right. The same words state an assumed value, an
+earlier event, another instrument or a total, so a filled column can be a wrong one. Before the rule is set:
+
+1. **Read the matched sentences** of a sample of captured documents and mark each right, wrong or unclear. Where the
+   document states the fact twice (a table and a sentence), compare the two first and read where they differ or only one
+   exists. Run the reading directly on the files (`rules/source_engine.py`, `SourceEngine.read`): no store is needed.
+2. **Refuse what is not this document's fact** (assumed, illustrative, past, another instrument, a total). An empty
+   value is better than a wrong one.
+3. **Score again on a sample the wording was not tuned on**, and give both results with the rule.
+4. **Before calling a value missing, look in every table the reading writes.** A sibling table may already hold it.
+
 ### Visual rule trial
 
 When a supported family applies, run Rules Try **in the current conversation** once the rule meaning is agreed. Use invented inputs and an independently specified expected result. Use `prepare_record` for fixed-type contract mapping, `prepare_by_type_rule` for mapping with a classification rule, `entity_type` for classification, or `check_record` for a quality check. Other families and examples are in the checkout's `docs/rules-try/`.
