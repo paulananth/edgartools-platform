@@ -45,6 +45,22 @@ other Security holds any of their symbols. Of the 1,470, the company has no othe
 307 and two or more for 113. Of the 307, 124 are a common stock where the filing's share title says common or
 ordinary (class letters not compared); the rest are a unit, warrant, fund or other type, or file no share title.
 
+## Why Form 4 made a second Security
+
+Operator, 2026-12-26: "fix the root cause". Read on the hosted store with the two read-only logins, 2026-12-26; nothing
+merged. 1,539 Securities are made from Form 4 records alone.
+
+- `form4-security-ticker` finds a Security by the filed symbol only. When none holds it,
+  `form4-security-issuer-symbol` creates one, without asking whether the issuer's stock already exists.
+- 121 of them have an issuer with exactly one other named Security, a common stock, and a filed title saying common or
+  ordinary. 15 of those are held out: a class letter differs or is stated on one side only. 106 are left.
+- Of the 106, the real stock holds another symbol in 71 (in 13, one symbol starts the other) and no symbol in 35 (in
+  34, OpenFIGI answered). Why the symbols differ is not checked.
+- 1,032 have an issuer with no other Security, where creating one is right; 69 have no Company for the CIK.
+
+So the symbol is not enough to find an issuer's stock, and no rule asks by issuer. Joining the pairs cleans up what
+exists; the next filing under another symbol makes the next duplicate.
+
 ## Checklist
 
 - [x] Count records with no name by entity type and source: the table and causes above, hosted store (2026-12-24 20:45 ET)
