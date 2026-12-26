@@ -18,6 +18,7 @@ import concurrent.futures
 import functools
 import http.client
 import importlib.util
+import itertools
 import json
 import os
 import re
