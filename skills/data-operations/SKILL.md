@@ -232,8 +232,9 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
   many filers report) would otherwise be one revision with two contents, refused as contradictory at the second bundle.
   `load_jobs.py` passes `--bundle-step` for every revision on the time scale; a revision counted in ones has no room for one.
   A document loaded by name keeps its bundle's step, and the plan's `last_revision` is the highest step a load publishes at.
-  A delivery's steps reach into the seconds after its revision: a second capture of the same day (`daily-<day>-2`), or a
-  capture or forced load less than a bundle count of seconds after another, ranks below the earlier one's later bundles.
+  A captured delivery's steps reach into the seconds after its revision: a second capture of the same day (`daily-<day>-2`),
+  or a capture less than a bundle count of seconds after another, ranks below the earlier one's later bundles. A forced
+  load steps one place a bundle, inside the places its delivery holds, so no delivery reaches into the next.
 - **A changed publication needs a new revision.** Diagnose a contradictory
   revision from the stored evidence and use the engine's `load --prerequisites` to read the
   proposed revision. Apply an authorized higher `revision:` from `inputs.yaml`,
