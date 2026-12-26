@@ -85,14 +85,20 @@ exists; the next filing under another symbol makes the next duplicate.
   refused `join_shape` before the fix (2026-12-26 12:57 ET)
 - [x] A later match rule sees an earlier rule's join in the same load:
   test_a_filing_naming_no_common_stock_in_the_same_load_makes_no_second_security, failed `assert 2 == 1` before (2026-12-26 12:57 ET)
-- [x] Real filings, old reading beside new: 30,312 March 2026 filings, none newly refused, no record differs but the new
-  field; 23,789 name common or ordinary stock, each issuer number 10 digits (2026-12-26 12:57 ET)
+- [x] What real titles state: 30,312 March 2026 filings, 19,724 name common or ordinary stock and no class; 3,980 more
+  name one only with a class or series and are left to the symbol (2026-12-26 13:14 ET)
+- [x] A line with no title no longer refuses a filing: test_a_line_with_no_title_never_refuses_the_filing, refused
+  `join_shape` before (review of #3074) (2026-12-26 13:14 ET)
+- [x] A title naming another instrument or a class states nothing (the rule does not guess): the warrant, preferred,
+  unit, depositary and class cases of the title test, which the first build matched (review of #3074) (2026-12-26 13:14 ET)
 - [x] Quality checks on the title (operator, 2026-12-26: "data quality rules must be written"): filled, and no filler word;
   the writer's own checks on 86,149 lines flag 0 and 5 (2026-12-26 12:57 ET)
 - [ ] A check that finds a duplicate Security on every load (a Form 4 Security beside its issuer's one common stock): no
   check type compares two golden records
-- [ ] A filing with no common or ordinary title (6,523 of 30,312) still creates by symbol when no Security holds it
-- [ ] Rule on class letters: the match does not compare them
+- [ ] A filing that names no plain common stock (10,588 of 30,312) still creates by symbol when no Security holds it
+- [ ] Two filings of one company under two symbols that OpenFIGI states no stock for still make two Securities
+- [ ] Where a symbol is already on a Form 4 Security and a later filing joins OpenFIGI's stock, the symbol has two
+  holders and later filings naming no common stock go to review: joining the duplicates clears it
 - [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
 - [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load

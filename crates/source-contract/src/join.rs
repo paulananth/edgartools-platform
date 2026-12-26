@@ -30,8 +30,9 @@ fn push(output: &mut String, text: &str) -> Result<(), Rejected> {
     Ok(())
 }
 
-/// `one_is_a_list`: XML has no arrays, so an element that appears once is a list of one, as `each` reads it.
-pub(crate) fn read(start: &El, args: &Value, one_is_a_list: bool) -> Result<Val, Rejected> {
+/// `xml`: XML has no arrays, so an element that appears once is a list of one, as `each` reads it, and with
+/// `skip_empty` an item with no such element, or an empty one, is skipped as an empty value is.
+pub(crate) fn read(start: &El, args: &Value, xml: bool) -> Result<Val, Rejected> {
     let lookup = if setting(args,"path_mode") == Some("literal") { lookup_literal } else { lookup_shape };
     let items = match lookup(start,setting(args,"path").unwrap())? {
         Found::Missing => return Ok(Val::Null),
@@ -41,7 +42,7 @@ pub(crate) fn read(start: &El, args: &Value, one_is_a_list: bool) -> Result<Val,
             Some(Child::Many(items)) => items.iter().collect(),
             _ => return Err(Rejected::new("join_shape", "Join requires an array")),
         },
-        Found::El(el) if one_is_a_list => vec![el],
+        Found::El(el) if xml => vec![el],
         _ => return Err(Rejected::new("join_shape", "Join requires an array")),
     };
     if items.len() as u64 > args["max_items"].as_u64().unwrap() { return Err(Rejected::new("join_limit", "Join exceeds max_items")); }
@@ -52,7 +53,10 @@ pub(crate) fn read(start: &El, args: &Value, one_is_a_list: bool) -> Result<Val,
             || (setting(args,"item_type") == Some("text") && (!item.scalar || item.kind != ScalarKind::Text || item.text.is_none())) {
             return Err(Rejected::new("join_shape", "Joined item differs from declared item_type"));
         }
-        let text = match lookup(item,setting(args,"item_path").unwrap())? {
+        let found = lookup(item,setting(args,"item_path").unwrap())?;
+        let absent = matches!(&found, Found::Missing) || matches!(&found, Found::El(el) if el.text.is_none() && el.children.is_empty());
+        if absent && xml && args["skip_empty"].as_bool() == Some(true) { continue; }
+        let text = match found {
             Found::Text(text,ScalarKind::Text,_) => text,
             Found::El(el) if el.scalar && el.kind == ScalarKind::Text => el.text.clone().ok_or_else(|| Rejected::new("join_shape", "Joined item must be text"))?,
             _ => return Err(Rejected::new("join_shape", "Joined item must be text")),

@@ -128,6 +128,7 @@ def test_an_issuer_with_two_common_stocks_sends_the_filing_to_review(database):
     masters.seed(database.application, [common_form4("EXOLD")], stock_policy())
     assert len(securities(database)) == 2
     assert bound(database, FORM4, '["1234567","EXOLD","Common Stock"]') is None
+    assert "ambiguous_name_match" in masters.reviews(database.application)
 
 
 def test_an_issuer_with_no_common_stock_still_gets_one_security(database):

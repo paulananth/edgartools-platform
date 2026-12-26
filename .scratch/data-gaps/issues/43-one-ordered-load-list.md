@@ -67,7 +67,8 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 ## Not on the list: the fix is not ready
 
 - Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
-- Ticket 29, joining the 124 Securities: no step joins two Securities on a ruling.
+- Ticket 29, joining the 124 Securities: no step joins two Securities on a ruling. It goes before rows 6a and 6: a
+  duplicate left in place splits its symbol between two Securities, and later preferred filings go to review.
 - Ticket 35, the Form ADV date held as text: merged only together with its drop and reload, or loads are refused.
 - Ticket 36, the JSON columns of the master store: the table design comes first.
 

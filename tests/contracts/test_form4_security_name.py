@@ -49,17 +49,37 @@ def lines(table: str, *titles: str) -> bytes:
 
 
 @pytest.mark.parametrize("table, titles, states_issuer", [
-    ("nonDerivativeTransaction", ["Class A Common Stock"], True),
+    ("nonDerivativeTransaction", ["Common Stock, par value $0.01"], True),
+    ("nonDerivativeTransaction", ["Class A Common Stock"], False),
+    ("nonDerivativeTransaction", ["Class B Common Stock", "Common Stock"], True),
+    ("nonDerivativeTransaction", ["Series A Common Stock"], False),
     ("nonDerivativeTransaction", ["Series A Preferred Stock", "Ordinary Shares"], True),
     ("nonDerivativeHolding", ["common stock"], True),
     ("nonDerivativeTransaction", ["Series A Preferred Stock"], False),
+    ("nonDerivativeTransaction", ["Series A Preferred Stock (convertible into Common Stock)"], False),
+    ("nonDerivativeTransaction", ["Warrants to purchase Common Stock"], False),
+    ("nonDerivativeTransaction", ["Common Units"], False),
+    ("nonDerivativeTransaction", ["Depositary Shares representing Ordinary Shares"], False),
+    ("nonDerivativeTransaction", ["Warrants to purchase Common Stock", "Common Stock"], True),
 ])
 def test_a_form_4_states_its_issuers_stock_only_where_a_line_names_common_or_ordinary(table, titles, states_issuer):
     body = re.sub(rb"<nonDerivativeTable>.*</nonDerivativeTable>", lines(table, *titles), filing(symbol="EXW"), flags=re.S)
     stated = read_record(body).get("stock_of")
     assert bool(stated) is states_issuer
     if states_issuer:
-        assert stated["issuer_cik"]
+        assert stated["issuer_cik"] == "0000000001"
+
+
+@pytest.mark.parametrize("untitled", [
+    "<nonDerivativeTransaction></nonDerivativeTransaction>",
+    '<nonDerivativeTransaction><securityTitle><footnoteId id="F1"/></securityTitle></nonDerivativeTransaction>',
+    "<nonDerivativeTransaction><securityTitle><value/></securityTitle></nonDerivativeTransaction>",
+])
+def test_a_line_with_no_title_never_refuses_the_filing(untitled):
+    good = "<nonDerivativeTransaction><securityTitle><value>Common Stock</value></securityTitle></nonDerivativeTransaction>"
+    body = re.sub(rb"<nonDerivativeTable>.*</nonDerivativeTable>",
+                  f"<nonDerivativeTable>{untitled}{good}</nonDerivativeTable>".encode(), filing(symbol="EXW"), flags=re.S)
+    assert read_record(body)["stock_of"] == {"issuer_cik": "0000000001"}
 
 
 def test_another_sources_name_stands_over_the_form_4_name():
