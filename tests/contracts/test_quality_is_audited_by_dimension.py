@@ -2,6 +2,7 @@
 from bezalel import quality_audit
 from bezalel.bookkeeping.clean import quality as evidence
 from bezalel.mdm import quality
+from bezalel.rules import files
 from bezalel.silver_writer import checks
 
 RUN = {"state": "complete", "created_at": "2026-12-26T00:00:00+00:00"}
@@ -58,5 +59,16 @@ def test_a_built_table_says_its_results_are_not_kept():
 
 def test_column_fill_and_a_table_that_was_not_counted_are_said():
     assert quality_audit.filled_line("filing", (4, {"a": 4, "b": 1})) == (
-        "filing\tcolumns\t1 of 2 columns full in 4 rows, least filled b 25.0%")
+        "filing\tcolumns\t1 of 2 columns full in 4 rows, least filled b 1 of 4")
     assert quality_audit.filled_line("filing", "QueryCanceled") == "filing\tcolumns\tnot counted: QueryCanceled"
+
+
+def test_a_check_that_tested_no_row_is_not_a_pass():
+    summary = evidence.of_receipts("r4", RUN, [silver("r4", "a", "filing", [("a_is_filled", "not_null", 0, 0)])], [])
+    assert "filing\tcompleteness\tnot measured" in quality_audit.lines(quality_audit.by_dimension([summary]))
+
+
+def test_a_declared_target_names_the_tables_its_steps_write():
+    """A validated configuration drops a step's input, so the table is read from the rules document itself."""
+    assert quality_audit.silver_tables(files.source("gleif"), "parent-exceptions") == {
+        "gleif_parent_exception": "silver.land", "gleif_parent_exception_reference": "silver.land"}

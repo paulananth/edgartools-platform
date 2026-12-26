@@ -389,3 +389,28 @@ def test_a_run_at_grain_run_refused_for_good_is_abandoned_and_never_worked_again
     local.work_run(book, done, modules={book.profile: copy})
     book.abandon(done, "invented")
     assert book.status(done)["run"]["state"] == "complete"  # a complete run is never abandoned
+
+
+def test_the_quality_audit_reads_a_run_as_bookkeeping_holds_it(control, tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from bezalel import database_connections
+    from bezalel.bookkeeping.clean import cli as bookkeeping_cli
+    from bezalel.rules import cli, local
+    from bezalel.silver_writer import database
+    from bezalel.workers import copy
+
+    _, _, _, book, _ = control
+    body = config()
+    target = body["bookkeeping"]["targets"]["silver"]
+    target["grain"] = "run"
+    for held in ("lease_seconds", "heartbeat_seconds"):
+        target.pop(held, None)
+    run_id, _, _ = submission(book, tmp_path, body=body)
+    local.work_run(book, run_id, modules={book.profile: copy})
+    monkeypatch.setattr(bookkeeping_cli, "configured_bookkeeping", lambda: book)
+    monkeypatch.setattr(book, "close", lambda: None)
+    monkeypatch.setattr(database_connections, "store_engine", lambda name: SimpleNamespace(dispose=lambda: None))
+    monkeypatch.setattr(database, "filled", lambda engine, names: iter(()))
+    assert cli._quality_audit(SimpleNamespace(bookkeeping_run=[run_id])) == 0
+    assert "1 of 1 runs read; 1 kept no check result" in capsys.readouterr().out

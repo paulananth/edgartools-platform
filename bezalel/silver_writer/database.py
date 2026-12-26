@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import time
 from pathlib import Path
 
 from sqlalchemy import Index, column, func, inspect, select, table, text
@@ -101,12 +102,16 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     return result
 
 
-def filled(engine, names, seconds: int = 60):
+def filled(engine, names, seconds: int = 60, total: int = 600):
     """For each of these that is a silver table: (table, (rows, {column: values filled})), the completeness of what a
-    load holds, or (table, the error's type) when it could not be counted within `seconds`. One statement a table; a
-    name that is no silver table (a master check's source) is left out."""
+    load holds, or (table, why) when it could not be counted within `seconds`, or `total` seconds are spent. One
+    statement a table; a name that is no silver table (a master check's source) is left out."""
+    deadline = time.monotonic() + total
     for name in names:
         try:
+            if time.monotonic() > deadline:
+                yield name, "time limit"
+                continue
             reads = inspect(engine)
             if not reads.has_table(name, schema=silver_schema(name)):
                 continue

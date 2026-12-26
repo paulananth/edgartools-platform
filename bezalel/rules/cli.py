@@ -280,20 +280,21 @@ def _quality_audit(args) -> int:
             try:
                 summary = kept(bookkeeping, run) or aggregate(bookkeeping, run)
                 quality_audit.by_dimension([summary])  # a check of an unknown type refuses this run alone
-                for step in bookkeeping._frozen(run, block=False)[1]["steps"]:
-                    name = ((step.get("input") or {}).get("keys") or {}).get("silver")
-                    if name and step["operation"] in ("silver.land", "silver.derive"):
-                        (derived if step["operation"] == "silver.derive" else landed).add(name)
                 summaries.append(summary)
+                submission = bookkeeping.status(run, limit=1)["run"]["submission"]
+                rules = bookkeeping.artifacts.json(submission["rules"])["body"]
+                for name, operation in quality_audit.silver_tables(rules, submission["target"]).items():
+                    (derived if operation == "silver.derive" else landed).add(name)
             except Exception as error:  # noqa: BLE001  one run never loses the report
                 unread[type(error).__name__] += 1
     finally:
         bookkeeping.close()
     audit = quality_audit.by_dimension(summaries, landed | derived)
+    unproven = sum(s.get("units_unknown", 0) for s in summaries)
     print(f"{len(summaries)} of {len(args.bookkeeping_run)} runs read; "
-          f"{sum(not s.get('results') for s in summaries)} kept no check result; "
-          f"{sum(s.get('units_unknown', 0) for s in summaries)} units with no evidence"
-          + "".join(f"; {count} runs unreadable ({kind})" for kind, count in sorted(unread.items())))
+          f"{sum(not s.get('results') for s in summaries)} kept no check result"
+          + (f"; at least {unproven:,} units with no evidence" if unproven else "")
+          + "".join(f"; {count} runs not fully read ({kind})" for kind, count in sorted(unread.items())))
     print("\n".join(quality_audit.lines(audit, derived - landed)), flush=True)  # before the counts, which take longer
     try:
         engine = store_engine("silver")

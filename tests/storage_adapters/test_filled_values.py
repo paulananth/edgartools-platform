@@ -25,3 +25,4 @@ def test_a_table_that_cannot_be_counted_in_time_is_said_and_the_next_is_counted(
             holder.rollback()
         assert [name for name, _ in found] == ["busy", "quiet"]
         assert isinstance(found[0][1], str) and found[1][1] == (0, {"a": 0})
+        assert list(database.filled(engine, ["quiet"], total=-1)) == [("quiet", "time limit")]
