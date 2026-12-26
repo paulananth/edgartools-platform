@@ -1,6 +1,6 @@
 # Run files of dropped stores and verified runs filled the disk
 
-Status: open
+Status: resolved
 Type: bug
 
 The readiness disk check failed (27 GiB free against 100). `~/.local/share/edgartools/hosted-prod/manifests/load` held 220 GB:
@@ -15,5 +15,5 @@ it. No step deleted a run's files: not the reset that dropped the stores, not a 
 - [x] The reset deletes the dropped stores' run files (`<manifest root>/load`) and keeps the extracts: `tests/unit/test_reset_hosted_databases.py::test_a_reset_deletes_the_run_files_of_the_stores_it_drops_and_keeps_the_extracts` failed with "has no attribute 'clear_run_files'". 8 reset tests, 58 loading and driving tests pass. 2026-11-19 18:41 ET
 - [x] Runbook (init.md, Databases step) and data-operations `HOSTED-LOADS.md` ("Run files") say both. 2026-11-19 18:41 ET
 - [x] A run that stopped and is finished by a later load on the same disk has its folder removed (hosted-load-aws ticket 18): `tests/unit/test_rules_loading.py::test_a_forced_load_started_again_finishes_the_open_run_and_loads_its_bundle_again`. 2026-11-30 15:06 ET
-- [ ] Merge the PR when CI is green
+- [x] Merge the PR when CI is green: on main; `HOSTED-LOADS.md` "Run files" describes it (2026-12-25 21:55 ET)
 - [x] Learning → skill: data-operations `HOSTED-LOADS.md`, "Run files". 2026-11-19 18:41 ET

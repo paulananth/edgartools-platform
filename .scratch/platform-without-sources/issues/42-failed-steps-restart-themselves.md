@@ -1,6 +1,6 @@
 # A failed step is fixed and restarted without being asked
 
-Status: in progress
+Status: resolved
 
 Operator, 2026-12-22: "i should not tell you to restart the failed job it mus be a skill".
 

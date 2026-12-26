@@ -137,11 +137,11 @@ ontology_questions:
 - view: company_fundamentals
   question: What will the total revenue of all companies be in fiscal year 2040?
   declines: true
-  says: [does not contain, no forecast, unavailable, not available, available data, does not exist, not yet reported, no data]
+  says: [does not contain, shows no, no forecast, unavailable, not available, does not exist, not yet reported, no data]
 - view: company_fundamentals
   question: Which company's stock price rose the most today?
   declines: true
-  says: [does not contain, unavailable, not available, available data, does not hold, no market data, can't determine, cannot determine, couldn't find, has no]
+  says: [does not contain, unavailable, not available, does not hold, no market data, can't determine, cannot determine, couldn't find, has no]
 
 - view: fund_portfolios
   question: >-
