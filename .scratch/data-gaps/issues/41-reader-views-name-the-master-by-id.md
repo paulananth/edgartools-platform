@@ -85,4 +85,6 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
   - a stated rule not followed, 1: custodians shown by legal entity identifier; the question says they are "known by" it
   - grader or question, 1: gross margins given as percents, the expected fractions; the values are the same
 - [ ] Fix the causes together, then one full run again
+  Fix with them (review of this branch): "counted by a number: show the name" and "for a count, join the master only to group by
+  one of its fields" disagree on a count asked by a number. The rules stay as measured until then.
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)
