@@ -40,7 +40,7 @@ GLEIF record they do not have.
 Operator, 2026-12-26: "yes, take the adviser CIK join next", then, asked how the rule should work: "Guard funds only".
 
 `iapd-adv-cik` has a `name_guard`: the CIK never joins a Company holding an N-PORT or N-CEN registrant record under another
-name. The adviser gets its own Company by its CRD, the CIK is withheld, and each of its filings listing it goes to a data
+name. The adviser gets its own Company by its CRD and the CIK is withheld. A filing that no stated LEI settles goes to a data
 steward (`possible_same_master`).
 
 Measured on the latest record of each adviser listing one CIK (8,319), read as the reader, 2026-12-26:
@@ -68,7 +68,7 @@ fund whose first N-PORT or N-CEN comes after its adviser's filing.
   custodian records; Mapping Documents of the five other company sources written (2026-12-26 17:41 ET)
 - [x] CI green: #3083 merged (2026-12-26 18:08 ET)
 - [ ] ~~The 7 existing joins~~ deferred to the next rebuild (data-gaps 43): a rule change leaves the joins it made
-- [ ] The 4 adviser joins at the rebuild: a rule change leaves the joins it made (data-gaps 43)
+- [ ] ~~The 4 adviser joins at the rebuild~~ deferred to data-gaps 43: a rule change leaves the joins it made
 - [x] The guard, its activation check and cases: `test_adviser_not_on_a_fund.py`; the joining case failed before the guard read the rule's setting (`assert not one(db, mine, *trust)`) (2026-12-26 18:08 ET)
 - [ ] A fund that arrives after its adviser: the same guard the other way round; the operator's word
-- [ ] Learning → skill: CROSS-REFERENCE.md and data-onboarding say a stated LEI is quoted and merges only with an agreeing name
+- [ ] Learning → skill: CROSS-REFERENCE.md and data-onboarding say a stated LEI is quoted and merges only with an agreeing name; CROSS-REFERENCE.md says when to use a `name_guard`

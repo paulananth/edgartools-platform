@@ -119,3 +119,8 @@ issues, never a Company's.
 A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
 listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD
 names none still goes to review.
+A source may list another entity's identifier as its own (an adviser lists its fund trust's CIK). Where an entity type of records tells
+that other entity apart (a fund's registrant filings), the matching rule's `name_guard` names those sources and a name normalizer: the
+identifier never joins a golden record holding one of them under another name, and it is withheld; a record no quoted identifier
+settles then goes to a data steward. Guard those holders only: requiring names to agree on every join parts one firm spelled two ways. The guard sees what is
+stored, so the load order brings the guarded sources in first.

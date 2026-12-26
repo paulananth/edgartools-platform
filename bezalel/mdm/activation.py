@@ -230,6 +230,12 @@ def binding_namespaces(rule: dict) -> list[str]:
     )
 
 
+def _lenders(entity_type_rules: dict, tests: list) -> set:
+    """The sources whose records hold the identifiers a rule's tests read."""
+    identifiers = entity_type_rules.get("identifiers") or {}
+    return {source for test in tests for source in (identifiers.get((test.get("args") or {}).get("namespace")) or {}).get("sources") or ()}
+
+
 def check_binding_rule(entity_type: str, rule: dict, entity_types: dict) -> None:
     """A binding rule is identifier-only here, and says what a miss does.
 
@@ -256,8 +262,9 @@ def check_binding_rule(entity_type: str, rule: dict, entity_types: dict) -> None
         raise Conflict(f"Binding rule {rule_id} has no when")
     if (guard := rule.get("name_guard")) is not None and not (
             isinstance(guard, dict) and set(guard) == {"sources", "key"} and isinstance(guard["sources"], list) and guard["sources"]
+            and set(guard["sources"]) <= _lenders(entity_types.get(entity_type) or {}, tests)
             and guard["key"] in NORMALIZERS and guard["key"] not in COMPARISONS):
-        raise Conflict(f"Binding rule {rule_id}'s name_guard names its sources and a declared name normalizer as its key")
+        raise Conflict(f"Binding rule {rule_id}'s name_guard names sources of its identifier and a declared name normalizer as its key")
     for test in tests:
         if primitive_family(test.get("primitive")) not in ("binding", "classification"):
             raise Conflict(
