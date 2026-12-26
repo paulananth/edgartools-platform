@@ -73,4 +73,18 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] A column empty in every expected row is ordered as a figure, so an answer that moves an always-empty name fails (review of #3044)
 - [x] Cash left after debt and free cash flow count only companies that filed both sides when added across companies, stated in both metric descriptions; `test_semantic_views.py` passed (2026-12-25 22:25 ET)
 - [x] The full run of 2026-12-26 stopped at two misses (10 right, 172 not asked), both fixed, each asked five times after: the payout question (a sum of parts must not need every part because the other side of its comparison does), and the 2040 question (a rule that said run no query left the model unsure the year was still to come; it may now query). The grader also refused two right refusals (`does not hold`, `is in the future`): `test_a_decline_may_say_in_any_of_the_usual_ways_that_the_data_lacks_it` failed first on both (the verdict was `no answer`, not `right`), 86 pass (2026-12-26 07:23 ET)
+- [x] Grading reset (operator, 2026-12-26: "reset the approach for grading"): each full run asks every question, then the misses are grouped by cause; `answer-accuracy` says so (2026-12-26 08:03 ET)
+- [ ] Two causes from the second run of 2026-12-26, sharpened in place: a thing "known by" a number shows its name; ETF or not is the flag alone
+- [ ] 30 funds have an ETF detail row and an empty ETF flag (hosted store, 2026-12-26, latest yearly report filed January to March 2026): the source's own, or ours
+- [x] Baseline: one full run of 184 questions, no stop at a miss, 179 right, 5 wrong, none unanswered (gpt-6-luna, high effort,
+  branch `claude/names-and-kinds`, 2026-12-26 08:03 ET run). Causes (2026-12-26 08:44 ET):
+  - a second figure narrows who is counted, 2: a share of all companies' capital expenditure joined revenue and dropped companies
+    without it (a stated rule not followed); negative book value took US dollars from revenue, a rule meant for ratios alone
+  - two rules collide, 1: "a ranking filters to a master's name" dropped prime brokers with no golden record, against "else the
+    name filed" (data-gaps 42)
+  - a stated rule not followed, 1: custodians shown by legal entity identifier; the question says they are "known by" it
+  - grader or question, 1: gross margins given as percents, the expected fractions; the values are the same
+- [ ] Fix the causes together, then one full run again
+  Fix with them (review of this branch): "counted by a number: show the name" and "for a count, join the master only to group by
+  one of its fields" disagree on a count asked by a number. The rules stay as measured until then.
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)
