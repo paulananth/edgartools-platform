@@ -6,17 +6,15 @@ company:
     # N-PORT registrants (ticket 79, part 2), last: every field another source
     # fills wins over N-PORT's (a merge-rule change, approved with its Proving
     # Run under the operator's standing words, 2026-10-15).
-    sec.nport.registrant.v2: 60
+    sec.nport.registrant.v3: 60
   identifiers:
     cik:
-    - sec.nport.registrant.v2
-    lei:
-    - sec.nport.registrant.v2
+    - sec.nport.registrant.v3
   rules:
   - rule_id: nport-registrant-cik
-    version: 2026-11-10.registrant-v2
+    version: 2026-12-26.registrant-v3
     family: binding
-    source: sec.nport.registrant.v2
+    source: sec.nport.registrant.v3
     applies_to_verdict: company
     emits:
     - bind
@@ -28,24 +26,21 @@ company:
     - primitive: identifier_cardinality@1
       args:
         namespace: cik
-# An N-PORT registrant's stated LEI finds the one Company that holds it (ticket 203; operator, 2026-11-10: "Master it
-# ;consider it a source"): a Company a Form ADV custodian or a GLEIF record already gave that LEI. None holds it: the
-# CIK rule above creates the registrant's Company. Two Companies hold it: the record goes to review.
-  - rule_id: nport-registrant-lei
-    version: 2026-11-10.searched
-    family: binding
-    source: sec.nport.registrant.v2
+# A registrant's Company (by CIK) and the Company GLEIF created by the LEI the registrant states are one when the
+# names agree too, with only the spelling of the legal form folded, as for a Form ADV adviser (operator, 2026-12-26:
+# "yes, make the N-PORT LEI rule change"). A trust often files its sponsor's LEI: under another name the pair goes to a
+# data steward.
+  - rule_id: nport-registrant-lei-and-name
+    version: 2026-12-26.lei-and-name
+    family: quoted_identifier
+    source: sec.nport.registrant.v3
     applies_to_verdict: company
     emits:
-    - bind
-    on_no_match: mint
-    when:
-    - primitive: identifier_match@1
-      args:
-        namespace: lei
-    - primitive: identifier_cardinality@1
-      args:
-        namespace: lei
+    - merge
+    identifier: cik
+    cross_reference: nport_reg_lei
+    holder_source: gleif.level1.v1
+    key: normalize_text@legal-form-kept-place-tag-removed-v1
 # An N-CEN registrant (ticket 234, part 4) joins the one Company holding its CIK, or creates it (the registrants that
 # file no N-PORT: closed-end funds, unit trusts). Its stated LEI is lookup only, as an N-CEN adviser's is (operator,
 # 2026-10-09: "Keep LEI, lookup only (Recommended)"): in 2026q1, 25 LEIs are each filed by several registrants (120
@@ -53,9 +48,9 @@ company:
   automatic:
   - family: binding
     rule_id: nport-registrant-cik
-    rule_version: 2026-11-10.registrant-v2
+    rule_version: 2026-12-26.registrant-v3
     verdict: bind
-  - family: binding
-    rule_id: nport-registrant-lei
-    rule_version: 2026-11-10.searched
-    verdict: bind
+  - family: quoted_identifier
+    rule_id: nport-registrant-lei-and-name
+    rule_version: 2026-12-26.lei-and-name
+    verdict: merge

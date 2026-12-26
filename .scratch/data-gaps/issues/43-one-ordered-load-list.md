@@ -98,6 +98,8 @@ loaded under the current rules. **The loads above do not repair these joins**: a
 to, whatever a later or forced load reads. No command undoes such a join.
 
 - [ ] At the rebuild: no record is joined by a removed rule (the same count is 0)
+- [ ] At the rebuild: the registrant files are read as `sec.nport.registrant.v3`, and none of the 7 companies holds both a
+  fund's filings and its manager's GLEIF record (data-gaps 48). No load above reads registrant files.
 
 ## Waits for the operator's permission (a SEC request)
 

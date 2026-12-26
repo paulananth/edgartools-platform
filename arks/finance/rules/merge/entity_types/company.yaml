@@ -173,13 +173,9 @@ identifiers:
       predicate: kind_equal@1
   lei:
     authority: GLEIF (ISO 17442)
-    # GLEIF's own record issues an LEI (ticket 22, the issuer rule). An N-PORT registrant states the LEI too
-    # (operator, 2026-11-10: "Master it ;consider it a source"), so a GLEIF record with that LEI joins its Company.
+    # GLEIF's own record issues an LEI (ticket 22, the issuer rule), and a Form ADV custodian states one. A registrant's
+    # or adviser's stated LEI is a quoted value, never an identifier (each source's merge.yaml).
     normalizer: normalize_identifier@lei-v1
-    # A sponsor's LEI is filed by several trusts, each its own registrant: the LEI finds a Company only where that
-    # Company holds no other CIK; otherwise the record joins by its CIK alone, and is created by it.
-    yields_to:
-    - cik
     claim:
       forward: 1
       # One value per master (ticket 138): what the engine has always enforced
