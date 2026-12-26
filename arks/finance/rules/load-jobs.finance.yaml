@@ -18,13 +18,16 @@ subpipelines:
   priority: 1
   source: sec.company
   target: mastering
+  # A named capture can be a whole bulk file, so this is sized as `company` is.
   input: named
   facts:
     capture_run: fresh-v1-company
     catalog_run: fresh-v1-catalog
     load_mode: "default"
-  minutes: 60
-  attempts: 3
+  workers: 2
+  bundles: 4
+  minutes: 300
+  attempts: 4
 - name: nport-registrant
   source: sec.nport.registrant
   target: mastering
@@ -909,8 +912,9 @@ subpipelines:
   - 2018-2019
   - 2020-onward
   - named
+  # `named` can be the provider's bulk file of every company: its bundles land at once.
   workers: 2
-  bundles: 1
+  bundles: 8
   minutes: 240
   attempts: 4
 - name: registration

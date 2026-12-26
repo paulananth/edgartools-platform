@@ -19,3 +19,5 @@ coverage:
   first: "20161208"
   known:
   - {from: "20180130", to: "20261127", ticket: data-gaps/04}
+  # The bulk file captured as `named-20261223` holds these days' facts.
+  - {from: "20261222", to: "20261224", ticket: data-gaps/04}
