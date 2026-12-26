@@ -25,6 +25,11 @@ CASES = [
     ("We completed our initial public offering at a public offering price of $21.00 per share.", None),
     ("The units were sold at an offering price of $10.00 per unit.", None),
     ("The shares have a maximum aggregate offering price of $200,000,000.", None),
+    ("Pre-funded warrants are offered at an offering price of $2.79 per share of common stock.", None),
+    ("Each pre-funded warrant is offered at an offering price of $2.79 each.", None),
+    ("In our 2018 private placement, the offering price of $3.00 per share was paid by investors.", None),
+    ("Our initial public offering in 2019 was at an offering price of $5.00 per share.", None),
+    ("Each preferred share has a public offering price of $1,000 per share.", 1000.00),
     ("Dilution to investors paying the offering price of $0.01 per share.", None),
 ]
 
