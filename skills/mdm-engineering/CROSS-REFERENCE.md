@@ -44,8 +44,13 @@ The step reads each record as it stands, never a value an earlier revision state
 quoted identifier under its own name, before either has merged, is evidence for neither: review. Masters holding two values of it are
 two things, and a pair a steward split stays split. Anything else opens the review
 `possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
-its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
-beside each other do not see each other's new master.
+its own master meanwhile. Of the issuer's subpipeline and the quoting source's, one `waits_for` the other: two merges running
+beside each other do not see each other's new master, and neither merges nor reviews the pair.
+
+**Before an identifier becomes a quoted value, count what it guards.** A name rule that refuses a master holding another value of
+that identifier (`holds_no_other_identifier`) reads what the records hold as `identifiers`, never as `cross_references`, so a
+master that held only the quoted value is no longer refused: count such masters whose name a record of the holder source states on
+another master.
 
 **A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
 the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the
@@ -98,7 +103,7 @@ scope instead of inventing a mapping or silently omitting the check.
   identifier of one entity type (a security's) is never another entity type's (an entity's), whatever feed states it.
 - **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
   yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
-  names (`yields_to`, `conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
+  names (`conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
   the held-back table with its reason, and in silver's held-back identifier table by identifier; a record in review is in neither.
 - **Read the reason before declaring a share or blaming an identifier.** Count the stage records of the feed, their open reviews by reason,
   their bindings and the masters holding each of their identifiers (counts only, through the support reader: production support's
@@ -107,8 +112,9 @@ scope instead of inventing a mapping or silently omitting the check.
 
 ### Examples
 
-An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
-the Form ADV filings feed, whose Item 1.P LEI is the cross-reference `adv_lei` (it merges two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
+An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, and the custodians feed, and not
+the Form ADV filings feed or N-PORT registrants, whose stated LEIs are the cross-references `adv_lei` and `nport_reg_lei` (each merges
+two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
 issues, never a Company's.
 A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
 listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD

@@ -40,7 +40,7 @@ bookkeeping:
       # The combine's rows are the records, one per CIK (`distinct_on`): every filing of a CIK carries the same
       # first and latest filing, so the one kept is any of them.
       extract: combine.yaml
-      master: {keys: {dataset: sec.nport.registrant.v2, table: registrant, distinct_on: [cik]}}
+      master: {keys: {dataset: sec.nport.registrant.v3, table: registrant, distinct_on: [cik]}}
 execution:
   profile: source.read
   workers: 1
@@ -110,7 +110,7 @@ read:
     max_spool_bytes: 1073741824
     max_output_rows: 1000000
 dataset_contracts:
-  sec.nport.registrant.v2:
+  sec.nport.registrant.v3:
     contract:
       provider: SEC
       family: sec.nport-datasets
@@ -169,7 +169,7 @@ dataset_contracts:
           - cik
           - latest
           - first
-        version: sec-nport-registrant-2026-11-10.lei-searched
+        version: sec-nport-registrant-2026-12-26.lei-quoted
         retain_deferred: true
         source_record_provenance: true
         kind: company
@@ -178,22 +178,18 @@ dataset_contracts:
         - cik
         record_key_format: sec_cik
         # CIK joins the one Company holding it, or creates it (operator,
-        # 2026-10-15: "agreed"). The LEI the registrant states is searched
-        # like any source's identifier (operator, 2026-11-10: "Master it
-        # ;consider it a source", reversing the "lookup only" of 2026-09-26):
-        # it finds the Company that holds it and is held by the Company it
-        # joins. A registrant whose LEI fails its check digits is still
-        # mastered by its CIK; the bad value is set aside and flagged. The
-        # SEC file number (811-) stays a cross-reference.
+        # 2026-10-15: "agreed"). The LEI the registrant states is a quoted
+        # value, a cross-reference: a trust often files its sponsor's LEI, so it
+        # merges the registrant's Company with GLEIF's only when the names agree
+        # too (merge.yaml; operator, 2026-12-26: "yes, make the N-PORT LEI rule
+        # change"). The SEC file number (811-) stays a cross-reference.
         identifiers:
           cik: cik
-          lei: latest.lei
         identifier_formats:
           cik: sec_cik
-          lei: lei
-        set_aside_invalid: [lei]
         cross_references:
           sec_file_number: latest.file_number
+          nport_reg_lei: latest.lei
         # N-PORT establishes the registrant's fund role. Its earliest retained
         # filing is a provisional observation, not the true registration start.
         profiles:

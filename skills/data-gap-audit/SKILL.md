@@ -47,6 +47,9 @@ A table can be whole by every rule and still hold a sample. For each business do
 - **Recency:** what is the newest date in each table? One table behind the others may be published less often, or was left out of a load: its source's cadence and last run say which.
 - **Reasons:** where a value is absent and a reason is stored, which reasons lead, and does the leading one describe the data or our reading of it?
 - **Range:** what are the earliest and latest dates, and do any lie outside what the column can mean?
+- **Identity:** of the masters holding records of several sources, which hold records under different names? Read the names, not
+  only a count: a master can hold another entity's records and every count of missing data stays right. A difference of script or
+  word order needs a person; say the number as a floor.
 
 Done when every domain has an answer to each, or the reason it does not apply.
 

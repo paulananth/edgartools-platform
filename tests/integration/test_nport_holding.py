@@ -122,7 +122,7 @@ def test_each_holding_carries_the_date_its_filing_reports_at(tmp_path):
         ("A-1", "2026-03-31", "2026-06-05"), ("A-2", None, "2026-05-28")}
 
 
-SECURITY, FUND, REGISTRANT = "sec.nport.security.v2", "sec.nport.fund.v1", "sec.nport.registrant.v2"
+SECURITY, FUND, REGISTRANT = "sec.nport.security.v2", "sec.nport.fund.v1", "sec.nport.registrant.v3"
 
 
 def bound(database, source_code: str, key: str) -> str | None:

@@ -671,7 +671,7 @@ subpipelines:
   attempts: 3
 - name: gleif-companies
   priority: 1
-  waits_for: [company, company-named]
+  waits_for: [company, company-named, nport-registrant]  # a quoted LEI merge needs both sides saved, not merging side by side
   source: gleif
   target: mastering
   capture_run: fresh-v1-gleif  # an input of its records, so it stays as the store was loaded
