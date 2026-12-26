@@ -26,7 +26,7 @@ masters holding two of one identifier: CRD 2 accepted and 5 in review, CIK 1 in 
 ## Parts
 
 - [x] The GLEIF disagreements sorted: 8 are filers' errors, 40 cannot be told, no bad join found (hosted, read-only) (2026-12-26 15:15 ET)
-- [x] The `iapd-adv-lei-and-name` merges checked: no company master holds two LEIs, so no merge joined two (hosted count above) (2026-12-26 15:15 ET)
+- [x] The `iapd-adv-lei-and-name` merges counted: no company master holds two LEIs (hosted count above). An adviser only quotes its LEI, so this does not show that every merge is right; each also needed the name to agree (2026-12-26 15:15 ET)
 - [x] The identifier rules checked for one value on two masters: counts above (2026-12-26 15:15 ET)
 - [ ] The identifier values on two masters: cause found
 - [x] The two GLEIF name rules stay (operator, 2026-12-26: "Keep them"): name plus place, no bad join found where checkable (2026-12-26 15:23 ET)
