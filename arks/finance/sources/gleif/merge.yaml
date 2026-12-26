@@ -162,8 +162,7 @@ company:
 # (operator: "BD number first (Recommended)"; the reading fills
 # `custodian_lei` only when a row has no BD number, so the two custodian
 # rules never apply to one record and their order here does not matter). A
-# custodian named by neither is not bound (its name id is lookup only) until a
-# proven name rule (ticket 07b). Switched on (rebuild-priorities ticket 76;
+# custodian named by neither is not bound: its name id is lookup only. Switched on (rebuild-priorities ticket 76;
 # operator, 2026-10-17 08:31 ET: "Switch on all three (Recommended)").
 # The CRD is the adviser's identity, so a filing binds by it first: when its CRD and a CIK it lists reach two Companies, it
 # joins the one its CRD names and the other's CIK is withheld; a CIK merges no two (the Security rules' CUSIP-first, `on_conflict: first`;

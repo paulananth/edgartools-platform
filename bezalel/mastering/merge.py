@@ -414,6 +414,12 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
     waiting = [r for r in records if r["source_code"] in waits and r["subject"] not in bound]
     store.open_reviews(WAITING, [(r["subject"], r["assertion_id"]) for r in waiting])
     store.index_waiting(waiting)
+    # Another source's record no rule could place says why too (step 6), unless a review already does.
+    placing = {rule["source"] for rule in _entity_type_rules(settings) if activated(settings.policy, settings.entity_type, rule, "bind")}
+    unplaced = {r["subject"]: r["assertion_id"] for r in records if r["source_code"] in placing - waits and r["subject"] not in bound}
+    explained = store.in_review(unplaced, except_reason=WAITING)
+    store.open_reviews(WAITING, [(s, a) for s, a in unplaced.items() if s not in explained])
+    store.close_reviews(WAITING, sorted(explained))  # a later delivery's reason replaces it
     held = {s: bound[s] for s in subjects if s in bound} | named
     store.close_reviews(WAITING, sorted(held))  # a record that found its golden record no longer waits
     store.close_reviews(CONFLICT, sorted(held))  # nor conflicts

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The Securities a Form 4 made that are another Security of the same company, as pairs for `mdm steward join`.
+"""Candidate pairs for `mdm steward join`: Securities only Form 4 records state that may be another Security of the company.
 
     PYTHONPATH=. python form4_duplicates.py --rules <Form 4 security reading> --positions <Form 4 silver spec> --out <private file>
 
-A pair is taken only where nothing is left to guess: every record of the Security is a Form 4; its company has no other
+A candidate is not proof. A pair is listed only where every record of the Security is a Form 4; its company has no other
 Security made by Form 4 and exactly one other named Security, a common stock; every title its filings state names common
 stock as `stock_of` in the reading tests it (no other instrument, no class or series); and the other Security names no
 class. Source the read-only login's file first, so `DATA_URL` is never typed. It prints counts only."""
