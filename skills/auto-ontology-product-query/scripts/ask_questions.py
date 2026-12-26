@@ -369,6 +369,7 @@ def main(argv=None):
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     doing = parser.add_mutually_exclusive_group(required=True)
     doing.add_argument("--ask", action="append", metavar="QUESTION", help="Ask this question and print the answer; repeat it for more")
+    doing.add_argument("--expected", action="store_true", help="Print the store's rows for the declared questions; ask nothing")
     doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
     parser.add_argument("--dashboard", type=Path, metavar="FOLDER", help="With --out: rebuild FOLDER/dashboard.html after each answer (--out is inside it)")
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
@@ -383,6 +384,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=50, help="With --probe: how many questions")
     parser.add_argument("--skip", default="", help="With --probe: leave out tables whose store.table holds one of these words, comma-separated")
     args = parser.parse_args(argv)
+    if args.expected:
+        return from_the_store(args)
     feed = site_client()
     if not args.url:
         sys.exit("Set AUTO_ONTOLOGY_URL first")
@@ -390,6 +393,27 @@ def main(argv=None):
         sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
     site = feed.Site(args.url, feed.TOKEN.read_text().strip())
     return answers(site, feed.Refused, args) if args.ask else grades(site, feed, args)
+
+
+def store_answers(engine, questions):
+    """Each question with the rows the store gives for it: how a declared query is read before it grades an answer."""
+    for each in questions:
+        asked, rows = expected(engine, each)
+        print(masked("\n".join([f"## {asked}", *(str(row) for row in rows or [])])) + "\n")
+    return 0
+
+
+def from_the_store(args):
+    from bezalel.database_connections import configured, store_engine, url_variable
+    from bezalel.rules import files
+
+    if not configured("silver"):
+        sys.exit(f"Set {url_variable('silver')} first")
+    try:
+        return store_answers(store_engine("silver"), [each for each in declared_questions(
+            files.ROOT.parent / "destination/ontology/questions.yaml") if args.only.casefold() in each["question"].casefold()])
+    except Exception as error:  # a driver's message can hold the address
+        sys.exit(f"Stopped ({type(error).__name__})")
 
 
 def answers(site, refused, args):
