@@ -24,6 +24,9 @@ class Rebuilt:
     def __init__(self, published):
         self.published, self.drafted = published, {}
 
+    def code_sets(self):
+        return []
+
     def draft(self, code_set, version, codes, **rest):
         self.drafted[code_set["code_set"]] = code_set
 

@@ -118,7 +118,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   names those codes and holds the order, the flags and the fallbacks as flat
   tables (`entries` in position order, `terms`, `flags` with their match type,
   `periods`), each row a mapping naming only the columns it uses; the build's
-  refusals hold the codes and periods equal to the code set. The taxonomies are not loaded into RDM, and a
+  refusals hold the codes and periods equal to the code set, and a test holds its
+  crosswalk equal to the concepts `entries` tries: a concept added to the map
+  is a new version of the code set. The taxonomies are not loaded into RDM, and a
   concept's label and description stay out of silver: the same text on every
   fact of the concept is reference data, never a row field, and no analysis
   needs it. Analyses
