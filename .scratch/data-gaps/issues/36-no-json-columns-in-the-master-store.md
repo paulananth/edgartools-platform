@@ -11,11 +11,33 @@ table holds a `body`. All five tables, not the golden record alone.
 
 ## Checklist
 
-- [ ] What each of the five bodies holds, from the code that writes it: every key, one or many, and who reads it
+- [x] What each of the five bodies holds, from the code that writes it: every key, one or many, and who reads it (see "What the bodies hold": code search, and a sampled count on the hosted store as `ops_reader`) (2026-12-26 12:19 ET)
 - [ ] The tables and columns, one design for all five, shown to the operator before code
 - [ ] The merge stage writes and reads them; the master views, Gold and the held-back report read columns
 - [ ] Every existing store brought to the new tables
 - [ ] Learning → skill: MASTER-FIELDS.md holds "no JSON text column" in place of its stored-text rule
+
+## What the bodies hold
+
+Sampled by page (`tablesample system`), so the figures are estimates; match decisions were read in full.
+
+| Body | Rows (planner estimate) | Sample | Keys |
+|---|---|---|---|
+| `golden_record` | 3.64M | 0.3% | `fields` (10.7 a master, a winner and its conflicts, 0.1 conflicts), `details.listings` with a list inside each row, two hashes |
+| `golden_record_role` | 191K | 3% | role columns, `authority`, `registration`, `evidence` (a list), `fields` (empty in the sample) |
+| `source_record` | 10.06M | 0.1% | 8.5 fields, 1.1 identifiers, 0.24 relationships a record; `profiles`, `details`, `cross_references`, `provenance` |
+| `match_decision` | 24K | all | scalars, `depends_on` and `evidence` (lists) |
+| `deferred_record` | 1.28M | 0.3% | scalars, `raw_record`, `provenance` |
+
+Shapes a one-value-a-row table does not hold by itself: null, an empty list, an empty object, and lists inside lists
+(`raw_record` to depth 9, `provenance` to depth 11).
+
+Two parts are most of the text:
+- `raw_record` is 87% of a held-back body (5.4K of 6.2K bytes). The one reader found is the held-back identifier
+  snapshot (`bezalel/mastering/links.py`), which takes the contract's identifiers from it. The record itself is in the
+  captured file.
+- `provenance` is 66% of a source record body (2.4K of 3.6K bytes): `source` 1,316, `quality` 659, `matching` 221,
+  `classification` 66, the rest under 50. Code reads `matching` and `quality`; no reader of `source` was found.
 
 ## Design, awaiting the operator
 
