@@ -289,3 +289,13 @@ def test_an_identifier_keeps_its_zeros():
     assert not asking.same("0001234", 1234)
     assert asking.same("0001234", "0001234")
     assert asking.same("0.50", 0.5)  # a figure the store holds as text is still a figure
+
+
+def test_a_wide_answer_is_graded_in_seconds():
+    """Many columns that repeat the same few values: the columns that cannot work are dropped early."""
+    wanted = [tuple((row * step) % 5 for step in (1, 2, 3, 4, 1)) for row in range(100)]
+    rows = [{f"c{column}": (row * (column % 4 + 1)) % 5 for column in range(12)} for row in range(100)]
+    rows[7]["c4"] = rows[7]["c0"] = 9
+    began = time.monotonic()
+    assert asking.verdict({"sql": "..."}, wanted, {"sql": "q", "text": "", "rows": rows}) == "wrong"
+    assert time.monotonic() - began < 20

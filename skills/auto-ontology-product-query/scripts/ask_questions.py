@@ -18,7 +18,6 @@ import concurrent.futures
 import functools
 import http.client
 import importlib.util
-import itertools
 import json
 import os
 import re
@@ -86,21 +85,31 @@ def same(one, other):
         return str(one).strip().casefold() == str(other).strip().casefold()
 
 
-def columns_of(wanted, rows):
-    """Each way the answer's columns can stand for the store's, the same for every row: figures in the store's order and names
-    in the store's order, an empty figure in its place; an answer may hold more, and may set a name before or after its figures."""
-    wide = min(len(row) for row in rows)
-    could = [[at for at in range(wide) if all(any(same(each[place], row[at]) for row in rows) for each in wanted)]
-             for place in range(len(wanted[0]))]
-    numeric = [all(each[place] is None or figure(each[place]) for each in wanted) for place in range(len(wanted[0]))]
-    for chosen in itertools.product(*could):
-        if len(set(chosen)) == len(chosen) and all(
-                (chosen[one] < chosen[two]) for one in range(len(chosen)) for two in range(one + 1, len(chosen)) if numeric[one] is numeric[two]):
-            yield chosen
-
-
 def figure(value):
     return isinstance(value, (int, float, Decimal)) or (isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?(E[+-]?\d+)?", value) is not None)
+
+
+def columns_of(wanted, rows):
+    """For each way the answer's columns can stand for the store's, the same for every row, which rows hold which: figures in
+    the store's order and names in the store's order, an empty figure in its place; an answer may hold more, and may set a
+    name before or after its figures. A choice no rows can fill is dropped before another column is added to it."""
+    places, wide = range(len(wanted[0])), range(min(len(row) for row in rows))
+    holds = [[[[same(each[place], row[at]) for row in rows] for each in wanted] for at in wide] for place in places]
+    numeric = [all(each[place] is None or figure(each[place]) for each in wanted) for place in places]
+
+    def chosen(taken, so_far):
+        place = len(taken)
+        if place == len(wanted[0]):
+            yield so_far
+            return
+        after = max((at for one, at in enumerate(taken) if numeric[one] is numeric[place]), default=-1)
+        for at in wide[after + 1:]:
+            if at not in taken:
+                both = [[was and now for was, now in zip(left, right)] for left, right in zip(so_far, holds[place][at])]
+                if matched(both):
+                    yield from chosen((*taken, at), both)
+
+    yield from chosen((), [[True] * len(rows) for _ in wanted])
 
 
 def matched(holds):
@@ -126,8 +135,7 @@ def paired(wanted, rows):
         return False
     if not wanted:
         return True
-    return any(matched([[all(same(value, row[at]) for value, at in zip(each, chosen)) for row in rows] for each in wanted])
-               for chosen in columns_of(wanted, rows))
+    return next(columns_of(wanted, rows), None) is not None
 
 
 def admits(text, says):

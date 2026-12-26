@@ -69,5 +69,6 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] Before any grading: one expected query divides by the monthly average where the declared definition takes the daily one for money market funds
 - [x] The grader failed an answer only on its values: an empty figure that swaps places, and a different column supplying the match on each row, now fail (`test_an_answer_is_right_when_each_expected_row_is_one_of_its_own`, two cases failed first as `right`) (2026-12-25 21:29 ET)
 - [ ] The grader passes a reversed ranking (a question declares no order), an unrelated column in a one-row answer, and fewer decimals than the rounding rule (it cannot tell an amount from a fraction)
+- [ ] A column empty in every expected row is ordered as a figure, so an answer that moves an always-empty name fails (review of #3044)
 - [ ] Two company metrics mix one-sided companies when grouped by year
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)
