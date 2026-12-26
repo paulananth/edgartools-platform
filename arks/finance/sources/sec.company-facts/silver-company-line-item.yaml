@@ -237,8 +237,8 @@ build:
       from: {file: line-items.yaml, at: flags}
     code_period:  # each line item of RDM's financial-line-items and its period
       columns: [{name: line_item, type: VARCHAR, field: code}, {name: period, type: VARCHAR, field: properties.period}]
-      from: {code_set: financial-line-items, version: '1',
-             sha256: 2b0026bf4ededdea525dd26ff0e7231f8f80b1fae9cba535185e902cc0252d96}
+      from: {code_set: financial-line-items, version: '2',
+             sha256: 3b55181ad319a08b705ce9f4ba0f654b055ae30a4aab96a7c176cdae23a875f6}
     split_places: {type: BIGINT, from: {file: line-items.yaml, at: split_places}}
     version: {type: VARCHAR, from: {file: line-items.yaml, at: version}}
     financial_taxonomy:  # the taxonomies a fiscal year's figures are read in

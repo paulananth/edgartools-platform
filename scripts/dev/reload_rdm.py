@@ -112,7 +112,8 @@ WORDS = {
         hints=[("meaning", "A code's property `period`: duration (a flow over the year) or instant (a balance at its end)."),
                ("use_when", "Naming a standard financial figure of a company and year; its crosswalk names the "
                             "reported concepts it can come from.")],
-        versions={"1": ("claude (ticket 46)", "Yes, code set + crosswalk (Recommended)")}),
+        versions={"1": ("claude (ticket 46)", "Yes, code set + crosswalk (Recommended)"),
+                  "2": ("claude (data-gaps ticket 37)", "auto merge and not ask for approval (operator, 2026-10-17)")}),
     "corporate-tax-rates": dict(
         name="Statutory corporate income tax rates",
         definition="Each jurisdiction's combined central and sub-central statutory corporate income tax rate for "
