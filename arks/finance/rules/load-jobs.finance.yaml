@@ -18,13 +18,16 @@ subpipelines:
   priority: 1
   source: sec.company
   target: mastering
+  # A named capture can be a whole bulk file, so this has `company`'s workers and bundles.
   input: named
   facts:
     capture_run: fresh-v1-company
     catalog_run: fresh-v1-catalog
     load_mode: "default"
-  minutes: 60
-  attempts: 3
+  workers: 2
+  bundles: 4
+  minutes: 240
+  attempts: 4
 - name: nport-registrant
   source: sec.nport.registrant
   target: mastering
@@ -802,7 +805,8 @@ subpipelines:
   priority: 1
   source: sec.thirteenf.filings
   target: silver
-  minutes: 60
+  # A bulk file of filing lists is about 180 bundles.
+  minutes: 240
   attempts: 3
   # The source's folders in eight parts of about the same documents, two workers each, and they run together: each is `concurrent: true`, since two parts loading at once leave the silver tables
   # as the same two in turn, and their capture runs differ (one for each dated folder). Each keeps the capture
@@ -909,8 +913,9 @@ subpipelines:
   - 2018-2019
   - 2020-onward
   - named
+  # `named` can be the provider's bulk file of every company: its bundles land at once.
   workers: 2
-  bundles: 1
+  bundles: 8
   minutes: 240
   attempts: 4
 - name: registration
