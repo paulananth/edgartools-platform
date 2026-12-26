@@ -165,6 +165,21 @@ security:
       args:
         namespace: ticker
         max_per_10k: 5
+# Held symbol first: a filing whose issuer and symbol a Security already holds joins it, so a symbol never gains a
+# second holder. It finds and creates nothing; only a filing it leaves unbound reaches the two rules below.
+  - rule_id: form4-security-issuer-symbol-held
+    version: 2026-12-26.1
+    family: exact_name_binding
+    source: sec.ownership.security.v2
+    holder_sources:
+    - sec.ownership.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    key: issuer_symbol_id@1
+    cross_reference: issuer_symbol_id
+    on_no_match: wait
+    on_several: review
 # "Find the issuer's stock first" (operator, 2026-12-26; data-gaps 29): a filing naming its common or ordinary stock and
 # no class, whose symbol finds no Security by the rule above, joins the issuer's one common stock that OpenFIGI states;
 # two or more go to review; with none, the rule below decides.
@@ -208,6 +223,10 @@ security:
   - family: binding
     rule_id: form4-security-ticker
     rule_version: 2026-12-07.decided-again-by-its-lookup
+    verdict: bind
+  - family: exact_name_binding
+    rule_id: form4-security-issuer-symbol-held
+    rule_version: 2026-12-26.1
     verdict: bind
   - family: exact_name_binding
     rule_id: form4-security-issuer-stock

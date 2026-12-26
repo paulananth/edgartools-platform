@@ -97,8 +97,9 @@ exists; the next filing under another symbol makes the next duplicate.
   check type compares two golden records
 - [ ] A filing that names no plain common stock (10,588 of 30,312) still creates by symbol when no Security holds it
 - [ ] Two filings of one company under two symbols that OpenFIGI states no stock for still make two Securities
-- [ ] Where a symbol is already on a Form 4 Security and a later filing joins OpenFIGI's stock, the symbol has two
-  holders and later filings naming no common stock go to review: joining the duplicates clears it
+- [x] A held symbol is joined first, so a symbol never gains a second holder (`form4-security-issuer-symbol-held`):
+  test_a_symbol_a_security_already_holds_never_gains_a_second_holder, failed `assert 3 == 1` before;
+  a find-only rule may list its own source as a holder (the policy check refused it) (2026-12-26 13:23 ET)
 - [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
 - [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load

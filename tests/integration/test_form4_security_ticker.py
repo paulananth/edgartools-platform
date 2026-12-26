@@ -96,7 +96,8 @@ def test_a_held_symbol_still_joins_its_security_and_creates_none(database):
 
 
 def stock_policy() -> dict:
-    return policy_layers.with_rules_on(creating_policy(), "security", "form4-security-issuer-stock")
+    return policy_layers.with_rules_on(creating_policy(), "security", "form4-security-issuer-symbol-held",
+                                       "form4-security-issuer-stock")
 
 
 def of_issuer(cik: str) -> dict:
@@ -121,6 +122,24 @@ def test_a_filing_under_another_symbol_joins_the_issuers_one_common_stock(databa
     masters.seed(database.application, [common_form4("EXOLD")], stock_policy())
     assert len(securities(database)) == 1
     assert bound(database, FORM4, '["1234567","EXOLD","Common Stock"]') == bound(database, OPENFIGI, ONE) is not None
+
+
+def preferred_form4(symbol: str, title: str) -> dict:
+    record = form4(symbol, title)
+    return core.source(key=f'["1234567","{symbol}","{title}"]', source_code=FORM4, kind="security", fields={},
+                       cross_references=record["cross_references"])
+
+
+def test_a_symbol_a_security_already_holds_never_gains_a_second_holder(database):
+    """A filing under a held symbol joins its holder, so later filings under that symbol find one Security, not two."""
+    masters.seed(database.application, [stock(ONE, "EXA")], stock_policy())
+    for record in (preferred_form4("EXOLD", "Series A Preferred Stock"), common_form4("EXOLD"),
+                   preferred_form4("EXOLD", "Series B Preferred Stock")):
+        masters.seed(database.application, [record], stock_policy())
+    held = {bound(database, FORM4, f'["1234567","EXOLD","{title}"]')
+            for title in ("Series A Preferred Stock", "Common Stock", "Series B Preferred Stock")}
+    assert len(held) == 1 and None not in held
+    assert "ambiguous_name_match" not in masters.reviews(database.application)
 
 
 def test_an_issuer_with_two_common_stocks_sends_the_filing_to_review(database):

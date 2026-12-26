@@ -91,10 +91,12 @@ CUSIPs, the old one with its last-seen date).
 - **N-PORT adds fields.** A holding's record looks up its CUSIP, ISIN or other
   issued identifier; it mints only when none is found.
 - **Form 4** finds its Security, in order: by the trading symbol OpenFIGI
-  gave a Security (`form4-security-ticker`); then, where a line names common
-  or ordinary stock and no class, by the issuer's one common stock that
+  gave a Security (`form4-security-ticker`); then by the issuer and symbol a
+  Security already holds (`form4-security-issuer-symbol-held`), so a symbol
+  never gains a second holder; then, where a line names common or ordinary
+  stock and no class, by the issuer's one common stock that
   OpenFIGI states (`form4-security-issuer-stock`, "Find the issuer's stock
-  first"); then by issuer and symbol, creating one where none is held. Several
+  first"); then it creates one for the issuer and symbol. Several
   holders go to review, so OpenFIGI is mastered first. A title naming another
   instrument or a class is left out: the match compares no class, and a rule
   does not guess. Its name is "Company/symbol", which stands only where no
