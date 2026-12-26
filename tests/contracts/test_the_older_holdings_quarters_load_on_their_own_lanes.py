@@ -30,3 +30,8 @@ def test_the_six_older_quarters_are_taken_together_and_every_quarter_is_loaded_o
     older = [name for name, deliveries in taken.items() if set(deliveries) <= set(OLDER)]
     ready = load_jobs.ready(list(parts.values()), set(), set(), set(), 16, set())
     assert len(older) == 6 and set(older) <= set(ready)
+
+
+def test_each_states_the_memory_a_quarter_takes_so_no_more_start_than_the_machine_holds(monkeypatch):
+    for name, part in holdings(monkeypatch).items():
+        assert part.get("peak_gb") == 1.7, name  # one quarter's load was measured at 1.62 GB
