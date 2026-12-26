@@ -19,8 +19,9 @@ list. Nothing here has been run.
 - [ ] The Form ADV publication date is a date in 20 specs (ticket 35), and a held table whose spec differs refuses every load.
    Before any load: take the 20 tables out of the managed mirror
    ([made again at the source](../../../skills/data-platform/HOSTED-MIRRORING.md#one-mirrored-table-is-made-again-at-the-source)),
-   drop each (`bezalel silver drop <table> --runtime-role <role>`, as the silver owner), register its spec, run row 0, then add
-   the tables back. The 20: `adv_custodian`, `private_fund_report`, `private_fund_primary_adviser`, `private_fund_other_adviser`,
+   drop each (`bezalel silver drop <table> --runtime-role <role>`, as the silver owner), register its spec, then add the tables
+   back to the mirror, still empty, and only then run row 0: the readiness gate refuses a load while the mirror differs from
+   its list. Both mirror calls need the operator's words. The 20: `adv_custodian`, `private_fund_report`, `private_fund_primary_adviser`, `private_fund_other_adviser`,
    and the 16 `fund_*` tables of the `iapd.adv.fund` silver specs.
 - [ ] Register the two new tables `gleif_parent_exception` and `gleif_parent_exception_reference` (ticket 20) and add them to the
    managed mirror ([HOSTED-LOADS](../../../skills/data-operations/HOSTED-LOADS.md) names both steps). The readiness gate reads the
@@ -30,7 +31,7 @@ list. Nothing here has been run.
 
 | # | Subpipeline | How | Tickets | What it brings | Size and time (a forecast, from the logs named) |
 |---|---|---|---|---|---|
-| 0 | `adv-silver` and the 36 `adv-fund-*` silver subpipelines (every `iapd.adv.fund` target but its two mastering ones) | forced, after the drop and register above | 35 | The 20 Form ADV tables, rebuilt from their captured files | not measured: time the first bundles |
+| 0 | `adv-silver` and the 36 `adv-fund-*` silver subpipelines (every `iapd.adv.fund` target but its two mastering ones) | forced, after the drop, register and mirror steps above | 35 | The 20 Form ADV tables, rebuilt from their captured files | not measured: time the first bundles |
 | 1 | `company-named` | normal | 03, 05 | Company records of the bulk filing lists (`sec.submissions.company/named-*`) | 93,331 filers since 2026-07-01, individuals included, in 183 bundles; about 30 minutes (`company`, 86,910 files in 25, 12-17) |
 | 2 | `filing`, `ipo`, `13f-filings`, `person` | normal | 03 | Their filing lists | side by side, each under 4 hours. At 12-17, about 86K files took `person` 50 minutes, `ipo` 1 hour and `filing` 3 hours 46 with fewer bundles than its 4 now; `13f-filings` about 4 hours at one worker and about 2 with its limit of 8 |
 | 3 | `company-facts-part-8` | normal | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (one full bundle ran 21 to 35 files a minute, 12-17) |
