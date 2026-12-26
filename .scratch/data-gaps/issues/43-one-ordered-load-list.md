@@ -18,25 +18,29 @@ list. Nothing here has been run.
 
 ## The loads, in order
 
-| # | Subpipeline | How | Tickets | What it brings | Size or time |
+| # | Subpipeline | How | Tickets | What it brings | Size and time (a forecast, from the logs named) |
 |---|---|---|---|---|---|
-| 1 | `company-named` | normal | 03, 05 | Company records of the bulk filing lists (`sec.submissions.company/named-*`) | 93,331 filers since 2026-07-01, individuals included; 300 minutes, 4 attempts |
-| 2 | `filing`, `ipo`, `13f-filings`, `person` | normal, after 1 | 03 | Their filing lists | not timed |
-| 3 | `company-facts-part-8` | normal, after 1 | 04, 05, 37 | 21,115 companies' facts; line items and measures rebuilt once | About 20 hours at the earlier loads' rate (2,023 files in 2 hours, 2 workers, 12-17): sized to 8 bundles at once, about 2.5 hours if it scales evenly. A forecast: time the first bundles and stop above 4 hours |
-| 4 | `ownership-silver-part-1` to `-4` | normal | 06 | Positions and transactions of filings already mastered; only new files are read | last night's same-size mastering part took under 1 hour |
-| 5 | `prospectus` | normal | 09, 21 | Nine prospectus quarters, 7,636 filings | not timed |
-| 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not timed |
-| 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not timed |
+| 1 | `company-named` | normal | 03, 05 | Company records of the bulk filing lists (`sec.submissions.company/named-*`) | 93,331 filers since 2026-07-01, individuals included, in 183 bundles; about 30 minutes (`company`, 86,910 files in 25, 12-17) |
+| 2 | `filing`, `ipo`, `13f-filings`, `person` | normal, after 1 | 03 | Their filing lists | side by side, under 4 hours: at 12-17, about 86K files took `person` 50 minutes, `ipo` 3 hours, `filing` 3 hours 46 with fewer bundles than its 4 now |
+| 3 | `company-facts-part-8` | normal, after 1 | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (full bundles ran 21 to 35 files a minute, 12-17) |
+| 4 | `ownership-silver-part-1` to `-4` | normal | 06 | Positions and transactions of filings already mastered; only new files are read | under 1 hour: last night's same-size mastering part |
+| 5 | `prospectus` | normal | 09, 21 | Nine prospectus quarters, 7,636 filings | not measured: time the first bundles |
+| 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
+| 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not measured: time the first bundles |
 
-Then: the views applied to AutoOntology, the gap audit again, and one full question run.
+The load's finish then rebuilds line items and measures: every company's, since version 2 changes their build. A full
+rebuild took 2 to 3 hours (12-23, 12-26). Then: the views applied to AutoOntology, the gap audit again, and one full question run.
+
+Stop a step that will not finish inside 4 hours, and split it.
 
 ## Already loaded, not to be run again
 
 Read from the load logs and counted on the hosted store, 2026-12-26.
 
-- `adv-mastering`, `nport-fund`, `ncen-fund` (tickets 13, 29): forced, this morning, 04:17 to 06:12 ET.
-- The six older fund report quarters (ticket 08): eight quarters of reports are in the store. Ticket 08's check that no fund
-  holds a value from an older quarter is still to be run.
+- `adv-mastering`, `nport-fund`, `ncen-fund` (tickets 13, 29): forced, this morning, 05:30 to 06:12 ET, in the image built from
+  #3058, which ranks the periods in order; each fund report delivery is one bundle, so #3060 changes nothing for them.
+- The six older fund report quarters (ticket 08): eight quarters of reports are in the store. Ticket 08's count of funds
+  holding a value from an older quarter is not made: the reader login sees no value's quarter. The order rests on the build.
 - The GLEIF parent links (ticket 07): 122,415 direct, 263,284 ultimate.
 
 ## Not on the list: the fix is not ready
