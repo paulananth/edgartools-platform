@@ -47,12 +47,14 @@ ai_context:
     - Asked "in one line": the result is one row, a column for each figure, each by SUM(...) FILTER (WHERE ...); never GROUP BY what tells the figures apart
     - Adding parts of one total: one figure, SUM(line_item_amount) FILTER (WHERE line_item IN (the parts))
       - never a column per part, and never count or require the parts filed: a part not filed adds nothing
+      - the same inside a comparison: the other side needing all its parts never makes this total need its own
     - A loss or a fall the question names is given as a positive number: turn the negative result round; money lost by a company or a fund too
       - net income or net flow keeps its sign only when asked by that name, or when the question asks for a negative figure
       - filed amounts are added as filed: never through ABS
     - Never type a list of filing numbers or other keys into a query: select the filings by their form and date
     - A period with no rows held: it gets no row in the result, never a 0 or an empty one; say in words that none is held
-      - a question only about a period still to come: no query; the whole answer is that the period is not held in the data, never what a table holds
+      - a question only about a period still to come: the whole answer is that the period is not held in the data, never what a table holds
+    - Never answer with what you still need to check: run the query, or say what the data does not hold
     - "Without", "never", "no ...": keep those that file nothing (NOT EXISTS a figure above 0), never only those that file 0
     - Codes a column holds (all of them)
       - company_line_item.line_item (ocf = operating cash flow, capex = capital expenditure, da = depreciation and amortisation, dps = dividends per share): {silver.company_line_item.line_item}
