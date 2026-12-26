@@ -39,6 +39,8 @@ def test_two_companies_holding_the_lei_send_the_registrant_to_review(database_fa
         both = registrant("0000999203x", cik="0000999203", lei=LEI)
         counts = merge.merge_file(db, COMPANY, [both])
         assert counts["conflicting_identifiers"] == 1 and len(live(db)) == 2
+        db.commit()
+        assert db.rows("select reason from steward_review where subject=%s and open_review=1", [both["subject"]]) == [("conflicting_identifiers",)]
 
 
 def test_a_registrant_whose_lei_finds_a_company_holding_another_cik_creates_its_own(database_factory):
