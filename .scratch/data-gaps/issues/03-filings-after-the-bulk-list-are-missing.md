@@ -27,4 +27,5 @@ The filing list comes from one bulk capture taken in mid 2026 and a few daily fo
 - [ ] August and November 2026 quarterly reports are within a tenth of 2025's, or the difference is explained
 - [ ] The daily capture runs on [its schedule](../../source-parity/issues/33-capture-schedule-on-the-mac.md), so the hole does not return; [13F filing history](../../source-parity/issues/25-sec-thirteenf-filing-history.md) is the same gap before mid 2026
 - [ ] 22 to 24 December 2026 daily company filings captured and loaded, once the operator permits the SEC requests; until then `sec.company`'s `capture.yaml` holds them as a known gap so a load may start
+- [x] The bulk filing list is captured, no request sent: `sec.submissions.company/named-20261224`: 93,331 companies that filed since 2026-07-01, 0 with no file (2026-12-26 09:42 ET); its load is [on the load list](43-one-ordered-load-list.md)
 - [ ] Learning → skill

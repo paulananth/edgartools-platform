@@ -16,4 +16,5 @@ Of 6,769 companies that filed a 10-K or 10-Q since July 2025, 3,329 have no line
 - [x] The operator's word on the provider requests: the provider's one bulk file of all company facts, or one file for each missing company — "yes" to the bulk company facts file, downloaded once (see 03) (2026-12-25 18:20 ET)
 - [ ] Captured and loaded; line items and measures rebuilt
 - [ ] The 6,769 counted again: each without line items has a stated reason (no facts held, or a form with no financial data)
+- [x] The bulk company facts file is captured, no request sent: `company-facts/named-20261223`: 21,115 companies, none missing (2026-12-26 09:42 ET); its load is [on the load list](43-one-ordered-load-list.md)
 - [ ] Learning → skill
