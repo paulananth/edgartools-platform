@@ -14,7 +14,7 @@ def pattern(tmp_path, monkeypatch):
         folder.mkdir(parents=True)
         (folder / f"{quarter}_census.zip").write_bytes(b"zip")
         (folder / capture_folders.RECEIPTS).write_text("{}\n")
-    for name, delivered in (("dated", "\n      delivered: {key: 'x'}"), ("undated", "")):
+    for name, delivered in (("dated", "\n      delivered: {key: '(?P<year>\\d{4})q(?P<quarter>[1-4])_census'}"), ("undated", "")):
         source = sources / name
         source.mkdir(parents=True)
         (source / "inputs.yaml").write_text("inputs:\n  quarters:\n    folders: 'a.census/*'\n")
@@ -33,3 +33,10 @@ def test_each_captured_quarter_is_a_delivery_named_after_its_folder(pattern):
 def test_a_folder_that_nothing_dates_is_still_refused(pattern):
     with pytest.raises(ValueError, match="no delivery.json"):
         pattern("undated")
+
+
+def test_a_folder_that_states_no_rank_is_refused_beside_one_that_does(pattern, tmp_path):
+    """Dated by its name it would rank below every folder that states a rank."""
+    (tmp_path / "captures/a.census/2025q4" / capture_folders.DELIVERY).write_text('{"revision": 2026122500000000000}')
+    with pytest.raises(ValueError, match="no delivery.json"):
+        pattern("dated")

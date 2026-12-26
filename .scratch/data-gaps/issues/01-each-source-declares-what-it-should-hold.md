@@ -1,7 +1,7 @@
 # Each source declares what it should hold, and a load says what is missing
 
 Type: task
-Status: open
+Status: resolved
 Kind: loader issue
 Blocked by: none
 
@@ -32,4 +32,4 @@ The root cause of tickets 03, 04, 06, 07, 08 and 09, by five whys. The second an
 - [x] A load is not held to dated folders it never reads (review finding: `company-named` takes `named-*` alone and was asked for the business days): the `other` case of `test_a_load_is_held_only_to_the_families_of_the_inputs_it_takes` failed first (`['ward/daily-*']` for `[]`), passes with the fix (2026-12-22 08:38 ET)
 - [x] The five adviser months and four insider days the bucket held are on the Mac: 3,291 files, each equal to its receipt's checksum (2026-12-22 08:38 ET)
 - [x] The N-CEN inputs name their folders by a pattern, and a folder is dated by its file name (`delivered`), so a quarter captured later is loaded: `test_each_captured_quarter_is_a_delivery_named_after_its_folder` failed first (`sec.ncen-datasets` quarters were listed by name; a folder with no `delivery.json` stopped the load) (2026-12-25 21:18 ET)
-- [x] Learning → skill: data-onboarding LOAD (capture), data-operations OPERATIONALIZE, data-gap-audit (2026-12-20 20:30 ET)
+- [x] Learning → skill: data-onboarding LOAD (capture), data-operations OPERATIONALIZE, data-gap-audit (2026-12-20 20:30 ET); and "Where retained files are": a folder dated by its file name needs no `delivery.json`

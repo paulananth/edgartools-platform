@@ -175,7 +175,7 @@ def held_deliveries(subpipeline: dict, name: str, entry: dict, dated: bool = Fal
     floor, from_here = entry.get("revision"), entry.get("day_ranks_from")
     held = found(captures(), entry["folders"])
     for folder, stated in held:
-        if not stated and not dated:
+        if not stated and (not dated or any(other for _, other in held)):  # an unranked folder would rank below every stated one
             raise ValueError(f"{folder} holds receipts and no delivery.json that states its delivery")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
                                           **({"revision": ranked(PurePosixPath(folder).name, stated.get("revision", floor), floor or 0, from_here)}
