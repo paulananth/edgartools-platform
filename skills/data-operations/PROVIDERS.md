@@ -39,3 +39,13 @@ The SEC publishes one zip of every company's submissions and one of every compan
 a company (`CIK##########.json`). Each download is one request and needs the operator's permission. Capture listed companies
 from a downloaded zip with no further request: `sec_daily_capture.py --source <source> --ciks <file> --zip <zip>`, which
 writes the `named` folder each company source loads, dated by the zip's own newest member.
+
+## Filings' main documents, in bulk
+
+A filing's main document is named by the submissions list, not by the daily index. For many filings of permitted forms and
+dates, from the bulk submissions file held: `python <this skill>/scripts/filing_requests.py` writes one request a filing and
+one manifest a quarter (it sends nothing), then `python <this skill>/scripts/fetch_filings.py --source <source> <quarter
+folders>` fetches them into the capture files the load reads. It skips what is held, so it runs again after a stop, and writes
+a folder's receipts once every filing is fetched or missing. It is one process with its own rate: count every other capture of
+the provider running against the same limit. The `provider.capture` unit route writes a run's records for each request and
+suits tens of filings, not thousands: every capture of one provider shares one lease, so more lanes queue on it.
