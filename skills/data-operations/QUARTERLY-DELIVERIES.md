@@ -29,6 +29,7 @@ load, count the latest reports that have no details, by filing quarter: none is 
 One subpipeline loads its deliveries one after another, on one lane. A backfill of several periods whose rows are written by
 each filing's own key takes one subpipeline for each period, each `concurrent: true`, so the lanes take them together. A
 master load stays one subpipeline: its periods merge into the same masters.
+A period listed by name is left out of the pattern that would take it too; the coverage check counts it as held.
 
 ## Capture only the approved scope
 
