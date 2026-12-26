@@ -164,11 +164,21 @@ identifier exists. The save then checks the proposal again under the save
 lock, and a proposal another run has overtaken is proposed again (a few
 tries, then the run stops).
 
+**Two golden records of one thing are joined by a steward.** `bezalel mdm steward join --pairs <private file> --by
+<name> --reason <words> --policy-digest <digest>` counts what it would join, and `--confirm` writes one `merge` decision
+a pair: the older survives with both records and identifiers, and `steward split` undoes it. It refuses two entity
+types, two values of a one-value identifier and a pair a steward split or excluded. A rule that stops new duplicates
+does not move stored ones.
+
 **A wrong consolidation is split by a steward, never edited**. `bezalel mdm steward split
 --merge <decision id> --by <name> --reason <words> --policy-digest <digest>` previews, and `--confirm` writes one
 `reverse` decision that names the merge, in one transaction with the replay of both masters' records. Both masters
 return with their listings and links, and the reversed pair is a Match Exclusion (a later record reaching both goes
 to review). A split merge is refused a second time; `context` shows a master's splits.
+
+**A golden record read whole carries every record that is a member of it**, thousands for a widely held Security.
+A reader that wants a few values asks only about the masters it will use, and closes its transaction before another
+store's long read.
 
 **Then read only what the batch touches,** by key, through an index:
 

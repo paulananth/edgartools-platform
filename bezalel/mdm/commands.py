@@ -31,11 +31,10 @@ def prepare_capture(args) -> int:
     return 0
 
 
-def steward_split(args) -> int:
-    """Split a consolidation a rule made (ticket 142): previews unless `--confirm`."""
+def _steward(args, decide) -> int:
+    """Run one steward decision: `decide(store, settings_of, at)` previews or writes, and its report is printed."""
     from functools import cache
 
-    from bezalel.mastering import steward
     from bezalel.mastering.store import open_store
     from bezalel.rules import registry
     from bezalel.workers.mastering_merge import _settings
@@ -46,11 +45,29 @@ def steward_split(args) -> int:
     db = open_store(engine)
     manifest = {"policy_digest": args.policy_digest, "as_of": at}
     try:
-        report = steward.split(db, cache(lambda entity_type: _settings(rules, manifest, entity_type)), merge_id=args.merge,
-                               actor=args.by, reason=args.reason, at=at, confirm=args.confirm)
+        report = decide(db, cache(lambda entity_type: _settings(rules, manifest, entity_type)), at)
     finally:
         db.close()
         engine.dispose()
         rules.dispose()
     print(json.dumps(report, sort_keys=True))
     return 0
+
+
+def steward_join(args) -> int:
+    """Join golden records that are one thing (data-gaps 29): previews unless `--confirm`."""
+    from pathlib import Path
+
+    from bezalel.mastering import steward
+
+    pairs = [(left, right) for left, right in json.loads(Path(args.pairs).read_text())]
+    return _steward(args, lambda db, settings_of, at: steward.join(
+        db, settings_of, pairs=pairs, actor=args.by, reason=args.reason, at=at, confirm=args.confirm))
+
+
+def steward_split(args) -> int:
+    """Split a consolidation a rule made (ticket 142): previews unless `--confirm`."""
+    from bezalel.mastering import steward
+
+    return _steward(args, lambda db, settings_of, at: steward.split(
+        db, settings_of, merge_id=args.merge, actor=args.by, reason=args.reason, at=at, confirm=args.confirm))

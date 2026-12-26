@@ -36,6 +36,11 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
 
 ## Tune a slow step
 
+**Start here whenever anything is slow or cut off**, a read-only script or a one-off query included: time each step of
+it before changing a line. A failure that comes after the same number of seconds whatever was changed is a time limit
+on the connection, and the step that used the time is often not the one that failed: a connection left idle in a
+transaction is cut while another one works.
+
 1. **Name the claim and the number**: which step, how long now, how long is acceptable, on what store size. With no
    target number there is nothing to finish.
 2. **Measure, never guess.** `scripts/dev/run_sample.py` says what limits a run (processor, disk, client or database);

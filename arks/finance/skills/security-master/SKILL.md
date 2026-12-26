@@ -105,6 +105,12 @@ CUSIPs, the old one with its last-seen date).
   the whole record, so OpenFIGI's record rule leaves a bond's description in the
   ticker field empty instead.
 
+**Duplicates a Form 4 made are joined by a steward**, before a reload under a changed Form 4 rule: a rule places only
+unplaced records. `scripts/form4_duplicates.py` (its header says how to run it, with a read-only login) writes the pairs
+to a private file and counts what it holds out; it offers a pair only where nothing is left to guess. Then
+`bezalel mdm steward join` ([MDM Engineering](../../../../skills/mdm-engineering/SKILL.md)): read its count without
+`--confirm`, then confirm.
+
 **Load order and Field Survivorship:** OpenFIGI, then 13F, then N-PORT.
 
 **The Security's fields** (Field Survivorship: OpenFIGI, then 13F, then N-PORT):
