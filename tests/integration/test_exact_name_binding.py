@@ -1,6 +1,6 @@
 """Real PG16: a record with only a name joins the one Company holding that name (ticket 01).
 
-The exact-name family on invented records through the Merge Stage. The rule is the real policy's (iapd-adv-custodian-name, on):
+The exact-name family on invented records through the Merge Stage, under an invented rule; the real policy has none:
 - a record carrying only a name id joins the one Company whose other-source record carries it;
 - it waits when no Company holds the name, and is joined when a holder arrives later;
 - it goes to review, and joins nothing, when two Companies hold the name;
@@ -19,9 +19,17 @@ from tests.support import masters
 
 FILINGS, CUSTODIANS = "iapd.adv.filings.v2", "iapd.adv.custodians.v1"
 NAME_ONE, NAME_TWO, NAME_NONE = "a1" * 32, "b2" * 32, "c3" * 32  # invented name ids (64 hex)
+RULE = {"rule_id": "invented-custodian-name", "version": "1", "family": "exact_name_binding", "source": CUSTODIANS,
+        "holder_sources": ["sec.company.v1", "gleif.level1.v1", FILINGS], "applies_to_verdict": "company",
+        "emits": ["bind"], "key": "name_id@1", "on_no_match": "wait", "on_several": "review"}
+
+
 def policy_body() -> dict:
-    """The real policy: the rule is declared and on in it (ticket 01)."""
-    return copy.deepcopy(policy_layers.with_rules_on(files.policy(), "company", "iapd-adv-crd"))
+    body = copy.deepcopy(policy_layers.with_rules_on(files.policy(), "company", "iapd-adv-crd"))
+    body["kinds"]["company"]["rules"].append(copy.deepcopy(RULE))
+    body["automatic_rules"].append({"kind": "company", "family": RULE["family"], "rule_id": RULE["rule_id"],
+                                    "rule_version": RULE["version"], "verdict": "bind"})
+    return body
 
 
 def adviser(crd: str, name_id: str) -> dict:
@@ -43,6 +51,14 @@ def load(database, batches):
     for records in batches:
         masters.seed(database.application, records, policy)
     return policy
+
+
+def test_the_real_policy_never_joins_a_custodian_by_its_name(database):
+    """A name is not an identifier (data-gaps 45): the record waits, even where one Company holds the name."""
+    for records in ([adviser("900001", NAME_ONE)], [custodian("name:ONE", NAME_ONE), custodian("name:NONE", NAME_NONE)]):
+        masters.seed(database.application, records, files.policy())
+    assert companies(database) == 1
+    assert bound(database, CUSTODIANS, "name:ONE") is None and bound(database, CUSTODIANS, "name:NONE") is None
 
 
 def test_a_name_held_by_one_company_attaches_the_record_and_makes_no_company(database):
@@ -76,9 +92,9 @@ def test_a_second_pass_of_the_same_records_changes_nothing(database):
 
 
 def minting_policy() -> dict:
-    """The real policy with the custodian name rule set to create a golden record when no Company holds the name."""
+    """The real policy with the invented rule set to create a golden record when no Company holds the name."""
     body = policy_body()
-    (rule,) = [r for r in body["kinds"]["company"]["rules"] if r["rule_id"] == "iapd-adv-custodian-name"]
+    (rule,) = [r for r in body["kinds"]["company"]["rules"] if r["rule_id"] == RULE["rule_id"]]
     rule["on_no_match"] = "mint"
     return body
 
@@ -117,8 +133,8 @@ def test_a_second_pass_of_a_minting_rule_changes_nothing(database):
 def two_key_policy() -> dict:
     """A second exact-name rule that creates, keyed on its own cross reference (`name_form_id`); the first still only joins."""
     body = policy_body()
-    (rule,) = [r for r in body["kinds"]["company"]["rules"] if r["rule_id"] == "iapd-adv-custodian-name"]
-    (entry,) = [e for e in body["automatic_rules"] if e["rule_id"] == "iapd-adv-custodian-name"]
+    (rule,) = [r for r in body["kinds"]["company"]["rules"] if r["rule_id"] == RULE["rule_id"]]
+    (entry,) = [e for e in body["automatic_rules"] if e["rule_id"] == RULE["rule_id"]]
     second = {**copy.deepcopy(rule), "rule_id": "invented-custodian-name-form", "cross_reference": "name_form_id",
               "on_no_match": "mint"}
     body["kinds"]["company"]["rules"].append(second)
