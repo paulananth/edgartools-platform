@@ -41,7 +41,7 @@ columns:
 - name: price_per_share
   type: DECIMAL(38,10)
   nullable: true
-  definition: The final offering price per share, from 'offering price is $X per'.
+  definition: 'This offering''s price per share, ADS or unit where a sentence states it; empty where the sentence states an assumed or earlier price, or none. The cover''s price table is in prospectus_cover_line.'
   source: cover text
   sensitivity: none
 - name: over_allotment_shares
