@@ -131,11 +131,11 @@ def resolve_input(subpipeline: dict, sources: Path) -> dict:
             raise ValueError(f"{subpipeline['name']}: {subpipeline['source']} has no input {name!r} (it holds {sorted(held)})")
     if "revision" in subpipeline:
         raise ValueError(f"{subpipeline['name']}: a revision belongs to one file: state it on the delivery in {subpipeline['source']}/inputs.yaml")
-    deliveries = []
+    deliveries, dated = [], dated_by_file(subpipeline, sources)
     for name in names:
         if "root" in held[name]:
             raise ValueError(f"{subpipeline['name']}: input {name!r} states a root: every input is a folder under the captures folder")
-        for called, entry in held_deliveries(subpipeline, name, held[name]):
+        for called, entry in held_deliveries(subpipeline, name, held[name], dated):
             folder = entry.get("folder")
             if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
                 raise ValueError(f"{subpipeline['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
@@ -155,7 +155,14 @@ def captures() -> str:
     return str(CAPTURES)
 
 
-def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
+def dated_by_file(subpipeline: dict, sources: Path) -> bool:
+    """Whether the subpipeline's target reads a delivery's date from its file name (`delivered`), so a folder needs no `delivery.json`."""
+    path = sources / subpipeline["source"] / "source.yaml"
+    targets = (parsed(path.read_text()).get("bookkeeping") or {}).get("targets") or {} if path.exists() else {}
+    return "delivered" in (targets.get(subpipeline.get("target")) or {})
+
+
+def held_deliveries(subpipeline: dict, name: str, entry: dict, dated: bool = False) -> list[tuple[str, dict]]:
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
     facts and revision the folder states over the input's facts; the input's `revision` is a floor under each folder's own, raised when a rule change makes a delivery's records differ from what the store holds. `newest: true` takes the last folder by name alone, for
     folders that each replace the one before; `except` names folders a load leaves out (a captured folder is never edited, so a folder that
@@ -166,10 +173,14 @@ def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str
         raise ValueError(f"{subpipeline['name']}: input {name!r} names its folders by a pattern: a folder and a capture "
                          "name belong to one folder")
     floor, from_here = entry.get("revision"), entry.get("day_ranks_from")
+    held = found(captures(), entry["folders"])
+    for folder, stated in held:
+        if not stated and not dated:
+            raise ValueError(f"{folder} holds receipts and no delivery.json that states its delivery")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
                                           **({"revision": ranked(PurePosixPath(folder).name, stated.get("revision", floor), floor or 0, from_here)}
                                              if "revision" in stated or floor is not None else {})})
-            for folder, stated in found(captures(), entry["folders"])[-1 if entry.get("newest") else 0:]
+            for folder, stated in held[-1 if entry.get("newest") else 0:]
             if PurePosixPath(folder).name not in entry.get("except", ())]
 
 
@@ -189,12 +200,9 @@ def ranked(name: str, stated: int, floor: int, day_ranks_from: int | None) -> in
 @functools.cache
 def found(captures: str, pattern: str) -> tuple[tuple[str, dict], ...]:
     """Each complete folder under the captures folder that a pattern (a glob on the folder's last part) names, in name order,
-    with what its `delivery.json` states. Listed once a process: every attempt of a subpipeline resolves the load jobs again, and
+    with what its `delivery.json` states, {} without one. Listed once a process: every attempt of a subpipeline resolves the load jobs again, and
     the deliveries a process loads are the ones it found when it started."""
     held = tuple((folder, capture_folders.delivery(captures, folder)) for folder in capture_folders.complete(captures, pattern))
-    for folder, stated in held:
-        if not stated:
-            raise ValueError(f"{folder} holds receipts and no delivery.json that states its delivery")
     return held
 
 
