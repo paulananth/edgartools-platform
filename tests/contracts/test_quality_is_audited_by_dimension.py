@@ -60,6 +60,7 @@ def test_a_built_table_says_its_results_are_not_kept():
 def test_column_fill_and_a_table_that_was_not_counted_are_said():
     assert quality_audit.filled_line("filing", (4, {"a": 4, "b": 1})) == (
         "filing\tcolumns\t1 of 2 columns full in 4 rows, least filled b 1 of 4")
+    assert quality_audit.filled_line("filing", (0, {"a": 0})) == "filing\tcolumns\tnot measured: no rows"
     assert quality_audit.filled_line("filing", "QueryCanceled") == "filing\tcolumns\tnot counted: QueryCanceled"
 
 

@@ -2755,6 +2755,8 @@ def load_runs(state: Path) -> tuple[list[str], list[str]]:
     mine = [row for row in rows if (row.get("name"), row.get("target")) in set(pairs.values())]
     runs = [row["run_id"] for row in mine if row.get("state") == "complete" and since(row.get("completed_at"))]
     said = []
+    if sum(" ET load begins" in line for line in lines) > 1:
+        said.append("runs completed before the load's last start are not counted")
     if open_runs := sum(row.get("state") != "complete" and since(row.get("created_at")) for row in mine):
         said.append(f"{open_runs} runs of this load not complete")
     ran = {(row["name"], row["target"]) for row in mine if row["run_id"] in runs}
@@ -2777,8 +2779,10 @@ def quality_audit(env: dict, state: Path) -> int:
         if not runs:
             note("quality audit: no run to read", state)
             return 0
-        code = run(["rules", "quality-audit", *(part for run_id in runs for part in ("--bookkeeping-run", run_id))], env,
-                   LOGS / f"chain-{RUN}-quality.log")
+        log = LOGS / f"chain-{RUN}-quality.log"
+        code = run(["rules", "quality-audit", *(part for run_id in runs for part in ("--bookkeeping-run", run_id))], env, log)
+        with log.open("a") as report:  # what the runs read cannot count belongs beside the figures
+            report.writelines(f"not counted: {each}\n" for each in said)
     except Exception as error:  # noqa: BLE001  the audit describes a load and never decides it
         code = 1
         note(f"quality audit: {type(error).__name__}", state)

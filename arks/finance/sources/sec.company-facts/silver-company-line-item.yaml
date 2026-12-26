@@ -154,7 +154,7 @@ dq_checks:
   column: period_start
   later: period_end
   on_fail: flag
-  why: A reported period starts on or before the day it ends (consistency).
+  why: A reported period starts on or before the day it ends (validity).
 - id: empty_value_has_reason
   check: reason_if_empty
   column: line_item_amount
@@ -175,13 +175,13 @@ dq_checks:
   column: revenue_quality_check
   values: [false]
   on_fail: flag
-  why: A larger revenue total filed for the period means the figure may be only part of revenue (validity).
+  why: A larger revenue total filed for the period means the figure may be only part of revenue (accuracy).
 - id: figure_was_not_replaced_by_a_larger_total
   check: stand_in
   column: basis
   values: [larger total filed]
   on_fail: flag
-  why: A total over twice the order's first figure was taken in its place; a count that jumps means a filing habit or a concept order to read (completeness).
+  why: A total over twice the order's first figure was taken in its place; a count that jumps means a filing habit or a concept order to read (consistency).
 - id: amount_under_500_times_its_nearest_years
   check: out_of_scale
   column: line_item_amount

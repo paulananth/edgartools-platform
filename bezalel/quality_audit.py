@@ -65,6 +65,8 @@ def filled_line(table: str, counted) -> str:
     if isinstance(counted, str):
         return f"{table}\tcolumns\tnot counted: {counted}"
     rows, columns = counted
+    if not rows:  # an empty table measured no column
+        return f"{table}\tcolumns\tnot measured: no rows"
     gaps = sorted((count, column) for column, count in columns.items() if count < rows)
     result = f"{len(columns) - len(gaps)} of {len(columns)} columns full in {rows:,} rows"
     if gaps:

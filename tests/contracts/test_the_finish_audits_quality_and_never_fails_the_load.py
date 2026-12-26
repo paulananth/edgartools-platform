@@ -14,7 +14,8 @@ ROWS = [row("one", "invented.a", "2999-01-01T00:00:00+00:00"), row("two", "inven
         row("other", "invented.z", "2999-01-01T00:00:00+00:00")]
 
 
-def finished(monkeypatch, tmp_path, rows, code=0):
+def finished(monkeypatch, tmp_path, rows, code=0, earlier=""):
+    monkeypatch.setattr(load_jobs, "LOGS", tmp_path)
     commands, notes = [], []
     checked(monkeypatch, load_jobs, "run", lambda args, env, log=None, append=False: commands.append(args) or (
         code if args[:2] == ["rules", "quality-audit"] else 0))
@@ -24,7 +25,7 @@ def finished(monkeypatch, tmp_path, rows, code=0):
         {"name": "silent", "source": "invented.b"}]})
     checked(monkeypatch, load_jobs, "bookkeeping_runs", lambda fresh=False: rows)
     state = tmp_path / "state"
-    state.write_text("01-01 00:00:01 ET load begins\n01-01 00:00:02 ET loaded attempt 1 start\n"
+    state.write_text(earlier + "01-01 00:00:01 ET load begins\n01-01 00:00:02 ET loaded attempt 1 start\n"
                      "01-01 00:00:03 ET silent attempt 1 start\n01-01 00:00:04 ET twin attempt 1 start\n"
                      "01-01 00:00:05 ET renamed attempt 1 start\n")
     assert load_jobs.finish({}, state)
@@ -36,6 +37,12 @@ def test_every_run_this_load_completed_is_audited_and_what_is_not_counted_is_sai
     assert audit[2:] == ["--bookkeeping-run", "one", "--bookkeeping-run", "two"]
     assert "quality audit: 1 runs of this load not complete" in notes
     assert "quality audit: no run found for renamed, silent" in notes
+
+
+def test_the_report_says_what_a_restart_leaves_out(monkeypatch, tmp_path):
+    finished(monkeypatch, tmp_path, ROWS, earlier="01-01 00:00:00 ET load begins\n")
+    report = (tmp_path / f"chain-{load_jobs.RUN}-quality.log").read_text()
+    assert "not counted: runs completed before the load's last start are not counted" in report
 
 
 def test_a_full_page_of_runs_says_the_older_ones_are_not_counted(monkeypatch, tmp_path):

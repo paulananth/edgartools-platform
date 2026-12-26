@@ -452,7 +452,7 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   another column, it says nothing; measure the delivery, read the standard, and write what you found. The `why` opens with
   the harm a failing row does (what it cannot join, what it misleads), then the dimension. The catalog shows the `why` first.
 - **A check's dimension is its test type's** (completeness, validity, consistency, uniqueness, timeliness, or accuracy),
-  declared once with the type in the engine, never on a rule; the `why` still names it for the reader. Accuracy requires a
+  declared once with the type in the engine, never on a rule; the `why` still names it for the reader; a `why` that names another is reworded when its spec next changes, since new words are a new spec. Accuracy requires a
   declared authoritative reference or governed cross-source comparison; no test type measures it, so it reads "not
   measured". A load's finish runs the audit by dimension (`bezalel rules quality-audit --bookkeeping-run <id>`) over
   the runs Bookkeeping completed since the load's last start: row checks failed per table and dimension, "not measured" where no result was kept, "results not
