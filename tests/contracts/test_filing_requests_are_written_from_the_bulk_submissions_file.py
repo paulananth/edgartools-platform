@@ -72,3 +72,18 @@ def test_the_capture_run_takes_each_manifest(tmp_path):
     manifest = json.loads(next((tmp_path / "captures" / "sec.prospectus" / "2025q1" / "manifests").iterdir()).read_bytes())
 
     assert [item["key"] for item in config.worklist(manifest, {"steps": [{"name": "capture", "key": "{id}", "leases": ["{destination}"]}]})] == ["0000000007-25-000001"]
+
+
+def test_writing_again_leaves_one_manifest_and_a_complete_quarter_alone(tmp_path):
+    archive, captures = tmp_path / "submissions.zip", tmp_path / "captures"
+    bulk(archive)
+
+    def write(at):
+        return filing_requests.write(archive, ["424B4"], date(2024, 1, 1), date(2026, 12, 31), captures, "a.source", "a_feed", 4, at)
+
+    first = write("2026-01-01T00:00:00+00:00")
+    quarters = sorted(k for k in first if k != "no_document")
+    write("2026-01-02T00:00:00+00:00")
+    assert [len(list((captures / "a.source" / q / "manifests").glob("*.json"))) for q in quarters] == [1] * len(quarters)
+    (captures / "a.source" / quarters[0] / "receipts.jsonl").write_text("")
+    assert quarters[0] not in write("2026-01-03T00:00:00+00:00")

@@ -56,6 +56,7 @@ from typing import Callable, NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
 import capture_reads  # noqa: E402
+import sec_requests  # noqa: E402
 from capture_coverage import NEW_YORK, business_day, latest_due  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
@@ -306,7 +307,6 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         yield None if body is None else (rule["into"].format(**values), body)
 
 
-DOWN = 3  # a server that fails on this many documents in a row is down, not stuck on one
 
 
 def fetched(spec: dict, rows: list[Filing], counted: Get, clock: Callable[[], datetime], once: dict, counts: dict, left: str):
@@ -331,7 +331,7 @@ def fetched(spec: dict, rows: list[Filing], counted: Get, clock: Callable[[], da
                 given = list(documents(rule, fields, counted, clock()))
             except transport.Unanswered as error:
                 in_a_row += 1
-                if not passing(error.status) or place >= len(found_units) or in_a_row == DOWN:
+                if not sec_requests.passing(error.status) or place >= len(found_units) or in_a_row == sec_requests.DOWN:
                     raise
                 failed.append(fields)
                 continue
@@ -492,37 +492,12 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
     return registry[name]["hosts"]
 
 
-# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, an empty one, 429 or 5xx): one such answer
-# would otherwise leave a whole date to capture again. A refusal (403) or a missing file (404) is never asked again.
-WAITS = (5, 15, 45, 120)
-
-
-def passing(status: int | None) -> bool:
-    return status is None or status == 429 or status >= 500
-
-
 def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None,
             wait: Callable[[float], None] = time.sleep) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
-
     approved, allowed = prefixes(source), hosts(source)
-
-    def get(url: str) -> bytes | None:
-        for seconds in (*WAITS, None):
-            body = io.BytesIO()
-            try:
-                answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
-                                         requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
-                if answer.status != 404 and not body.getvalue():  # it has the document and gave none of it
-                    raise transport.Unanswered("The provider answered with an empty document")
-            except transport.Unanswered as failed:
-                if seconds is None or not passing(failed.status):
-                    raise
-                wait(seconds)
-                continue
-            return None if answer.status == 404 else body.getvalue()
-    return get
+    return lambda url: sec_requests.get(url, identity, rate, approved, allowed, before_request=before_request, wait=wait)
 
 
 def now() -> datetime:

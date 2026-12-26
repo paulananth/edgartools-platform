@@ -9,55 +9,47 @@ The request identity comes from EDGAR_IDENTITY and is never printed; stdout hold
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_receipts  # noqa: E402
+import sec_requests  # noqa: E402
 from bezalel.workers import provider_transport as transport  # noqa: E402
 from bezalel.workers.provider_capture import _pack  # noqa: E402
-
-WAITS = (5, 30, 120)
-
 
 def local(uri: str) -> Path:
     return Path(unquote(urlparse(uri).path))  # the same file the capture worker writes for this address
 
 
 def sec_get(source: str, identity: str, rate: int):
-    """A GET through the platform's request code, held to the source's approved addresses; None for a 404."""
+    """A GET held to the source's approved addresses, asked again and given up on as every SEC capture does."""
     from bezalel.rules import files
 
     feed = next(iter(files.source(source)["acquisition"]["feeds"].values()))
-    provider = feed["provider"]  # the loader gives each feed its provider's hosts
+    hosts = feed["provider"]["hosts"]  # the loader gives each feed its provider's hosts
+    limit = (feed.get("completeness") or {}).get("max_bytes")
 
     def get(url: str) -> bytes | None:
-        for seconds in (*WAITS, None):
-            body = io.BytesIO()
-            try:
-                answer = transport.fetch(transport.approved_url(url, feed["url_prefixes"], provider["hosts"]), identity,
-                                         max_bytes=None, requests_per_second=rate, before_request=lambda: None, absent_ok=True, sink=body)
-                if answer.status == 404:
-                    return None
-                if not body.getvalue():
-                    raise transport.Unanswered("The provider answered with an empty document")
-                return body.getvalue()
-            except transport.Unanswered:
-                if seconds is None:
-                    raise
-                time.sleep(seconds)
+        data = sec_requests.get(url, identity, rate, feed["url_prefixes"], hosts)
+        if data is not None and limit and len(data) > limit:
+            raise ValueError("The document is over the feed's size limit")
+        return data
 
     return get
 
 
 def fetch(folder: Path, source: str, get) -> dict:
     counts = {"fetched": 0, "held": 0, "missing": 0, "failed": 0}
+    in_a_row = 0
+    absent = []
+    receipts = folder / capture_receipts.RECEIPTS
+    if receipts.exists():  # the folder is complete: a captured folder is never added to
+        return {**counts, "held": len(receipts.read_text().splitlines())}
     for manifest in sorted((folder / "manifests").glob("*.json")):
         for unit in json.loads(manifest.read_bytes())["units"]:
             held = local(unit["output"])
@@ -68,11 +60,22 @@ def fetch(folder: Path, source: str, get) -> dict:
             request = json.loads(local(unit["input"]["uri"]).read_bytes())
             try:
                 data = get(request["url"])
-            except transport.Unanswered:
+            except transport.Unanswered as error:
+                in_a_row += 1
+                if not sec_requests.passing(error.status) or in_a_row >= sec_requests.DOWN:
+                    raise  # refused, or the provider is down: a run again carries on from what is held
                 counts["failed"] += 1
                 continue
+            except ValueError:  # an address or a document the source does not take: the others are still fetched
+                counts["failed"] += 1
+                continue
+            in_a_row = 0
             if data is None:
                 counts["missing"] += 1
+                absent.append({"url": request["url"], **request["scope"]})
+                continue
+            if not data.strip():  # the feed takes no empty document
+                counts["failed"] += 1
                 continue
             metadata = {"version": 1, "source": source, "feed": request["feed"], "url": request["url"], "scope": request["scope"],
                         "status": 200, "bytes": len(data), "payload_sha256": hashlib.sha256(data).hexdigest(),
@@ -83,7 +86,8 @@ def fetch(folder: Path, source: str, get) -> dict:
             part.replace(held)  # a stopped run leaves no half file that reads as held
             counts["fetched"] += 1
     complete = not counts["failed"] and (counts["fetched"] or counts["held"])
-    if complete and not (folder / capture_receipts.RECEIPTS).exists():  # written last, and never replaced
+    if complete:  # the receipts are written last: what the provider does not have is named beside them
+        (folder / "missing.jsonl").write_text("".join(json.dumps(one, sort_keys=True) + "\n" for one in absent))
         capture_receipts.write(folder, "*.capture.zip")
     return counts
 
@@ -94,6 +98,8 @@ def main() -> int:
     parser.add_argument("--rate", type=int, default=4, choices=range(1, 10))
     parser.add_argument("folder", type=Path, nargs="+")
     args = parser.parse_args()
+    if any("://" in str(folder) for folder in args.folder):
+        raise SystemExit("A quarter folder is a folder on this machine; copy it to the captures place when it is complete")
     identity = os.environ.get("EDGAR_IDENTITY", "")
     if "@" not in identity:
         raise SystemExit("EDGAR_IDENTITY is not set in the environment")

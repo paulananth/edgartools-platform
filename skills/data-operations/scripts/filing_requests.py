@@ -5,7 +5,8 @@
 
 A filing's main document is named by the submissions list, not by the daily index. Each filing of the forms and dates gets one
 request, in `<captures>/<source>/<yyyy>q<n>/requests/`, and each quarter one manifest of them in `manifests/`, which
-`rules run --source S --target capture --feed F` takes. A filing several companies list is asked once; one that names no
+`fetch_filings.py` fetches. Writing
+again replaces the manifest; a quarter that holds receipts is complete and is left alone. A filing several companies list is asked once; one that names no
 document is counted and left out. Write requests only for forms and dates the operator has permitted."""
 
 import argparse
@@ -15,6 +16,7 @@ import sys
 import zipfile
 from datetime import date, datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 ARCHIVES = "https://www.sec.gov/Archives/edgar/data/"
 
@@ -56,15 +58,19 @@ def write(zip_path: Path, forms: list[str], since: date, until: date, captures: 
     units: dict[str, list] = {}
     for accession, (cik, filed, document) in sorted(chosen.items()):
         quarter = f"{filed[:4]}q{(int(filed[5:7]) - 1) // 3 + 1}"
+        if (captures.resolve() / source / quarter / "receipts.jsonl").exists():
+            continue
         folder, compact = captures.resolve() / source / quarter, accession.replace("-", "")
         request = {"document": "main", "feed": feed, "version": 1, "requests_per_second": rate, "requested_at": requested_at,
                    "scope": {"accession_number": accession, "cik": cik},
-                   "url": f"{ARCHIVES}{int(cik)}/{compact}/{document}"}
+                   "url": f"{ARCHIVES}{int(cik)}/{compact}/{quote(document)}"}
         output = f"{folder.as_uri()}/bronze/{feed}/sec/cik%3D{cik}/{compact}/receipt.json"
         units.setdefault(quarter, []).append({"cursor": {"offset": 0}, "input": stored(folder / "requests", request), "output": output,
                                               "keys": {"accession_number": accession, "cik": cik, "destination": output,
                                                        "feed": feed, "id": accession}})
     for quarter, found in units.items():
+        for earlier in (captures / source / quarter / "manifests").glob("*.json"):
+            earlier.unlink()
         stored(captures / source / quarter / "manifests", {"version": 1, "units": found})
     return {**{quarter: len(found) for quarter, found in sorted(units.items())}, "no_document": len(unnamed - set(chosen))}
 
@@ -77,9 +83,12 @@ def main() -> int:
     parser.add_argument("--since", required=True, type=date.fromisoformat)
     parser.add_argument("--until", required=True, type=date.fromisoformat)
     parser.add_argument("--zip", required=True, type=Path)
-    parser.add_argument("--captures", required=True, type=Path)
+    parser.add_argument("--captures", required=True)
     parser.add_argument("--rate", type=int, default=4, choices=range(1, 10), help="requests a second, all captures of the provider together stay under its limit")
     args = parser.parse_args()
+    if "://" in args.captures:
+        raise SystemExit("--captures is a folder on this machine; copy it to the captures place when it is complete")
+    args.captures = Path(args.captures)
     print(json.dumps(write(args.zip, args.forms, args.since, args.until, args.captures, args.source, args.feed, args.rate,
                            datetime.now(timezone.utc).replace(microsecond=0).isoformat())))
     return 0
