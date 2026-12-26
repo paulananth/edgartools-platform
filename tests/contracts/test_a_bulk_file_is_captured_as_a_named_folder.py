@@ -39,13 +39,6 @@ def test_the_listed_companies_are_captured_from_the_zip(tmp_path, monkeypatch):
     assert delivered["facts"]["observed_at"].startswith("2026-12-02T05:13:00")  # 00:13 New York, the newest member
 
 
-def test_a_zip_without_its_companies_is_refused_and_nothing_is_asked(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("EDGAR_IDENTITY", "Example example@example.com")
-    monkeypatch.setattr(sec_daily_capture, "capture", lambda *a, **k: pytest.fail("a daily capture was started"))
-    code = sec_daily_capture.main(["--source", "sec.company-facts", "--captures", str(tmp_path), "--zip", str(tmp_path / "z")])
-    assert code == 2 and "--zip goes with --ciks" in capsys.readouterr().err
-
-
 # The folder each load must take: the one the capture writes for its source's files.
 SUBMISSIONS, FACTS = "sec.submissions.company/named-20261225", "company-facts/named-20261225"
 
@@ -63,3 +56,21 @@ def test_a_load_takes_the_named_folder(source, target, written, monkeypatch):
              for step in jobs["subpipelines"] if (step.get("source"), step.get("target")) == (source, target)
              for delivery in load_jobs.resolve_input({"capture_run": "run", "minutes": 1, **step}, ARK / "sources")["deliveries"]}
     assert written in taken
+
+
+@pytest.mark.parametrize(("since", "taken"), [(["--since", "2026-07-01"], [1]), ([], [1, 2])])
+def test_a_zip_with_no_list_takes_every_company_it_holds_or_those_that_filed_since_a_date(since, taken, tmp_path, monkeypatch):
+    monkeypatch.delenv("EDGAR_IDENTITY", raising=False)
+    bulk, captures = tmp_path / "submissions.zip", tmp_path / "captures"
+    with zipfile.ZipFile(bulk, "w") as archive:
+        for cik, filed in ((1, "2026-07-01"), (2, "2026-06-30")):
+            archive.writestr(f"CIK{cik:010d}.json", json.dumps({"filings": {"recent": {"filingDate": [filed]}}}))
+        archive.writestr("CIK0000000001-submissions-001.json", json.dumps({"filingDate": ["2001-01-01"]}))  # an older page
+        archive.writestr("placeholder.txt", "")
+
+    done = sec_daily_capture.main(["--source", "sec.company", "--captures", str(captures), "--zip", str(bulk), *since])
+
+    folder, = (captures / "sec.submissions.company").iterdir()
+    receipts = [json.loads(line) for line in (folder / "receipts.jsonl").read_text().splitlines()]
+    assert done == 0
+    assert sorted(int(row["key"].rsplit("CIK", 1)[1].split(".")[0]) for row in receipts) == taken

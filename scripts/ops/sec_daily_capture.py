@@ -5,6 +5,7 @@
     sec_daily_capture.py --source S [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --source S --since D ...                the first capture, when no daily folder exists yet
     sec_daily_capture.py --source S --ciks F --zip Z             those companies from a downloaded bulk file; no request
+    sec_daily_capture.py --source S --zip Z [--since D]          every company of the bulk file, or those that filed since D
     sec_daily_capture.py --source S --filing-list F [--since D] [--until D] [--checklist]
                                                                  one company's filings, as its captured list names them
 
@@ -428,6 +429,13 @@ def from_zip(archive: zipfile.ZipFile) -> Get:
     return get
 
 
+def held_in(archive: zipfile.ZipFile, since: date | None) -> list[int]:
+    """The companies a bulk file holds; with `since`, those whose own file lists a filing on or after it."""
+    return [int(name[3:13]) for name in archive.namelist() if re.fullmatch(r"CIK\d{10}\.json", name)
+            and (since is None or any(filed >= since.isoformat()
+                                      for filed in json.loads(archive.read(name))["filings"]["recent"]["filingDate"]))]
+
+
 def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE,
                   bulk: bool = False) -> dict:
     """Capture the capture file's documents for each named company, once, into a `named-<yyyymmdd>` folder: a delivery the
@@ -553,7 +561,10 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
 
 
 def main_named(args, progress: CaptureProgress | None) -> int:
-    ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()]
+    ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()] if args.ciks else None
+    if args.zip and ciks is None:
+        with zipfile.ZipFile(args.zip) as archive:
+            ciks = held_in(archive, args.since)
     if args.checklist:
         print(json.dumps({"companies": len(set(ciks)), "requests_at_most": 0 if args.zip else len(set(ciks)) + 1}))
         return 0
@@ -584,7 +595,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--filing-list", type=Path, help="capture one company's filings that this submissions file lists")
     parser.add_argument("--ciks", type=Path,
                         help="capture these companies (a file, one CIK a line) into a named folder, not a date's")
-    parser.add_argument("--zip", type=Path, help="with --ciks: read the companies' files from this downloaded bulk file")
+    parser.add_argument("--zip", type=Path, help="read the companies' files from this downloaded bulk file: those of --ciks, else all, or "
+                        "those that filed since --since")
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
@@ -594,11 +606,9 @@ def main(argv: list[str] | None = None) -> int:
 def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
-        if args.zip and not args.ciks:
-            raise ValueError("--zip goes with --ciks: the companies to take from the file")
         if args.filing_list:
             return main_filing_list(args, spec, progress)
-        if args.ciks:
+        if args.ciks or args.zip:
             return main_named(args, progress)
         if "listing" in spec:
             return main_listing(args, spec, progress)
