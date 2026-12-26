@@ -260,10 +260,17 @@ def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.paren
     # A forced load's revision ends with a place: one a bundle, numbered in the order the deliveries rank unforced, not the order they are
     # listed in, so an older period never stands over a newer one. One that states no rank is below every one that does.
     every = [(subpipeline, one) for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())]
+    ordered = sorted(every, key=lambda held: held[1].get("revision") or 0)
+    counts = [1] * len(ordered)
+    if os.environ.get(FORCE):  # many deliveries, each a read of its receipts: read side by side
+        for source in {subpipeline["source"] for subpipeline, _ in ordered}:
+            reading_of(source)  # once, before the readers would each read it
+        with ThreadPoolExecutor(capture_folders.READERS) as readers:
+            counts = list(readers.map(lambda held: bundle_count(held[0]["source"], held[0]["target"], capture_of(held[1])), ordered))
     place = 0
-    for subpipeline, delivery in sorted(every, key=lambda held: held[1].get("revision") or 0):
+    for (_, delivery), count in zip(ordered, counts, strict=True):
         delivery["position"] = place
-        place += bundle_count(subpipeline["source"], subpipeline["target"], capture_of(delivery)) if os.environ.get(FORCE) else 1
+        place += count
     for subpipeline in subpipelines:
         priority = subpipeline.get("priority", 3)
         if type(priority) is not int or priority not in (1, 2, 3):  # `true` and `2.0` are not tiers
@@ -1708,7 +1715,9 @@ def bundle_count(source: str, target: str, capture: str) -> int:
 
     try:
         cut = loading.cut_bundles(reading_of(source), target, raw_capture.located(capture))
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):  # S3 answers a missing object with a ValueError
+        if capture_folders.RECEIPTS in capture_folders.located(capture).files(""):
+            raise  # held but unreadable: a guessed count would rank deliveries wrongly
         return 1  # a capture this place does not hold: its own load stops on it
     return max(1, len(cut))
 

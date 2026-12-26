@@ -92,3 +92,19 @@ def test_a_forced_load_keeps_every_bundle_of_an_older_delivery_below_the_newer_o
     assert max(published["daily-20260101"]) < min(published["daily-20260102"])
     later_capture = capture_folders.revision(datetime(2026, 12, 26, 17, 0, 1, tzinfo=timezone.utc))
     assert max(published["daily-20260102"]) < later_capture
+
+
+def test_a_delivery_the_captures_place_does_not_hold_does_not_stop_a_forced_load(tmp_path, monkeypatch):
+    from bezalel.mdm import raw_capture
+
+    def missing(capture):  # as S3 answers: no FileNotFoundError
+        raise ValueError("no such object")
+
+    monkeypatch.setattr(raw_capture, "receipts", missing)
+    jobs = tmp_path / "load-jobs.yaml"
+    jobs.write_text("version: 1\ncapture_label: invented\nsubpipelines:\n"
+                    "- {name: one, input: all-76230, source: sec.company, target: mastering, minutes: 1, workers: 1, bundles: 1}\n")
+    monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path))
+    monkeypatch.setenv(load_jobs.FORCE, "2026-12-27T17:00:00Z")
+    subpipeline, = load_jobs.load_jobs(jobs, ROOT / "arks/finance/sources")
+    assert [delivery["position"] for delivery in subpipeline["deliveries"]] == [0]
