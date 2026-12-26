@@ -39,7 +39,7 @@ Each business fact has one authority: MDM owns mastered identities and relations
 
 ## Assemble product scope
 
-1. Ask which configured data product(s), user audience, and business questions are in scope. If the user said “all”, use all products in the Rules plan. Resolve names against the plan; never invent product IDs or table names.
+1. Ask which configured data product(s), user audience, and business questions are in scope. If the user said “all”, use all products in the Rules plan. Resolve names against the plan; never invent product IDs or table names. Claude asks which products, audience and questions through the built-in AskUserQuestion tool.
 2. For each selected `products[]` entry, treat `tables` as the product's asset list and `inputs` as its declared input ports. They are distinct associations. Preserve both roles in the scope record; deduplicate a physical table that belongs to multiple products, but keep every product membership.
 3. Map each logical table to its configured MDM, RDM, or Silver database/schema/table. Do not infer a store by string splitting or connect raw source/capture tables merely because they appear as product inputs; include those only with separate authorization.
 4. AutoOntology Chat/MCP has no documented `data_product_id` query filter. A product name in a prompt is context, not an access-control boundary. If product-level confidentiality is required, enforce it through database credentials and proven source-table allowlists (or a separately approved isolated deployment); if the selected release cannot prove the scope, use invented data and stop before connecting real stores.

@@ -398,7 +398,7 @@ reality"). Before a build starts:
 6. **Ask at most one question** when the choice is the operator's: a new entity type,
    a new identity namespace, a second type for one fact, or which of two
    fields is the identity. Give the recommendation. Only the part it decides
-   waits; carry on with the parts it does not touch.
+   waits; carry on with the parts it does not touch. Claude asks the modeling choice through the built-in AskUserQuestion tool.
 7. **Prove the model on the data** (section 9) when it changes how records
    join or what a row is, before any build starts.
 8. **Hand off** by "Decisions, artifacts and handoffs". Do not restate that skill's steps.
