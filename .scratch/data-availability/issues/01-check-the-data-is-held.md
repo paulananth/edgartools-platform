@@ -1,7 +1,7 @@
 # A skill that checks the data is held in MDM, RDM or Silver
 
 Type: task
-Status: open
+Status: resolved
 
 The operator, 2026-12-23: "write a skill to check if the data is avilable in mdm, rdm, and silver".
 

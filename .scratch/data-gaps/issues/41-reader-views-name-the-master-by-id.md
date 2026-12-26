@@ -64,7 +64,8 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] ~~A join on `series_id` AutoOntology inferred on the latest fund view~~ gone with that view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
 - [ ] Before any grading: the four "Which ten" custodian, adviser, audit firm and prime broker questions expect counts only, so wrong names grade right (review, 2026-12-25 18:59 ET)
-- [ ] Before any grading: the two declined questions pass on "available data" or "unavailable", a failed or invented answer among them
+- [x] Before any grading: the two declined questions no longer pass on "available data" or a broken-service message (`test_no_declared_question_that_declines_passes_an_invented_name_or_a_failed_answer`, both cases failed first as `right`) (2026-12-25 21:32 ET)
+- [ ] A decline that also names an invented answer in words, with no figure or row, still passes (review of #3045): the grader reads no names
 - [ ] Before any grading: "count each fund once" counts funds with no series differently between the rule and some expected queries
 - [ ] Before any grading: one expected query divides by the monthly average where the declared definition takes the daily one for money market funds
 - [x] The grader failed an answer only on its values: an empty figure that swaps places, and a different column supplying the match on each row, now fail (`test_an_answer_is_right_when_each_expected_row_is_one_of_its_own`, two cases failed first as `right`) (2026-12-25 21:29 ET)

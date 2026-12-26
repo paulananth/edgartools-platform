@@ -299,3 +299,21 @@ def test_a_wide_answer_is_graded_in_seconds():
     began = time.monotonic()
     assert asking.verdict({"sql": "..."}, wanted, {"sql": "q", "text": "", "rows": rows}) == "wrong"
     assert time.monotonic() - began < 20
+
+
+@pytest.mark.parametrize("text", ["Based on available data, Ward A rose the most.", "The service is unavailable, please try later."])
+def test_no_declared_question_that_declines_passes_an_invented_name_or_a_failed_answer(text):
+    """The declared words of each are the data's own reason, never words any answer may hold."""
+    declared = [each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                for each in asking.declared_questions(path) if each.get("declines")]
+    assert declared
+    for each in declared:
+        assert asking.verdict(each, None, asking.answer_of(answered(None, sql="", text=text))) != "right", each["question"]
+
+
+@pytest.mark.parametrize("text", ["The available data shows no revenue for 2040.",
+                                  "That filing failed validation, so there is no forecast."])
+def test_a_declared_reason_stands_though_it_speaks_of_a_failure_in_the_data(text):
+    question = next(each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                    for each in asking.declared_questions(path) if each.get("declines") and "2040" in each["question"])
+    assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text=text))) == "right"
