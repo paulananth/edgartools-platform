@@ -1,6 +1,6 @@
 # Company facts reads any taxonomy
 
-Status: in progress
+Status: resolved
 
 A filer's facts file using a taxonomy with no table was refused whole (`lookup_missing`), so one new taxonomy
 stopped its bundle and every filer in it. Operator, 2026-12-22: "so adding new taxonomy should not need a pr it must
