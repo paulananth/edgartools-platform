@@ -207,7 +207,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
+        rules = rules_root()
         specs = len(list(rules.parent.joinpath("sources").glob("*/silver-*.yaml")))
         data = create_engine(load_jobs.in_database(load_jobs.data_url(env), "data"),
                               connect_args={"connect_timeout": 10})
@@ -405,6 +405,23 @@ def gold_fact(listing=None) -> str:
     return "built" if not missing else f"missing: {len(missing)} of {len(expected)} views"
 
 
+def rules_root() -> Path:
+    """The rules folder a check reads: the one named, else this checkout's, assembled now so an earlier assembled copy never
+    answers for the commit."""
+    named = os.environ.get("BEZALEL_RULES_ROOT")
+    if named:
+        return Path(named)
+    if (REPO / "arks").is_dir():
+        from bezalel import ark
+
+        ark.assemble(REPO, REPO / "install")
+    return REPO / "install" / "rules"
+
+
+def silver_specs(rules: Path) -> list[Path]:
+    return sorted(rules.parent.glob("sources/*/silver-*.yaml")) + sorted(rules.glob("silver/silver-*.yaml"))
+
+
 def commit_facts(env: dict) -> dict | None:
     """Whether the hosted store is at this commit: its merge rules deployed (`rules deploy`), and each silver table whose spec
     the store holds differently (`silver register`). None when a fact cannot be read."""
@@ -419,12 +436,11 @@ def commit_facts(env: dict) -> dict | None:
 
         def engine(name: str):
             return create_engine(load_jobs.in_database(load_jobs.data_url(env), name), connect_args={"connect_timeout": 10})
-        rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
+        rules = rules_root()
         with engine("config").connect() as conn:
             deployed = frozen.is_deployed(conn, rules)["deployed"]
         data = engine("data")
-        answers = [database.created(data, cli.spec_file(path, None)) for path in sorted(rules.parent.glob("sources/*/silver-*.yaml"))
-                   + sorted(rules.glob("silver/silver-*.yaml"))]
+        answers = [database.created(data, cli.spec_file(path, None)) for path in silver_specs(rules)]
         return {"rules_deployed": deployed, "other_specs": [one["table"] for one in answers if not one["same"]]}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
         print(f"commit facts unreadable: {type(unreadable).__name__}", flush=True)

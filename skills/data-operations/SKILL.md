@@ -24,6 +24,11 @@ configuration-only work. Readiness, a tested version, a runtime login or prior
 local proof authorizes no new run, force, activation or hosted use. Carry the
 authorization for the exact environment, target, delivery and action.
 
+Run every check and every change on a store, a capture or a run through this
+skill's script, or the owning skill's, never a command made up in the session or
+a script kept outside a skill. When no script does the job, add one to the owning
+skill with its test first.
+
 ## Start with live state
 
 1. **Match the scope.** Take the checked source, declared target or subpipeline,
