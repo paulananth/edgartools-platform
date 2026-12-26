@@ -112,8 +112,7 @@ WORDS = {
         hints=[("meaning", "A code's property `period`: duration (a flow over the year) or instant (a balance at its end)."),
                ("use_when", "Naming a standard financial figure of a company and year; its crosswalk names the "
                             "reported concepts it can come from.")],
-        versions={"1": ("claude (ticket 46)", "Yes, code set + crosswalk (Recommended)"),
-                  "2": ("claude (data-gaps ticket 37)", "auto merge and not ask for approval (operator, 2026-10-17)")}),
+        versions={"2": ("claude (data-gaps ticket 37)", "auto merge and not ask for approval (operator, 2026-10-17)")}),
     "corporate-tax-rates": dict(
         name="Statutory corporate income tax rates",
         definition="Each jurisdiction's combined central and sub-central statutory corporate income tax rate for "
@@ -276,18 +275,16 @@ def reload(rdm, code_set: str) -> list[tuple]:
     """Draft, approve and publish each version of one code set that the store does not hold."""
     words = WORDS[code_set]
     done = []
-    previous = None
-    versions = sorted(words["versions"], key=int)
-    pins = {v: json.loads((PUBLISHED / code_set / v / "pin.json").read_text())["sha256"] for v in versions}
-    newest_held = next((v for v in reversed(versions) if held(rdm, code_set, v, pins[v])), None)
-    if newest_held:  # publishing a version removes the one before it, so none before the newest held is drafted again
-        previous, versions = newest_held, versions[versions.index(newest_held) + 1:]
-    for version in versions:
+    previous = next((one["published_version"] for one in rdm.code_sets() if one["code_set"] == code_set), None)
+    for version in sorted(words["versions"]):
         folder = PUBLISHED / code_set / version
         data = (folder / "canonical.jsonl").read_bytes()
-        pin = pins[version]
+        pin = json.loads((folder / "pin.json").read_text())["sha256"]
         if hashlib.sha256(data).hexdigest() != pin:
             raise Blocked(f"{code_set} {version}: the repository's file is not its pin")
+        if held(rdm, code_set, version, pin):
+            previous = version
+            continue
         created_by, first_words = words["versions"][version]
         rows = [json.loads(line) for line in data.decode().splitlines()]
         body = draft_of(code_set, version, rows, previous)
