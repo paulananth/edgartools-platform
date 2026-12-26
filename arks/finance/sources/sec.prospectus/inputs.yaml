@@ -5,3 +5,23 @@ inputs:
   first-424b4:
     folder: sec.prospectus/first-424b4
     capture_name: ""
+  # One folder a quarter of 424B1, 424B4 and 424B5 filings (`filing_requests.py`, `fetch_filings.py`); what the SEC does not
+  # hold is named in each folder's `missing.jsonl`.
+  2024q4:
+    folder: sec.prospectus/2024q4
+  2025q1:
+    folder: sec.prospectus/2025q1
+  2025q2:
+    folder: sec.prospectus/2025q2
+  2025q3:
+    folder: sec.prospectus/2025q3
+  2025q4:
+    folder: sec.prospectus/2025q4
+  2026q1:
+    folder: sec.prospectus/2026q1
+  2026q2:
+    folder: sec.prospectus/2026q2
+  2026q3:
+    folder: sec.prospectus/2026q3
+  2026q4:
+    folder: sec.prospectus/2026q4
