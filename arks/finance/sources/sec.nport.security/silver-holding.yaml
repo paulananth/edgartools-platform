@@ -111,7 +111,7 @@ columns:
 - name: percentage
   type: DECIMAL(38,12)
   nullable: true
-  definition: "The share of the fund's net assets, as filed."
+  definition: "The share of the fund's net assets, in percent as filed: 5 means 5%, and a fund's holdings add up to about 100."
   source: "PERCENTAGE"
   sensitivity: none
 - name: payoff_profile

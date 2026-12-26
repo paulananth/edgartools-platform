@@ -12,6 +12,10 @@ Missing data first; a rule second. Read on the hosted store as the catalog reade
 
 **Question asked:** How many companies with financial measures have no company master record for their CIK? 3,658; AutoOntology gave the store's own count. The audit's link questions on company facts, line items, measures and splits agree too.
 
+It also costs answers (2026-12-25): of 3,800 filers reporting net income for fiscal year 2025, 109 have no Company
+record, 12 of them with more than 1 billion US dollars of profit. One is among the ten most profitable, and the question
+service once dropped it from that ten for having no name.
+
 ## Checklist
 
 - [x] The companies with an unknown statement format compared with those without a master: 3,658 of 3,659 are the same (2026-12-20 14:50 ET)

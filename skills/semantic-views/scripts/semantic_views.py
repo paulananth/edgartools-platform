@@ -248,6 +248,12 @@ def undeclared(wanted, have):
     return [one for name, (one, text, _) in have[1].items() if name not in analyses and (text or "").startswith(ours)]
 
 
+def mined(cursor):
+    """The ids of the definitions AutoOntology's compile cut from query text: fragments that take a question's few places from the declared metrics."""
+    cursor.execute("SELECT id FROM sql_attribute WHERE source = 'sql'")
+    return [one for one, in cursor.fetchall()]
+
+
 def owner(cursor, token):
     """The user id of the token's owner, which creating a zone must name."""
     cursor.execute('SELECT "referenceId" FROM frontend.apikey WHERE enabled AND start <> \'\' AND left(%s, length(start)) = start', (token,))
@@ -260,6 +266,46 @@ def owner(cursor, token):
 SHOWN_SQL = 500  # the most of a worked query AutoOntology shows the model that writes queries
 RULES = "Rules every answer keeps:"
 PROMPTS = "/api/custom-prompts"
+
+
+def filled(rules, engine):
+    """The rules with each {schema.table.column} replaced by the values the store holds there: a code list is read, never typed."""
+    def held(found):
+        schema, table, name = found.groups()
+        column = sa.column(name)
+        query = sa.select(column).select_from(sa.table(table, column, schema=schema)).where(column.is_not(None)).distinct()
+        with engine.connect() as connection:
+            values = sorted(str(value) for value in connection.execute(query).scalars())
+        if not values:
+            sys.exit(f"{schema}.{table}.{name} holds no value: the rule that names it has nothing to say")
+        return ", ".join(values)
+
+    return re.sub(r"\{(\w+)\.(\w+)\.(\w+)\}", held, rules)
+
+
+def unheld(views, engine):
+    """One line for each metric that does not run on its table, or compares a column with a value the column does not hold."""
+    found = []
+    for name, metric in (each for view in views.values() for each in view["metrics"].items()):
+        query = metric["sql"]
+        table = query.rsplit(" FROM ", 1)[1]
+        schema, _, plain = table.rpartition(".")
+        try:
+            with engine.connect() as connection:  # no row is read: the store checks the columns
+                connection.exec_driver_sql(f"{query} WHERE 1 = 0").all()
+        except sa.exc.DBAPIError:
+            found.append(f"metric {name}: does not run on {table}")
+            continue
+        for column, one, several in re.findall(r"(\w+) (?:= '([^']*)'|(?:NOT )?IN \(([^)]*)\))", query):
+            if column.upper() == "NOT":  # a list negated after a function names no column beside it
+                continue
+            asked = sa.column(column)
+            held_in = sa.select(asked).select_from(sa.table(plain, asked, schema=schema or None)).where(asked.is_not(None)).distinct()
+            with engine.connect() as connection:
+                held = {str(value) for value in connection.execute(held_in).scalars()}
+            found += [f"metric {name}: {table}.{column} holds no '{value}'"
+                      for value in (re.findall(r"'([^']*)'", several) or [one]) if value not in held]
+    return found
 
 
 def rules_of(model):
@@ -483,6 +529,9 @@ def main(argv=None):
         joins = [(child, parent, found[0]) for (child, parent), found in measured if found[0]]
         refused = [f"{child[1]} to {parent[1]}: {why} ({hits} of {rows} rows)" for (child, parent), (column, why, rows, hits) in measured if not column]
 
+        if wrong := unheld(model["semantic_views"], engine):
+            sys.exit("\n".join(wrong))
+
         def state():
             with verify.application(env) as own, own.cursor() as cursor:
                 held = catalog(cursor, engine.url.database)
@@ -493,9 +542,10 @@ def main(argv=None):
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
                 have = present(cursor)
-                return lacking(held, enforced, joins), stale(wanted, have), instruction(rules_of(model), prompts), undeclared(wanted, have)
+                return (lacking(held, enforced, joins), stale(wanted, have), instruction(filled(rules_of(model), engine), prompts),
+                        undeclared(wanted, have), mined(cursor))
 
-        (new_keys, new_links, absent), bodies, rules, gone = state()
+        (new_keys, new_links, absent), bodies, rules, gone, cut = state()
         if args.command == "apply":
             if not feed.TOKEN.exists():
                 sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
@@ -513,14 +563,16 @@ def main(argv=None):
                 site.call("POST" if route == PROMPTS else "PATCH", route, {"content": body})
             for one in gone:
                 site.call("DELETE", f"/api/custom-analyses/{one}", {})
-            (new_keys, new_links, absent), bodies, rules, gone = state()
+            for one in cut:
+                site.call("DELETE", f"/api/sql-attributes/{one}", {})
+            (new_keys, new_links, absent), bodies, rules, gone, cut = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
             **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules),
-            "custom_analyses_not_declared": len(gone)}
+            "custom_analyses_not_declared": len(gone), "sql_attributes_cut_from_queries": len(cut)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 

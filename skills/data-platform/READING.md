@@ -1409,8 +1409,8 @@ A version-2 lookup receipt derives declared sets instead of embedding values:
 }
 ```
 
-`readings` contains 1..256 pinned producer source extracts. `max_input_bytes`
-is at most 16 GiB and `max_input_rows` at most 100,000,000. A pair set
+`readings` contains 1..256 pinned producer source extracts, read whatever their
+size; `max_input_rows` is at most 100,000,000. A pair set
 (`pairs: true`) also names `value_column`. Bounds cover every
 producer table and partition, including unselected rows. Selected values must
 be present text. Raw duplicates count toward declared set limits before

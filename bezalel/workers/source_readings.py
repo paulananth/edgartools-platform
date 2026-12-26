@@ -12,6 +12,7 @@ import math
 import json
 import hashlib
 import re
+import sys
 from typing import Any
 
 from bezalel.rules import files
@@ -32,7 +33,6 @@ ARTIFACT_BYTES = 2**50
 # consumer's table budgets, as in the source.read worker.
 RECEIPT_BYTES = 64 * 1024**2
 LOOKUP_AGGREGATE_BYTES = 16 * 1024**3
-DERIVED_INPUT_BYTES = 16 * 1024**3
 DERIVED_INPUT_ROWS = 100_000_000
 MAX_ARTIFACTS = 512  # documents one reading may hold (`source.read`); byte and row budgets bound the rest
 # Readings one name may list (ticket 112), as many as a composed input lists.
@@ -328,23 +328,22 @@ def _derived_sets(specs, declared, artifacts):
     named = lambda value: isinstance(value, str) and NAME.fullmatch(value) is not None
     for name, spec in specs.items():
         # A pair set names its value column beside its key column.
-        required = {"readings", "table", "column", "max_input_bytes", "max_input_rows",
+        required = {"readings", "table", "column", "max_input_rows",
                     *(("value_column",) if declared[name].get("pairs") else ())}
-        if (not isinstance(spec, dict) or set(spec) != required
+        # A producer's reading is refused for no size: max_input_bytes may be stated, and nothing reads it.
+        if (not isinstance(spec, dict) or set(spec) - {"max_input_bytes"} != required
                 or not isinstance(spec["readings"], list) or not 1 <= len(spec["readings"]) <= READINGS
                 or not named(spec["table"]) or not named(spec["column"])
                 or ("value_column" in spec and not named(spec["value_column"]))
-                or type(spec["max_input_bytes"]) is not int or not 1 <= spec["max_input_bytes"] <= DERIVED_INPUT_BYTES
                 or type(spec["max_input_rows"]) is not int or not 1 <= spec["max_input_rows"] <= DERIVED_INPUT_ROWS):
             raise ValueError("Derived lookup requires complete readings, named table/column and explicit bounds")
         for ref in spec["readings"]:
             reference(ref)
-        values, consumed, rows, size = [], 0, 0, 0
+        values, rows, size = [], 0, 0
         bounds = declared[name]
         for ref in spec["readings"]:
-            used = 0
-            for _, _, chunk, used in iter_load(
-                    ref, artifacts, max_bytes=spec["max_input_bytes"] - consumed,
+            for _, _, chunk, _ in iter_load(
+                    ref, artifacts, max_bytes=sys.maxsize,
                     max_rows=spec["max_input_rows"] - rows, allow_lookup_receipts=True):
                 if unresolved(chunk["deferred"]) or spec["table"] not in chunk["tables"]:
                     raise ValueError("Derived lookup requires resolved records and its declared table")
@@ -359,7 +358,6 @@ def _derived_sets(specs, declared, artifacts):
                         raise ValueError("Derived lookup exceeds declared raw value bounds")
                     values.append(item if len(item) == 2 else item[0])
                     size += sum(lengths)
-            consumed += used
         result[name] = values
     return result
 

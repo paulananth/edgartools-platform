@@ -72,3 +72,17 @@ def test_combined_scope_keeps_distinct_lookup_receipts_in_mdm_publication_identi
         assert mdm_prepare.check({**prep,'candidate':prepared}, store) == ({'mdm.prepared':True}, [])
         publications.append(store.json(prepared)['batches'][0]['input']['publication']['publication_key'])
     assert len(set(scopes)) == len(set(publications)) == 2
+
+
+@pytest.mark.parametrize('stated', [{}, {'max_input_bytes': 1}])
+def test_a_derived_lookup_reads_a_producer_reading_of_any_size(tmp_path, stated):
+    from bezalel.workers import source_readings
+    store = Artifacts()
+    read_task, manifest = lookup_task(tmp_path, store, values={'wanted': ['A']})
+    read_task['output'] = (tmp_path / 'producer.json').as_uri()
+    reading = source_read.execute(read_task, store)
+    ref = manifest['artifacts'][0]['input']
+    lookup = store.put(tmp_path.as_uri(), {'version': 2, 'input': ref, 'sets': {'wanted': {
+        'readings': [reading], 'table': 'rows', 'column': 'n', 'max_input_rows': 10, **stated}}})
+    declared = {'read': {'lookup_sets': {'wanted': {'max_values': 3, 'max_bytes': 8, 'max_value_bytes': 4}}}}
+    assert source_readings.lookup_sets(ref, lookup, store, declared) == {'wanted': ['A', 'A']}

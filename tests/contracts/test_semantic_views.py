@@ -415,6 +415,20 @@ def test_every_declared_rule_can_be_numbered_for_autoontology(path):
     assert numbered.startswith("1 ")
 
 
+def test_a_rule_that_names_a_code_column_is_given_the_values_the_store_holds():
+    store = sa.create_engine("sqlite://")
+    with store.begin() as connection:
+        connection.execute(sa.text("CREATE TABLE ward (kind TEXT)"))
+        connection.execute(sa.text("INSERT INTO ward VALUES ('day'), ('night'), ('day'), (NULL)"))
+    rule = "- ward kinds (day = short stay): {main.ward.kind}"
+
+    assert views.filled(rule, store) == "- ward kinds (day = short stay): day, night"
+    with store.begin() as connection:
+        connection.execute(sa.text("DELETE FROM ward"))
+    with pytest.raises(SystemExit, match="main.ward.kind holds no value"):
+        views.filled(rule, store)
+
+
 def test_a_withheld_table_is_joined_and_keyed_through_its_view():
     readable = {("silver", "visit"), ("silver_shown", "bed")}
     assert views.located(readable, "silver", "bed") == ("silver_shown", "bed")
@@ -436,3 +450,28 @@ def test_no_declared_query_names_a_table_the_reader_is_not_granted():
 
     assert not named & withheld
     assert all((schema.removesuffix("_shown"), table) in withheld for schema, table in named if schema.endswith("_shown"))
+
+
+def test_a_metric_that_names_a_value_or_column_the_store_lacks_is_found(tmp_path):
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'metrics.db'}")
+    with engine.begin() as made:
+        made.exec_driver_sql("CREATE TABLE stay (ward TEXT, kind TEXT, nights BIGINT)")
+        made.exec_driver_sql("INSERT INTO stay VALUES ('A', 'planned', 2), ('B', 'urgent', 3)")
+
+    def metric(sql):
+        return {"sql": f"SELECT {sql} FROM stay"}
+
+    domains = {"wards": {"metrics": {"planned nights": metric("SUM(nights) FILTER (WHERE kind = 'planned')"),
+                                    "day nights": metric("SUM(nights) FILTER (WHERE kind IN ('urgent', 'day'))"),
+                                    "beds": metric("COUNT(beds)"),
+                                    "other nights": metric("SUM(nights) FILTER (WHERE COALESCE(kind, '') NOT IN ('urgent'))")}}}
+    assert views.unheld(domains, engine) == ["metric day nights: stay.kind holds no 'day'", "metric beds: does not run on stay"]
+
+
+def test_definitions_the_service_cut_from_our_queries_are_named_and_the_declared_ones_are_not():
+    import sqlite3
+
+    cursor = sqlite3.connect(":memory:").cursor()
+    cursor.execute("CREATE TABLE sql_attribute (id TEXT, source TEXT)")
+    cursor.executemany("INSERT INTO sql_attribute VALUES (?, ?)", [("declared", "manual"), ("cut", "sql"), ("imported", "import")])
+    assert views.mined(cursor) == ["cut"]

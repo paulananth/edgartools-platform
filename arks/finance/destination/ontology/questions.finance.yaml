@@ -297,15 +297,6 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    Of all the US dollar income tax of the companies with a positive income tax, what percentage was borne by the ten that paid the most, in each of
-    fiscal years 2015, 2020 and 2025?
-  sql: >-
-    SELECT fiscal_year, 100 * SUM(CASE WHEN place <= 10 THEN line_item_amount END) / SUM(line_item_amount) FROM (SELECT fiscal_year, line_item_amount,
-    ROW_NUMBER() OVER (PARTITION BY fiscal_year ORDER BY line_item_amount DESC) AS place FROM silver.company_line_item WHERE line_item = 'income_tax' AND
-    currency = 'USD' AND line_item_amount > 0 AND fiscal_year IN (2015, 2020, 2025)) r GROUP BY fiscal_year
-
-- view: company_fundamentals
-  question: >-
     Which ten companies with more than 10 billion US dollars of revenue in fiscal year 2025 put the largest percentage of that revenue into capital
     expenditure, and what percentage?
   sql: >-
@@ -634,14 +625,6 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    Of the companies with more than 1 billion US dollars of revenue in fiscal year 2025, how many had that fiscal year end in a month other than December,
-    and how many are there in all?
-  sql: >-
-    SELECT COUNT(CASE WHEN EXTRACT(MONTH FROM period_end) <> 12 THEN 1 END), COUNT(*) FROM silver.company_line_item WHERE line_item = 'revenue' AND
-    currency = 'USD' AND fiscal_year = 2025 AND line_item_amount > 1000000000
-
-- view: company_fundamentals
-  question: >-
     How many companies had more than 100 billion US dollars of revenue, and how many of them earned more than 10 billion US dollars of net income, in each
     of fiscal years 2010, 2015, 2020 and 2025?
   sql: >-
@@ -742,15 +725,6 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    Which five currencies other than the US dollar did the most companies report revenue in for fiscal year 2025, and how many companies each? Give each
-    currency's name.
-  sql: >-
-    SELECT c.label, COUNT(DISTINCT l.company_key) FROM silver.company_line_item l JOIN reference.ref_iso_4217_currencies c ON c.code = l.currency WHERE
-    l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency <> 'USD' AND l.line_item_amount IS NOT NULL GROUP BY c.code, c.label ORDER BY 2 DESC
-    FETCH FIRST 5 ROWS ONLY
-
-- view: company_fundamentals
-  question: >-
     What percentage of the US dollar revenue of all companies went to those with more than 100 billion US dollars of it, in each of fiscal years 2010,
     2015, 2020 and 2025?
   sql: >-
@@ -806,12 +780,6 @@ ontology_questions:
     SELECT f.report_date, SUM(CASE WHEN h.put_call = 'Call' THEN h.market_value END), SUM(CASE WHEN h.put_call = 'Put' THEN h.market_value END) FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, report_date, MIN(cik) AS cik FROM
     silver.thirteenf_filing WHERE form = '13F-HR' AND report_date IN (DATE '2026-03-31', DATE '2026-06-30', DATE '2026-09-30') GROUP BY accession_number, report_date) f
     ON f.accession_number = h.accession_number WHERE h.put_call IN ('Call', 'Put') GROUP BY f.report_date
-
-- view: institutional_holdings
-  question: >-
-    How many different securities did the median investment manager report holding at September 30, 2026? Leave out amended reports.
-  sql: >-
-    SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY n) FROM (SELECT f.cik, COUNT(DISTINCT COALESCE(s.entity_id, h.accession_number || ':' || CAST(h.holding_index AS TEXT))) AS n FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number LEFT JOIN master.thirteenf_holding_held_security s ON s.accession_number = h.accession_number AND s.holding_index = h.holding_index GROUP BY f.cik) c
 
 - view: institutional_holdings
   question: >-
@@ -893,17 +861,6 @@ ontology_questions:
 
 - view: fund_portfolios
   question: >-
-    Which ten registered funds held the most different positions as of March 31, 2026, and how many? Count each fund series once, using its latest report, and leaving out funds that are not set up as a series.
-  sql: >-
-    SELECT m.name, r.v FROM (SELECT * FROM (SELECT f.series_id, f.net_assets, h.v, ROW_NUMBER() OVER (PARTITION BY
-    f.series_id ORDER BY f.filed DESC, f.accession_number DESC) AS place FROM silver.nport_fund_report f LEFT JOIN (SELECT accession_number, COUNT(*) AS v
-    FROM silver_shown.nport_holding WHERE as_of = DATE '2026-03-31' GROUP BY accession_number) h ON h.accession_number = f.accession_number WHERE f.as_of = DATE
-    '2026-03-31' AND f.series_id IS NOT NULL) l WHERE place = 1 AND v IS NOT NULL) r JOIN master.identifier i ON i.identifier_type = 'sec_series_id' AND i.value = r.series_id
-    JOIN master.fund_structure m ON m.entity_id = i.entity_id
-    AND m.name IS NOT NULL ORDER BY r.v DESC FETCH FIRST 10 ROWS ONLY
-
-- view: fund_portfolios
-  question: >-
     Which ten registered funds with more than 5 billion US dollars of net assets as of March 31, 2026 had the largest share of net assets in hard-to-value
     (fair value level 3) holdings, and what percentage? Count each fund series once, using its latest report, and leaving out funds that are not set up as a series.
   sql: >-
@@ -967,16 +924,6 @@ ontology_questions:
 
 - view: fund_portfolios
   question: >-
-    Which five currencies other than the US dollar appear in the holdings of the most registered funds as of March 31, 2026, and in how many funds each?
-    Give each currency's name, counting each fund series once from its latest report and leaving out funds that are not set up as a series.
-  sql: >-
-    SELECT c.label, COUNT(DISTINCT h.series_id) FROM silver_shown.nport_holding h JOIN (SELECT accession_number, ROW_NUMBER() OVER (PARTITION BY series_id
-    ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) r ON
-    r.accession_number = h.accession_number AND r.place = 1 JOIN reference.ref_iso_4217_currencies c ON c.code = h.currency_code WHERE h.currency_code <>
-    'USD' GROUP BY c.code, c.label ORDER BY 2 DESC FETCH FIRST 5 ROWS ONLY
-
-- view: fund_portfolios
-  question: >-
     Which ten registered funds with more than 10 billion US dollars of net assets as of March 31, 2026 had the largest single long holding as a percentage
     of net assets, and what percentage? Count each fund series once, using its latest report, and leaving out funds that are not set up as a series.
   sql: >-
@@ -988,16 +935,6 @@ ontology_questions:
     JOIN master.fund_structure m ON m.entity_id = i.entity_id
     AND m.name IS NOT NULL WHERE r.net_assets > 10000000000 ORDER BY r.v DESC FETCH FIRST 10
     ROWS ONLY
-
-- view: registered_funds
-  question: >-
-    Of the registered funds in the yearly reports filed from January to March 2026, how many are exchange-traded funds, how many are index funds, and how
-    many are both? Count each fund once, from its latest filed report.
-  sql: >-
-    SELECT COUNT(CASE WHEN is_etf = 'Y' THEN 1 END), COUNT(CASE WHEN is_index = 'Y' THEN 1 END), COUNT(CASE WHEN is_etf = 'Y' AND is_index = 'Y' THEN 1
-    END) FROM (SELECT * FROM (SELECT f.*, RANK() OVER (PARTITION BY n.cik, f.series_id ORDER BY CAST(n.filing_date AS DATE) DESC, n.accession_number DESC) AS place FROM
-    silver.ncen_fund f JOIN silver.ncen_filing n ON n.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') l WHERE place =
-    1) r
 
 - view: registered_funds
   question: >-
@@ -1096,15 +1033,6 @@ ontology_questions:
     SELECT 100 * SUM(CASE WHEN place <= 100 THEN v END) / SUM(v), 100.0 * 100 / COUNT(*) FROM (SELECT v, ROW_NUMBER() OVER (ORDER BY v DESC NULLS LAST) AS
     place FROM (SELECT fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report WHERE published = '2026-03-31T00:00:00+00:00' AND fund_id IS
     NOT NULL AND fund_type = 'Hedge Fund' GROUP BY fund_id) f) r
-
-- view: private_funds
-  question: >-
-    Which ten advisers reported the most different private funds in advisers' regulatory filings as of March 31, 2026, and how many each?
-  sql: >-
-    SELECT m.name, x.n FROM (SELECT b.entity_id, COUNT(DISTINCT p.fund_id) AS n FROM (SELECT DISTINCT filing_id,
-    fund_id FROM silver.private_fund_report WHERE published = '2026-03-31T00:00:00+00:00') p JOIN master.cross_reference b ON b.source_code =
-    'iapd.adv.filings.v2' AND b.source_key = p.filing_id GROUP BY b.entity_id) x JOIN master.company m ON m.entity_id = x.entity_id WHERE m.name IS NOT NULL ORDER BY x.n
-    DESC FETCH FIRST 10 ROWS ONLY
 
 - view: private_funds
   question: >-
@@ -1210,18 +1138,6 @@ ontology_questions:
     stage = 'priced' GROUP BY cik) p ON p.cik = l.company_key AND p.d BETWEEN DATE '2021-01-01' AND DATE '2021-12-31' WHERE l.line_item = 'net_income' AND
     l.currency = 'USD' AND l.line_item_amount < 0 AND l.fiscal_year BETWEEN 2021 AND 2025 GROUP BY l.fiscal_year
 
-- view: institutional_holdings
-  question: >-
-    Of the ten companies with the most US dollar revenue in fiscal year 2025, which filed an original quarterly report of their own holdings as of September
-    30, 2026?
-  sql: >-
-    SELECT m.name FROM (SELECT * FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE
-    line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) s ORDER BY v DESC FETCH FIRST 10 ROWS ONLY) x JOIN
-    master.identifier i ON i.identifier_type = 'cik' AND i.value = x.company_key
-    JOIN master.company m ON m.entity_id = i.entity_id
-    AND m.name IS NOT NULL WHERE EXISTS (SELECT 1 FROM silver.thirteenf_filing f WHERE f.cik =
-    x.company_key AND f.form = '13F-HR' AND f.report_date = DATE '2026-09-30')
-
 - view: company_fundamentals
   question: >-
     Which ten companies with more than 1 billion US dollars of revenue in fiscal year 2025 filed the most announcements of major company events, leaving out amendments,
@@ -1290,24 +1206,6 @@ ontology_questions:
 
 - view: insider_ownership
   question: >-
-    What percentage of the companies whose insiders traded on the open market in the first quarter of 2026 saw purchases only, sales only, and both?
-  sql: >-
-    SELECT 100.0 * COUNT(*) FILTER (WHERE bought = 1 AND sold = 0) / COUNT(*), 100.0 * COUNT(*) FILTER (WHERE sold = 1 AND bought = 0) / COUNT(*), 100.0 * COUNT(*) FILTER (WHERE bought = 1 AND sold = 1) / COUNT(*) FROM (SELECT p.issuer_cik, MAX(CASE WHEN p.transaction_code = 'P' THEN 1 ELSE 0 END) AS bought, MAX(CASE WHEN p.transaction_code = 'S' THEN 1 ELSE 0 END) AS sold FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code IN ('P', 'S') AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY p.issuer_cik) x
-
-- view: insider_ownership
-  question: >-
-    Which ten companies had the most shares handed back by insiders to cover taxes or exercise costs in the first quarter of 2026, and how many? Add trades up as filed, even where two owners report the same one. Count the shares themselves, not options or other derivatives.
-  sql: >-
-    SELECT m.name, t.n FROM (SELECT issuer_cik, SUM(transaction_shares) AS n FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'F' AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY issuer_cik) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.issuer_cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE t.n IS NOT NULL ORDER BY t.n DESC, t.issuer_cik FETCH FIRST 10 ROWS ONLY
-
-- view: insider_ownership
-  question: >-
-    Which ten companies had the most shares granted or awarded to their insiders in the first quarter of 2026, and how many? Add trades up as filed, even where two owners report the same one. Count the shares themselves, not options or other derivatives.
-  sql: >-
-    SELECT m.name, t.n FROM (SELECT issuer_cik, SUM(transaction_shares) AS n FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'A' AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY issuer_cik) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.issuer_cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE t.n IS NOT NULL ORDER BY t.n DESC, t.issuer_cik FETCH FIRST 10 ROWS ONLY
-
-- view: insider_ownership
-  question: >-
     Which ten companies first priced a public offering in 2024 or 2025 and then had the most shares bought by their insiders in the first quarter of 2026? Add trades up as filed, even where two owners report the same one.
   sql: >-
     SELECT m.name, t.n FROM (SELECT issuer_cik, SUM(transaction_shares) AS n FROM silver.insider_position p WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'P' AND p.transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31' GROUP BY issuer_cik) t JOIN (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f ON f.cik = t.issuer_cik AND EXTRACT(YEAR FROM f.first) IN (2024, 2025) JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.issuer_cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE t.n IS NOT NULL ORDER BY t.n DESC, t.issuer_cik FETCH FIRST 10 ROWS ONLY
@@ -1341,12 +1239,6 @@ ontology_questions:
     How much net money (sales and reinvestments less redemptions) went into funds in the three months of the reports as of March 31, 2025 and of March 31, 2026? Count each fund series once for each date. Leave out funds that are not set up as a series.
   sql: >-
     SELECT DATE '2025-03-31' AS as_of, SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2026-03-31', SUM((COALESCE(a.sales_flow_first_month,0)+COALESCE(a.sales_flow_second_month,0)+COALESCE(a.sales_flow_third_month,0)+COALESCE(a.reinvestment_flow_first_month,0)+COALESCE(a.reinvestment_flow_second_month,0)+COALESCE(a.reinvestment_flow_third_month,0)-COALESCE(a.redemption_flow_first_month,0)-COALESCE(a.redemption_flow_second_month,0)-COALESCE(a.redemption_flow_third_month,0))) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
-
-- view: fund_portfolios
-  question: >-
-    What was the median fund's net assets in US dollars on March 31 of 2025 and of 2026? Count each fund series once for each date. Leave out funds that are not set up as a series.
-  sql: >-
-    SELECT DATE '2025-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2025-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a UNION ALL SELECT DATE '2026-03-31', PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_assets) FROM (SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report r WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) x WHERE place = 1) a
 
 - view: fund_portfolios
   question: >-
@@ -1422,12 +1314,6 @@ ontology_questions:
 
 - view: institutional_holdings
   question: >-
-    How many investment managers reported holdings of between 1 and 10 billion US dollars, between 10 and 100 billion, and more than 100 billion at September 30, 2026? Leave out amended reports.
-  sql: >-
-    SELECT COUNT(*) FILTER (WHERE v >= 1e9 AND v < 1e10), COUNT(*) FILTER (WHERE v >= 1e10 AND v <= 1e11), COUNT(*) FILTER (WHERE v > 1e11) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t
-
-- view: institutional_holdings
-  question: >-
     Which ten investment managers reported the most US dollars of call options at September 30, 2026, and how much? Leave out amended reports.
   sql: >-
     SELECT m.name, t.v FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE UPPER(h.put_call) = 'CALL' GROUP BY f.cik) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' ORDER BY t.v DESC, t.cik FETCH FIRST 10 ROWS ONLY
@@ -1437,12 +1323,6 @@ ontology_questions:
     What percentage of the market value of all reported holdings was options, calls and puts together, at March 31, June 30 and September 30, 2026? Leave out amended reports.
   sql: >-
     SELECT DATE '2026-03-31', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT DATE '2026-06-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number UNION ALL SELECT DATE '2026-09-30', 100 * SUM(CASE WHEN h.put_call IS NOT NULL AND h.put_call <> '' THEN h.market_value ELSE 0 END) / SUM(h.market_value) FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number
-
-- view: institutional_holdings
-  question: >-
-    Which ten investment managers reported the most separate holding lines at September 30, 2026, and how many? Leave out amended reports.
-  sql: >-
-    SELECT m.name, t.v FROM (SELECT f.cik, COUNT(*) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' ORDER BY t.v DESC, t.cik FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -1458,18 +1338,6 @@ ontology_questions:
 
 - view: institutional_holdings
   question: >-
-    How many investment managers filed an amendment to their holdings report for each of March 31, June 30 and September 30, 2026?
-  sql: >-
-    SELECT report_date, COUNT(DISTINCT cik) FROM silver.thirteenf_filing WHERE form = '13F-HR/A' AND report_date IN (DATE '2026-03-31', DATE '2026-06-30', DATE '2026-09-30') GROUP BY report_date ORDER BY report_date
-
-- view: institutional_holdings
-  question: >-
-    How many investment managers filed a holdings report for September 30, 2026 in October, and how many in November or later? Leave out amended reports.
-  sql: >-
-    SELECT COUNT(DISTINCT cik) FILTER (WHERE EXTRACT(MONTH FROM filing_date) = 10), COUNT(DISTINCT cik) FILTER (WHERE filing_date >= DATE '2026-11-01') FROM silver.thirteenf_filing WHERE form = '13F-HR' AND report_date = DATE '2026-09-30'
-
-- view: institutional_holdings
-  question: >-
     What percentage of the investment managers with holdings at September 30, 2026 reported any put options? Leave out amended reports.
   sql: >-
     SELECT 100.0 * COUNT(*) FILTER (WHERE v > 0) / COUNT(*) FROM (SELECT f.cik, COUNT(*) FILTER (WHERE UPPER(h.put_call) = 'PUT') AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) t
@@ -1480,29 +1348,11 @@ ontology_questions:
   sql: >-
     SELECT m.name, t.v FROM (SELECT cik, v FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) a WHERE v > 1e10 AND NOT EXISTS (SELECT 1 FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE f.cik = a.cik AND h.voting_auth_sole > 0)) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' ORDER BY t.v DESC, t.cik FETCH FIRST 10 ROWS ONLY
 
-- view: institutional_holdings
-  question: >-
-    How many investment managers reported holdings at all three of March 31, June 30 and September 30, 2026, and in how many cases did their market value rise from March to June and again from June to September? Leave out amended reports.
-  sql: >-
-    SELECT COUNT(*), COUNT(*) FILTER (WHERE b.v > a.v AND c.v > b.v) FROM (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-03-31' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) a JOIN (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) b ON b.cik = a.cik JOIN (SELECT f.cik, SUM(h.market_value) AS v FROM silver_shown.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik, MIN(filing_date) AS filed FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number GROUP BY f.cik) c ON c.cik = a.cik
-
-- view: registered_funds
-  question: >-
-    Of the funds in the yearly reports filed from January to March 2026, how many are money market funds, target date funds, and funds of funds? Count each fund once, from its latest report.
-  sql: >-
-    SELECT COUNT(*) FILTER (WHERE is_money_market = 'Y'), COUNT(*) FILTER (WHERE is_target_date = 'Y'), COUNT(*) FILTER (WHERE is_fund_of_fund = 'Y') FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f
-
 - view: registered_funds
   question: >-
     What percentage of exchange-traded funds and of other funds lent securities, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report. Give the two figures in one line, exchange-traded funds first.
   sql: >-
     SELECT 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y' AND COALESCE(is_etf = 'Y', FALSE) = TRUE) / COUNT(*) FILTER (WHERE COALESCE(is_etf = 'Y', FALSE) = TRUE), 100.0 * COUNT(*) FILTER (WHERE did_lend_securities = 'Y' AND COALESCE(is_etf = 'Y', FALSE) = FALSE) / COUNT(*) FILTER (WHERE COALESCE(is_etf = 'Y', FALSE) = FALSE) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f
-
-- view: registered_funds
-  question: >-
-    How many funds were non-diversified, in the yearly reports filed from January to March 2026, and how many of those were index funds? Count each fund once, from its latest report.
-  sql: >-
-    SELECT COUNT(*) FILTER (WHERE is_non_diversified = 'Y'), COUNT(*) FILTER (WHERE is_non_diversified = 'Y' AND is_index = 'Y') FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f
 
 - view: registered_funds
   question: >-
@@ -1518,12 +1368,6 @@ ontology_questions:
 
 - view: registered_funds
   question: >-
-    How many funds had at least one subadviser still engaged (a dismissed one does not count), in the yearly reports filed from January to March 2026, and what percentage of all funds is that? Count each fund once, from its latest report.
-  sql: >-
-    SELECT COUNT(DISTINCT f.fund_id) FILTER (WHERE a.fund_id IS NOT NULL), 100.0 * COUNT(DISTINCT f.fund_id) FILTER (WHERE a.fund_id IS NOT NULL) / COUNT(DISTINCT f.fund_id) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f LEFT JOIN silver.ncen_fund_adviser a ON a.fund_id = f.fund_id AND a.period = '2026-03-31T00:00:00+00:00' AND a.adviser_type = 'Subadvisor'
-
-- view: registered_funds
-  question: >-
     How many funds dismissed an adviser or subadviser, in the yearly reports filed from January to March 2026? Count each fund once, from its latest report.
   sql: >-
     SELECT COUNT(DISTINCT f.fund_id) FROM (SELECT * FROM (SELECT f.*, g.cik, ROW_NUMBER() OVER (PARTITION BY g.cik, f.series_id ORDER BY g.filing_date DESC, f.accession_number DESC) AS place FROM silver.ncen_fund f JOIN silver.ncen_filing g ON g.accession_number = f.accession_number WHERE f.period = '2026-03-31T00:00:00+00:00') x WHERE place = 1) f JOIN silver.ncen_fund_adviser a ON a.fund_id = f.fund_id AND a.period = '2026-03-31T00:00:00+00:00' AND a.adviser_type IN ('Terminated Advisor', 'Terminated Subadvisor')
@@ -1536,21 +1380,9 @@ ontology_questions:
 
 - view: registered_funds
   question: >-
-    In each filing quarter from October 2025 to September 2026, how many fund companies filed a yearly report, and how many of them noted a material weakness? Show each quarter by its last day.
-  sql: >-
-    SELECT CAST(period AS DATE), COUNT(DISTINCT cik), COUNT(DISTINCT cik) FILTER (WHERE is_material_weakness_noted = 'Y') FROM silver.ncen_registrant WHERE period BETWEEN '2025-12-31' AND '2026-09-30T23' GROUP BY period ORDER BY period
-
-- view: registered_funds
-  question: >-
     How many fund companies in the reports filed from January to March 2026 had each of these: a legal proceeding, a corrected fund price error, and a changed accounting principle? Count each company once.
   sql: >-
     SELECT COUNT(DISTINCT cik) FILTER (WHERE has_legal_proceeding = 'Y'), COUNT(DISTINCT cik) FILTER (WHERE is_nav_error_corrected = 'Y'), COUNT(DISTINCT cik) FILTER (WHERE is_acct_principle_changed = 'Y') FROM silver.ncen_registrant WHERE period = '2026-03-31T00:00:00+00:00'
-
-- view: registered_funds
-  question: >-
-    Which ten fund companies offer the most fund series, in the yearly reports filed from January to March 2026, and how many? Count each company once, at its largest report.
-  sql: >-
-    SELECT m.name, t.n FROM (SELECT cik, MAX(total_series) AS n FROM silver.ncen_registrant WHERE period = '2026-03-31T00:00:00+00:00' GROUP BY cik) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE t.n IS NOT NULL ORDER BY t.n DESC, t.cik FETCH FIRST 10 ROWS ONLY
 
 - view: registered_funds
   question: >-
@@ -1596,12 +1428,6 @@ ontology_questions:
 
 - view: private_funds
   question: >-
-    What is the median number of investors in each type of private fund, in advisers' regulatory filings as of March 31, 2026? Count each fund once. Use the highest figure reported for each fund. A fund reported under more than one type counts in each of them.
-  sql: >-
-    SELECT fund_type, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY o) FROM (SELECT fund_type, fund_id, MAX(owners) AS o FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type, fund_id) x GROUP BY fund_type ORDER BY fund_type
-
-- view: private_funds
-  question: >-
     For each type of private fund, what was the average percentage owned by investors from outside the United States, in advisers' regulatory filings as of March 31, 2026? Count each fund once. Use the highest figure reported for each fund. A fund reported under more than one type counts in each of them.
   sql: >-
     SELECT fund_type, AVG(o) FROM (SELECT fund_type, fund_id, MAX(percent_owned_non_us) AS o FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL AND fund_type IS NOT NULL GROUP BY fund_type, fund_id) x GROUP BY fund_type ORDER BY fund_type
@@ -1626,21 +1452,9 @@ ontology_questions:
 
 - view: private_funds
   question: >-
-    How many private funds are master funds and how many are feeder funds, in advisers' regulatory filings as of March 31, 2026? Count each fund once.
-  sql: >-
-    SELECT COUNT(DISTINCT fund_id) FILTER (WHERE master_fund = 'Y'), COUNT(DISTINCT fund_id) FILTER (WHERE feeder_fund = 'Y') FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL
-
-- view: private_funds
-  question: >-
     How many private funds have a gross asset value above 1 billion US dollars, in advisers' regulatory filings as of March 31, 2026, and what percentage of all private funds' gross asset value do they hold? Count each fund once, at its largest reported value.
   sql: >-
     SELECT COUNT(*) FILTER (WHERE v > 1e9), 100 * SUM(v) FILTER (WHERE v > 1e9) / SUM(v) FROM (SELECT fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report p WHERE p.published = '2026-03-31T00:00:00+00:00' AND p.fund_id IS NOT NULL GROUP BY fund_id) x
-
-- view: private_funds
-  question: >-
-    How many private funds did advisers report, and with what total gross asset value in US dollars, in the filings published at each month end from May to November 2026? Count each fund once a month, at its largest reported value.
-  sql: >-
-    SELECT CAST(published AS DATE), COUNT(*), SUM(v) FROM (SELECT published, fund_id, MAX(gross_asset_value) AS v FROM silver.private_fund_report WHERE published BETWEEN '2026-05' AND '2026-11-30T23' AND fund_id IS NOT NULL GROUP BY published, fund_id) x GROUP BY published ORDER BY published
 
 - view: private_funds
   question: >-
@@ -1746,12 +1560,6 @@ ontology_questions:
 
 - view: company_fundamentals
   question: >-
-    Which ten companies paid the most US dollars of income tax over fiscal years 2021 to 2025 together, and how much?
-  sql: >-
-    SELECT m.name, t.v FROM (SELECT company_key, SUM(line_item_amount) AS v FROM silver.company_line_item WHERE line_item = 'income_tax' AND currency = 'USD' AND fiscal_year BETWEEN 2021 AND 2025 AND line_item_amount IS NOT NULL GROUP BY company_key) t JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = t.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' ORDER BY t.v DESC, t.company_key FETCH FIRST 10 ROWS ONLY
-
-- view: company_fundamentals
-  question: >-
     What percentage of all companies' US dollar capital expenditure in fiscal year 2025 came from companies with more than 100 billion US dollars of revenue?
   sql: >-
     SELECT 100 * SUM(c.v) FILTER (WHERE r.r > 1e11) / SUM(c.v) FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'capex' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) c LEFT JOIN (SELECT company_key, line_item_amount AS r FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) r ON r.company_key = c.company_key
@@ -1767,12 +1575,6 @@ ontology_questions:
     Which ten companies that have filed to withdraw a public offering since 2020 had the most US dollar revenue in fiscal year 2025?
   sql: >-
     SELECT m.name, r.r FROM (SELECT company_key, line_item_amount AS r FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) r JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = r.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE EXISTS (SELECT 1 FROM silver.ipo_filing f WHERE f.cik = r.company_key AND f.stage = 'withdrawn' AND f.filing_date >= DATE '2020-01-01') ORDER BY r.r DESC, r.company_key FETCH FIRST 10 ROWS ONLY
-
-- view: company_fundamentals
-  question: >-
-    Of the companies that are also investment managers filing holdings reports for September 30, 2026, which ten had the most US dollar net income in fiscal year 2025?
-  sql: >-
-    SELECT m.name, n.v FROM (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'net_income' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) n JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = n.company_key JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE EXISTS (SELECT 1 FROM silver.thirteenf_filing f WHERE f.cik = n.company_key AND f.form = '13F-HR' AND f.report_date = DATE '2026-09-30') ORDER BY n.v DESC, n.company_key FETCH FIRST 10 ROWS ONLY
 
 - view: public_offerings
   question: >-
@@ -1815,18 +1617,6 @@ ontology_questions:
     Of the companies first priced in 2025, which ten had the most US dollar total assets in fiscal year 2025?
   sql: >-
     SELECT m.name, a.v FROM (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f JOIN (SELECT company_key, line_item_amount AS v FROM silver.company_line_item WHERE line_item = 'assets' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) a ON a.company_key = f.cik JOIN master.identifier i ON i.identifier_type = 'cik' AND i.value = f.cik JOIN master.company m ON m.entity_id = i.entity_id AND m.name IS NOT NULL AND m.name <> '' WHERE EXTRACT(YEAR FROM f.first) = 2025 ORDER BY a.v DESC, f.cik FETCH FIRST 10 ROWS ONLY
-
-- view: public_offerings
-  question: >-
-    What percentage of the companies first priced in each year from 2020 to 2024 reported any US dollar revenue for fiscal year 2025?
-  sql: >-
-    SELECT EXTRACT(YEAR FROM f.first), 100.0 * COUNT(r.company_key) / COUNT(*) FROM (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f LEFT JOIN (SELECT company_key, line_item_amount AS r FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) r ON r.company_key = f.cik WHERE EXTRACT(YEAR FROM f.first) BETWEEN 2020 AND 2024 GROUP BY 1 ORDER BY 1
-
-- view: public_offerings
-  question: >-
-    In which months of 2025 did companies price their first public offering, and how many in each month? Show each month by its first day.
-  sql: >-
-    SELECT CASE EXTRACT(MONTH FROM first) WHEN 1 THEN DATE '2025-01-01' WHEN 2 THEN DATE '2025-02-01' WHEN 3 THEN DATE '2025-03-01' WHEN 4 THEN DATE '2025-04-01' WHEN 5 THEN DATE '2025-05-01' WHEN 6 THEN DATE '2025-06-01' WHEN 7 THEN DATE '2025-07-01' WHEN 8 THEN DATE '2025-08-01' WHEN 9 THEN DATE '2025-09-01' WHEN 10 THEN DATE '2025-10-01' WHEN 11 THEN DATE '2025-11-01' WHEN 12 THEN DATE '2025-12-01' END, COUNT(*) FROM (SELECT cik, MIN(filing_date) AS first FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik) f WHERE EXTRACT(YEAR FROM first) = 2025 GROUP BY EXTRACT(MONTH FROM first) ORDER BY EXTRACT(MONTH FROM first)
 
 - view: public_offerings
   question: >-
