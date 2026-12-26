@@ -28,7 +28,7 @@ masters holding two of one identifier: CRD 2 accepted and 5 in review, CIK 1 in 
 ## Parts
 
 - [x] The GLEIF disagreements sorted: 8 are filers' errors, 40 cannot be told, no bad join found (hosted, read-only) (2026-12-26 15:15 ET)
-- [ ] The `iapd-adv-lei-and-name` merges checked for two of one identifier on a master
+- [x] The `iapd-adv-lei-and-name` merges checked: no company master holds two LEIs, so no merge joined two (hosted count above) (2026-12-26 15:15 ET)
 - [x] The identifier rules checked for one value on two masters: counts above (2026-12-26 15:15 ET)
 - [ ] The identifier values on two masters: cause found
 - [ ] The GLEIF name rules and `form4-security-ticker`: the operator's ruling, since each joins on related data
