@@ -46,7 +46,8 @@ fi
 uv run --no-project python "$here/future_stamps.py" --stamp
 git add -A
 # A stash or merge that did not apply cleanly leaves markers in the files, and they commit like any other line.
-if git diff --cached -U0 | grep -qE '^\+(<<<<<<<|>>>>>>>) '; then
+staged="$(git diff --cached -U0)"  # not piped: a grep that stops early breaks the pipe, and the check would read as passed
+if grep -qE '^\+(<<<<<<<|>>>>>>>)( |$)' <<<"$staged"; then
   echo "commit_push: STOP. A staged file holds a merge marker; resolve the conflict, then run this again. Nothing was committed." >&2
   exit 1
 fi

@@ -56,3 +56,10 @@ def test_a_file_without_markers_is_committed_and_pushed(repository):
     ran = commit()
     assert ran.returncode == 0, ran.stderr
     assert git("log", "--oneline", "origin/claude/topic").count("\n") == 2
+
+
+@pytest.mark.parametrize("marker", ["<<<<<<< HEAD", ">>>>>>>"])
+def test_a_marker_at_the_head_of_a_large_change_is_found(repository, marker):
+    work, git, commit = repository
+    (work / "notes.md").write_text(marker + "\n" + "an ordinary line of a long file\n" * 40000)
+    assert commit().returncode != 0
