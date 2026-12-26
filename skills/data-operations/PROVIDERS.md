@@ -38,7 +38,9 @@ never data files, and asks the operator before each request to a provider.
 The SEC publishes one zip of every company's submissions and one of every company's XBRL facts, rebuilt nightly, one JSON file
 a company (`CIK##########.json`). Each download is one request and needs the operator's permission. Capture listed companies
 from a downloaded zip with no further request: `sec_daily_capture.py --source <source> --ciks <file> --zip <zip>`, which
-writes the `named` folder each company source loads, dated by the zip's own newest member.
+writes the `named` folder each company source loads, dated by the zip's own newest member. A capture by filing date
+(`--since`) leaves out companies that have figures and stopped filing: take those by `--ciks`, from the companies the facts
+tables name with no Company.
 
 ## Filings' main documents, in bulk
 
