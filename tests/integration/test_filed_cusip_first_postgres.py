@@ -56,12 +56,6 @@ def test_two_cusips_filing_one_isin_in_one_batch_leave_it_on_one_security(databa
     assert held.count([ISIN]) == 1 and held.count(None) == 1
 
 
-def test_two_new_cusips_filing_one_isin_in_one_batch_leave_it_on_one_security(database):
-    figi.load(database, [[holding("one", cusip=CUSIP, isin=ISIN), holding("two", cusip=figi.BROKEN, isin=ISIN)]])
-    held = [body["identifiers"].get("isin") for body in figi.securities(database).values()]
-    assert held.count([ISIN]) == 1
-
-
 def test_a_security_already_mastered_never_gains_an_isin_another_holds(database):
     policy = figi.load(database, [[holding("holder", cusip=CUSIP, isin=ISIN), holding("other", cusip=figi.BROKEN)]])
     masters.seed(database.application, [holding("other", revision=2, cusip=figi.BROKEN, isin=ISIN)], policy)
@@ -82,3 +76,25 @@ def test_an_isin_already_on_two_securities_leaves_the_newer_one_when_it_files_ag
     masters.seed(database.application, [holding("newer", revision=3, cusip=figi.BROKEN, isin=ISIN)], policy)
     assert figi.securities(database)[older]["identifiers"] == {"cusip": [CUSIP], "isin": [ISIN]}
     assert figi.securities(database)[newer]["identifiers"] == {"cusip": [figi.BROKEN]}
+
+
+def test_an_isin_its_holder_stops_stating_goes_to_the_record_that_states_it(database):
+    policy = figi.load(database, [[holding("a", cusip=CUSIP, isin=ISIN), holding("b", cusip=figi.BROKEN)]])
+    masters.seed(database.application, [holding("a", revision=2, cusip=CUSIP),
+                                        holding("b", revision=2, cusip=figi.BROKEN, isin=ISIN)], policy)
+    securities = figi.securities(database)
+    assert securities[figi.bound(database, NPORT, "a")]["identifiers"] == {"cusip": [CUSIP]}
+    assert securities[figi.bound(database, NPORT, "b")]["identifiers"] == {"cusip": [figi.BROKEN], "isin": [ISIN]}
+
+
+def test_an_isin_refused_to_two_securities_reaches_one_once_its_holder_stops_stating_it(database):
+    policy = figi.load(database, [[holding("a", cusip=CUSIP, isin=ISIN), holding("b", cusip=figi.BROKEN),
+                                   holding("c", cusip=figi.BOND)]])
+    both = lambda revision: [holding("b", revision=revision, cusip=figi.BROKEN, isin=ISIN),
+                             holding("c", revision=revision, cusip=figi.BOND, isin=ISIN)]
+    masters.seed(database.application, both(2), policy)
+    assert [body["identifiers"].get("isin") for body in figi.securities(database).values()].count(None) == 2
+    masters.seed(database.application, [holding("a", revision=2, cusip=CUSIP)], policy)
+    masters.seed(database.application, both(3), policy)
+    held = [body["identifiers"].get("isin") for body in figi.securities(database).values()]
+    assert held.count([ISIN]) == 1 and held.count(None) == 2

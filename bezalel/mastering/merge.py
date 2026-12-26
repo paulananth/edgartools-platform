@@ -16,6 +16,7 @@ from bezalel.mdm.evidence import PROFILE_ENTITY_TYPES
 from bezalel.mdm.identifier_types import COMPARISONS
 from bezalel.mdm.primitives import prepare_matching_value
 from bezalel.mdm.store import identifier_values
+from bezalel.mdm.withholding import given
 from bezalel.rules.source_engine import (
     current_record_views,
     link_matching_records,
@@ -708,36 +709,36 @@ def _bind_decision(settings: Settings, rule: dict, subject: str, assertion_id, e
             "policy_digest": settings.policy_digest}
 
 
-def _withhold_held_elsewhere(store, settings: Settings, records: list[dict], bindings: dict) -> None:
-    """An identifier its contract declares `held_once` stays on one golden record, however it arrives (a new record, or
-    a later revision of one already bound): the oldest of those that hold it, else the oldest of those that now state
-    it, keeps it; it is withheld from every other record that states it."""
+def _held_elsewhere(store, settings: Settings, entities: list, claims: dict, bindings: dict, withheld: dict) -> dict:
+    """An identifier its contract declares `held_once` stays on one golden record, however it arrives: {record: the
+    values to leave out of its golden record}. The oldest of those that hold it keeps it, else the oldest of those whose
+    current records state it. A golden record being written holds it only if its records still state it. Decided at each
+    write and never stored, so a value its holder stops stating is free again."""
     contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
+    gave_way = {subject: {(w["namespace"], w["raw"]) for w in rows} for subject, rows in withheld.items()}
     stating = defaultdict(list)  # {(namespace, value): [(golden record, record)]}
-    for record in records:
+    for subject, claim in claims.items():
         for namespace, contract in contracts.items():
             if contract.get("held_once"):
-                for value in _listed(record["identifiers"].get(namespace)):
-                    stating[(namespace, value)].append((bindings[record["subject"]], record["subject"]))
-    if not stating:
-        return
+                for value in given(gave_way, subject, namespace, claim["identifiers"].get(namespace)):
+                    stating[(namespace, value)].append((bindings[subject], subject))
     wanted = defaultdict(set)
     for namespace, value in stating:
         wanted[namespace].add(value)
     holding = defaultdict(set)
     for namespace, value, entity in store.holders(wanted):
         holding[(namespace, value)].add(entity)
-    given = store.withheld(sorted({subject for claims in stating.values() for _, subject in claims}))
-    gave_way = {(subject, w["namespace"], w["raw"]) for subject, rows in given.items() for w in rows}
-    rows = []
-    for (namespace, value), claims in stating.items():
-        among = holding[(namespace, value)] or {entity for entity, subject in claims if (subject, namespace, value) not in gave_way}
-        if len(among | {entity for entity, _ in claims}) < 2:
+    written, left_out = set(entities), defaultdict(list)
+    for (namespace, value), claimants in stating.items():
+        mine, stored = {entity for entity, _ in claimants}, holding[(namespace, value)]
+        among = (stored - written) | (stored & mine) or mine
+        if len(among | mine) < 2:
             continue
         keeper = (store.oldest(sorted(among)) or sorted(among))[0]
-        rows += [(subject, namespace, value) for entity, subject in claims
-                 if entity != keeper and (subject, namespace, value) not in gave_way]
-    store.add_withheld(sorted(set(rows)))
+        for entity, subject in claimants:
+            if entity != keeper:
+                left_out[subject].append({"namespace": namespace, "raw": value})
+    return left_out
 
 
 def _write_masters(store, settings: Settings, entities: list, counts: Counter) -> set:
@@ -745,13 +746,15 @@ def _write_masters(store, settings: Settings, entities: list, counts: Counter) -
     records = [json.loads(body) for body in store.member_bodies(entities)]
     bindings = store.members_bound(entities)
     subjects = sorted({r["subject"] for r in records})
-    _withhold_held_elsewhere(store, settings, records, bindings)
     claims = prepare_current_records(records, settings.as_of, set())
     identities = {e: {"entity_id": e, "kind": settings.entity_type, "published_at": settings.as_of} for e in entities}
+    withheld = store.withheld(subjects)
+    for subject, rows in _held_elsewhere(store, settings, entities, claims, bindings, withheld).items():
+        withheld[subject] = [*withheld.get(subject, ()), *rows]
     masters, reviews, _ = prepare_master_records({
         "identities": identities, "canonical": {e: e for e in entities}, "bindings": bindings, "quarantined": {},
         "claims": claims, "policy": settings.policy, "overrides": store.overrides(subjects), "decisions": [],
-        "as_of": settings.as_of, "policy_digest": settings.policy_digest, "withheld": store.withheld(subjects),
+        "as_of": settings.as_of, "policy_digest": settings.policy_digest, "withheld": withheld,
         "profile_kinds": ENTITY_TYPES, "normalizers": COMPARISONS})
     for review in reviews:
         counts[str(review.get("reason"))] += 1
