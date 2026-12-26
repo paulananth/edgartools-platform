@@ -239,11 +239,20 @@ def progress(run_id: str | None):
     """Report each code set's state to a hosted clear run; without one, say nothing."""
     if not run_id:
         return lambda code_set, state: None
-    from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
+    from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total, snapshot
 
     set_step_total(run_id, "rdm", len(ORDER))
     set_step_state(run_id, "rdm", "running")
-    return lambda code_set, state: record_unit(run_id, "rdm", code_set, state)
+
+    def report(code_set: str, state: str) -> None:
+        # A run started again meets the sets it completed: their record stands, since a completed unit never moves back,
+        # and a failure on one is the step's.
+        if snapshot(run_id)["steps"]["rdm"]["units"].get(code_set) != "completed":
+            record_unit(run_id, "rdm", code_set, state)
+        elif state == "failed":
+            set_step_state(run_id, "rdm", "failed")
+
+    return report
 
 
 def main(progress_run_id: str | None = None) -> int:

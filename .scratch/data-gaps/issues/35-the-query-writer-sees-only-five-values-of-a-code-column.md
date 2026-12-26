@@ -14,7 +14,8 @@ descriptions, expose every value, and make it a rule.
 - [x] Three reviews (reviewer, Haiku: Standards, Spec, GoF); wrong meanings, the full `basis` notes and whole-word matching fixed (2026-12-24 18:46 ET; 291 tests passed, the new one failed first)
 - [x] Pull request and merge of the code meanings (2026-12-24 19:19 ET; #3018)
 - [ ] After the revenue rebuild: register the changed specs (a definition only, no reload), feed, apply the views
-- [ ] `basis` spells one note "amortisation" and "amortization" (line-items.yaml): one spelling, then derive again
+- [x] `basis` spells the note one way, "excludes amortization": `test_one_note_is_spelled_one_way_in_every_taxonomy` failed first (2026-12-25 22:03 ET)
+- [ ] Line items derived again on the hosted store, with ticket 11's
 - [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload
 - [x] Saved queries: the rules reach the query writer whole, in the organization instruction; the query's SQL is cut at 500 characters (2026-12-24 19:19 ET; live instruction compared with the files)
 - [x] The five longer queries are within 500 characters and a longer one is refused (2026-12-24 19:22 ET; `test_a_model_that_cannot_be_read_whole_is_refused_by_name` failed first: did not raise; reviewed, reviewer: Standards, Spec, GoF)
