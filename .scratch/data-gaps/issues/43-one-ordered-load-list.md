@@ -41,6 +41,7 @@ list. Nothing here has been run.
 | 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
 | 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not measured: time the first bundles |
 | 8 | `gleif-parent-exceptions` | normal | 20 | Why an entity reports no parent: one file, 6,576,354 reason rows and 3,016 reference rows | not measured: watch the first pieces |
+| 9 | `nport-security`, `nport-security-other-keys` | forced, after 8 | 46 | An ISIN two Securities hold stays on the older one | not measured: time the first bundles |
 
 The load's finish then rebuilds line items and measures: every company's, since version 2 changes their build. A full
 rebuild took 2 to 3 hours (12-23, 12-26). Then: the views applied to AutoOntology, the gap audit again, and one full question run.
@@ -60,6 +61,7 @@ the gap audit for companies held twice.
 - [ ] 6 `ownership-symbols-part-1` to `-4`, forced
 - [ ] 7 `ncen-class`, forced
 - [ ] 8 `gleif-parent-exceptions`
+- [ ] 9 `nport-security`, `nport-security-other-keys`, forced
 
 ## Already loaded, not to be run again
 

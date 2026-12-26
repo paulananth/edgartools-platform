@@ -34,6 +34,9 @@ identifiers:
     # rules/identifiers/isin.yaml (ticket 81): 12 characters, the check digit
     # verified, upper-cased.
     normalizer: normalize_identifier@isin-v1
+    # A filed ISIN another Security holds is not added (operator, 2026-10-25: "cusip is a seperate than isin it can
+    # never be merges").
+    held_once: true
     claim:
       forward: 1
       reverse: null
