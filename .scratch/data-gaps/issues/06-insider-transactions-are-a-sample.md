@@ -13,6 +13,7 @@ The filing list names 3,302,896 insider filings; 5,614 have their positions and 
 
 ## Checklist
 
+- [x] SEC requests for the 84 business days not yet held (August to November, and December 22 to 24, 2026) permitted: "approved 06, 09, 21" (operator), recorded (2026-12-25 20:36 ET)
 - [ ] The operator decides how far back, and the capture: the provider's quarterly insider data sets or filing by filing
 - [ ] Captured and loaded; filings listed and filings loaded agree for each quarter in the chosen range
 - [ ] Until then the AutoOntology description of the insider tables says which months they hold
