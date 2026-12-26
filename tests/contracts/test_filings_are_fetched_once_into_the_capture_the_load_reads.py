@@ -4,6 +4,7 @@ the provider does not have is counted. Every company, filing and page here is in
 import json
 import sys
 import zipfile
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "skills" / "data-operations" / "scripts"))
 
 import fetch_filings  # noqa: E402
+import filing_requests  # noqa: E402
 
 
 def requests(folder):
@@ -102,3 +104,16 @@ def test_a_blank_answer_or_an_unusable_address_is_counted_and_gets_no_receipt(tm
 
     assert fetch_filings.fetch(tmp_path, "sec.prospectus", get) == {"fetched": 0, "held": 0, "missing": 0, "failed": 2}
     assert not (tmp_path / "receipts.jsonl").exists()
+
+
+def test_a_filing_several_companies_list_is_asked_once_for_the_lowest_cik(tmp_path):
+    bulk = tmp_path / "submissions.zip"
+    listed = {"accessionNumber": ["0000000007-25-000001"], "filingDate": ["2025-02-03"], "form": ["424B4"], "primaryDocument": ["a.htm"]}
+    with zipfile.ZipFile(bulk, "w") as archive:
+        for cik in ("0000000009", "0000000008"):  # invented, written highest first
+            archive.writestr(f"CIK{cik}.json", json.dumps({"filings": {"recent": listed}}))
+    counts = filing_requests.write(bulk, ["424B4"], date(2025, 1, 1), date(2025, 3, 31), tmp_path, "sec.prospectus", "filings", 1,
+                                   "2026-12-26T00:00:00+00:00")
+    assert counts["2025q1"] == 1
+    requests = [json.loads(path.read_text()) for path in (tmp_path / "sec.prospectus/2025q1/requests").glob("*.json")]
+    assert [one["scope"]["cik"] for one in requests if "scope" in one] == ["0000000008"]
