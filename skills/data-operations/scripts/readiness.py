@@ -207,7 +207,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
+        rules = rules_root()
         specs = len(list(rules.parent.joinpath("sources").glob("*/silver-*.yaml")))
         data = create_engine(load_jobs.in_database(load_jobs.data_url(env), "data"),
                               connect_args={"connect_timeout": 10})
