@@ -165,12 +165,43 @@ security:
       args:
         namespace: ticker
         max_per_10k: 5
+# Held symbol first: a filing whose issuer and symbol a Security already holds joins it, so a symbol never gains a
+# second holder. It finds and creates nothing; only a filing it leaves unbound reaches the two rules below.
+  - rule_id: form4-security-issuer-symbol-held
+    version: 2026-12-26.1
+    family: exact_name_binding
+    source: sec.ownership.security.v2
+    holder_sources:
+    - sec.ownership.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    key: issuer_symbol_id@1
+    cross_reference: issuer_symbol_id
+    on_no_match: wait
+    on_several: review
+# "Find the issuer's stock first" (operator, 2026-12-26; data-gaps 29): a filing naming its common or ordinary stock and
+# no class, whose symbol finds no Security by the rule above, joins the issuer's one common stock that OpenFIGI states;
+# two or more go to review; with none, the rule below decides.
+  - rule_id: form4-security-issuer-stock
+    version: 2026-12-26.1
+    family: exact_name_binding
+    source: sec.ownership.security.v2
+    holder_sources:
+    - openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    key: issuer_stock_id@1
+    cross_reference: issuer_stock
+    on_no_match: wait
+    on_several: review
 # A Form 4 security no Security holds (operator, 2026-11-09: "This is not following step 1" on a Form 4 security stored
 # without a golden record; then "Create by issuer and title (Recommended)"): the rule above finds the Security OpenFIGI
 # gave the symbol, and when none holds it this rule creates one for the issuer and its symbol, which the same issuer's
 # later filings join. The filing's issuer block states the issuer CIK and the symbol, not the security's title, so those
 # two identify it; the symbol alone is not used, since one ticker names two securities (17,941 ticker and exchange pairs
-# sit on two or more CUSIPs). The rule above runs first.
+# sit on two or more CUSIPs). The two rules above run first.
   - rule_id: form4-security-issuer-symbol
     version: 2026-11-09.1
     family: exact_name_binding
@@ -192,6 +223,14 @@ security:
   - family: binding
     rule_id: form4-security-ticker
     rule_version: 2026-12-07.decided-again-by-its-lookup
+    verdict: bind
+  - family: exact_name_binding
+    rule_id: form4-security-issuer-symbol-held
+    rule_version: 2026-12-26.1
+    verdict: bind
+  - family: exact_name_binding
+    rule_id: form4-security-issuer-stock
+    rule_version: 2026-12-26.1
     verdict: bind
   - family: exact_name_binding
     rule_id: form4-security-issuer-symbol

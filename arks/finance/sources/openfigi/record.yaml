@@ -172,4 +172,28 @@ read:
                           values:
                           - {join: {path: us_composite.us_composite_sample, item_path: figi_ticker, separator: "", max_items: 1, null_if_empty: true}}
                       transforms: [{regex_replace: {pattern: "^[^|]*[|]", with: ""}}]
+              # The issuer of a common stock: the same CIK as above, stated for the id of the issuer's stock
+              # (rules/identifiers/issuer_stock_id.yaml). Only a US composite's ticker names an issuer, so its
+              # security type is the one value the listings state, else the US composite's, as `security_type` above.
+              stock_of:
+                choose:
+                  condition:
+                    equal:
+                      left:
+                        coalesce:
+                          skip: "null"
+                          values:
+                          - {join: {path: security_type.security_type_sample, item_path: security_type, separator: "", max_items: 1, null_if_empty: true}}
+                          - {value: {path: us_level.security_type}}
+                          - {const: {value: ""}}
+                      right: {const: {value: Common Stock}}
+                  then:
+                    choose:
+                      condition:
+                        equal:
+                          left: {transform: {value: {coalesce: {skip: "null", values: [{join: {path: us_composite.us_composite_sample, item_path: figi_ticker, separator: "", max_items: 1, null_if_empty: true}}, {const: {value: ""}}]}}, transforms: [{regex_replace: {pattern: "^[^|]*[|]?", with: ""}}]}}
+                          right: {const: {value: ""}}
+                      then: {value: {path: NO_SUCH_FIELD}}
+                      else: {object: {fields: {issuer_cik: {transform: {value: {coalesce: {skip: "null", values: [{join: {path: us_composite.us_composite_sample, item_path: figi_ticker, separator: "", max_items: 1, null_if_empty: true}}, {const: {value: ""}}]}}, transforms: [{regex_replace: {pattern: "^[^|]*[|]?", with: ""}}]}}}}}
+                  else: {value: {path: NO_SUCH_FIELD}}
               issuer_seen: {context: {name: ticker_file_date}}

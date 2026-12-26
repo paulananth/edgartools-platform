@@ -251,6 +251,8 @@ street2:
 arrays return null; other non-array inputs or non-text projections refuse
 with `join_shape`. Optional `item_type` is `object` or `text`; it checks each
 raw item before projection. `from: document` selects the original document.
+In XML, which has no arrays, an element that appears once is a list of one,
+and with `skip_empty` an item with no such element, or an empty one, is skipped.
 `max_items` is 1–100,000 and counts raw entries before omission. The separator
 is at most 128 UTF-8 bytes; joined output is at most 1 MiB. Limit failures
 use `join_limit`. Empty output returns text unless `null_if_empty` is true.

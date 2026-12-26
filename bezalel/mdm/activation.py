@@ -456,9 +456,11 @@ def check_exact_name_rule(entity_type: str, rule: dict, entity_types: dict) -> N
     if rule.get("on_no_match") not in ("wait", "mint") or rule.get("on_several") != "review":
         raise Conflict(f"Exact-name rule {rule_id} needs on_no_match wait or mint, and on_several review")
     holders = rule.get("holder_sources")
-    # A rule that creates may have no other source holding its key: its own records hold it.
+    # A rule that creates may have no other source holding its key: its own records hold it, so it does not list them.
+    # A rule that only finds lists its own source to find the masters its records already made.
     if (not rule.get("source") or not isinstance(holders, list) or (not holders and rule.get("on_no_match") != "mint")
-            or not all(isinstance(h, str) and h for h in holders) or rule["source"] in holders):
+            or not all(isinstance(h, str) and h for h in holders)
+            or (rule["source"] in holders and rule.get("on_no_match") == "mint")):
         raise Conflict(f"Exact-name rule {rule_id} must name its source and the other sources whose records hold the masters")
     reference = rule.get("cross_reference", "name_id")
     if not isinstance(reference, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", reference):

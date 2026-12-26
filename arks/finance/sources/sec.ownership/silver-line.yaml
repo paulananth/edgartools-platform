@@ -211,6 +211,19 @@ why: 'A line is transaction data: a position or an event restated every filing w
 # row"): a line whose ownership is neither D nor I lands flagged, never refused;
 # the cohort's 11,451 lines are all D or I.
 dq_checks:
+# A Form 4 finds its issuer's common stock by this title when no Security holds its symbol (data-gaps 29). Measured
+# on 86,149 lines of 30,312 March 2026 filings: none missing; 5 are 0, the one filler seen.
+- id: security_title_is_filled
+  check: not_null
+  column: security_title
+  on_fail: flag
+  why: A line with no security title cannot say which of the issuer's securities it is about (completeness).
+- id: security_title_is_no_filler_word
+  check: stand_in
+  column: security_title
+  values: ['0', 'N/A', 'NA', 'NONE', 'NOT APPLICABLE', 'UNKNOWN', 'TBD']
+  on_fail: flag
+  why: A filler word names no security, so the line matches nothing (validity).
 - id: direct_or_indirect_known
   check: in_set
   column: direct_or_indirect_ownership

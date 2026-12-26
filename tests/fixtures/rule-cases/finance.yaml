@@ -34,6 +34,9 @@ identifiers:
     different:
     - [{issuer_cik: '0000000117', symbol: INV}, {issuer_cik: '0000000118', symbol: INV}]
     - [{issuer_cik: '0000000117', symbol: INVA}, {issuer_cik: '0000000117', symbol: INVB}]
+  issuer_stock_id:
+    same: [[{issuer_cik: '0000000117'}, {issuer_cik: ' 0000000117 '}]]
+    different: [[{issuer_cik: '0000000117'}, {issuer_cik: '0000000118'}]]
   lei:
     kept: [[ZZZZ00INVENTED000156, ZZZZ00INVENTED000156]]
     refused: [[ZZZZ00INVENTED000157, invalid_lei_checksum], [ZZZZ00INVENTED0001, invalid_lei], [N/A, invalid_lei]]
@@ -207,6 +210,8 @@ silver:
     passes: [{rows: [{purchased_avg_pct_cash: 40, purchased_avg_pct_non_cash: 60, redeemed_avg_pct_cash: 40, redeemed_avg_pct_non_cash: 60},
                      {purchased_avg_pct_cash: 0, purchased_avg_pct_non_cash: 0, redeemed_avg_pct_cash: 0, redeemed_avg_pct_non_cash: 0}]}]
   direct_or_indirect_known: {fails: [X], passes: [D, I]}
+  security_title_is_filled: {fails: [null], passes: [Common Stock]}
+  security_title_is_no_filler_word: {fails: ['0', N/A, NA, NONE, NOT APPLICABLE, UNKNOWN, TBD], passes: [Common Stock, Class 0 Shares, null]}
   transaction_date_not_after_filed:
     fails: [{rows: [{transaction_date: '2025-01-03', filed: '2025-01-02'}], failed: 1}]
     passes: [{rows: [{transaction_date: '2025-01-02', filed: '2025-01-02'}]}]
@@ -584,6 +589,13 @@ matching:
   form4-security-ticker:
   - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
   - {gives: waits, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
+  form4-security-issuer-stock:
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
+  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ112}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
+  - {gives: waits, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
+  form4-security-issuer-symbol-held:
+  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}, {source: openfigi.security.v4, key: j, identifiers: {cusip: ZZZZZZ112}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5', issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
+  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5', issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
   form4-security-issuer-symbol:
   - {gives: creates, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
   - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}

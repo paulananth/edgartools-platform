@@ -1425,7 +1425,8 @@ dataset_contracts:
           - security_type2
           - market_sector
           - listings
-        version: openfigi-security-v6
+          - stock_of
+        version: openfigi-security-v7
         retain_deferred: true
         source_record_provenance: true
         # A ticker asked that OpenFIGI does not know is Set Aside as not listed; every other answer is a Security's.
@@ -1455,6 +1456,9 @@ dataset_contracts:
         # 2026-11-10 ("step 3 agreed"), the share class FIGI are identifiers above.
         cross_references:
           composite_figi: composite_figi
+          issuer_stock: stock_of
+        cross_reference_formats:
+          issuer_stock: issuer_stock_id@1
         # The Security's issuer, by the SEC's own ticker file (ticket 248; operator, 2026-11-16: "Accept
         # recommendation"): record.yaml states `issuer_cik` only where that file maps the Security's ticker to
         # one CIK. The link names the SEC Company of that CIK and waits until it is mastered; the file's date
