@@ -254,6 +254,10 @@ def check_binding_rule(entity_type: str, rule: dict, entity_types: dict) -> None
     tests = rule.get("when") or []
     if not tests:
         raise Conflict(f"Binding rule {rule_id} has no when")
+    if (guard := rule.get("name_guard")) is not None and not (
+            isinstance(guard, dict) and set(guard) == {"sources", "key"} and isinstance(guard["sources"], list) and guard["sources"]
+            and guard["key"] in NORMALIZERS and guard["key"] not in COMPARISONS):
+        raise Conflict(f"Binding rule {rule_id}'s name_guard names its sources and a declared name normalizer as its key")
     for test in tests:
         if primitive_family(test.get("primitive")) not in ("binding", "classification"):
             raise Conflict(

@@ -40,14 +40,22 @@ company:
 # adviser), or creates it (ticket 234; operator, 2026-11-14: "we need to model
 # reality as close as possible so yes and yes"); crd-v2 sets N-CEN's leading
 # zeros aside.
+# A Form ADV may list a fund trust's CIK as the adviser's own, and an adviser is not its fund: the CIK never joins a Company
+# that holds a fund's N-PORT or N-CEN registrant record under another name (operator, 2026-12-26: "Guard funds only").
+# Elsewhere a differing name joins: one firm is spelled many ways.
   - rule_id: iapd-adv-cik
-    version: 2026-11-08.adviser-cik-filings-v2
+    version: 2026-12-26.not-onto-a-fund
     family: binding
     source: iapd.adv.filings.v2
     applies_to_verdict: company
     emits:
     - bind
     on_no_match: wait
+    name_guard:
+      sources:
+      - sec.nport.registrant.v3
+      - sec.ncen.registrant.v1
+      key: normalize_text@legal-form-kept-place-tag-removed-v1
     when:
     - primitive: identifier_match@1
       args:
@@ -114,7 +122,7 @@ company:
     verdict: bind
   - family: binding
     rule_id: iapd-adv-cik
-    rule_version: 2026-11-08.adviser-cik-filings-v2
+    rule_version: 2026-12-26.not-onto-a-fund
     verdict: bind
   - family: quoted_identifier
     rule_id: iapd-adv-lei-and-name
