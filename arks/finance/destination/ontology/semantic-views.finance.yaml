@@ -27,7 +27,7 @@ ai_context:
       - a yes/no field is no figure: left empty it is not yes, and the row stays in a share's total
     - A ranked list leaves out a group with no value (a country, a code)
     - Group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
-      - a thing keyed by a filed number with no master: show the name filed for it most often, MODE() WITHIN GROUP (ORDER BY name)
+      - a thing keyed by a filed number: its master's name where master.identifier holds the number ('lei', 'crd'), else the name filed for it most often, MODE() WITHIN GROUP (ORDER BY name)
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test

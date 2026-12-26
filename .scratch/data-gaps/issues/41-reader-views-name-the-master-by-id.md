@@ -63,11 +63,11 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [ ] The same questions asked twice, then one full run
 - [ ] ~~A join on `series_id` AutoOntology inferred on the latest fund view~~ gone with that view
 - [ ] ~~A fund series master with no name hides a large fund from a ranking~~ deferred to 29: a data fault, counted apart
-- [x] Before any grading: the four "Which ten" custodian, adviser, audit firm and prime broker questions expect each firm's name, the spelling filed most often, and the service is told the same; ten rows each on the hosted store, no empty name (`ask_questions.py --expected`) (2026-12-25 22:25 ET)
+- [x] Before any grading: the four "Which ten" custodian, adviser, audit firm and prime broker questions expect each firm's name, its master's where its number has one, else the spelling filed most often, and the service is told the same; ten rows each on the hosted store, no empty name (`ask_questions.py --expected`) (2026-12-25 22:25 ET)
 - [x] Before any grading: the two declined questions no longer pass on "available data" or a broken-service message (`test_no_declared_question_that_declines_passes_an_invented_name_or_a_failed_answer`, both cases failed first as `right`) (2026-12-25 21:32 ET)
 - [ ] A decline that also names an invented answer in words, with no figure or row, still passes (review of #3045): the grader reads no names
 - [x] Before any grading: the expected queries over yearly reports rank funds as the rule says (`RANK()`, filing date as a date); the seven rewritten queries gave the same rows before and after on the hosted store (2026-12-25 22:25 ET)
 - [x] Before any grading: the securities-on-loan share divides by the daily average for money market funds and the monthly one for others, as the definition "average net assets" says; ten rows on the hosted store (2026-12-25 22:25 ET)
 - [ ] The grader passes a swapped empty figure, an extra column that supplies the match, and a reversed ranking; fewer decimals than the rounding rule
-- [x] Cash left after debt and free cash flow count only companies that filed both sides when added across companies (2026-12-25 22:25 ET)
+- [x] Cash left after debt and free cash flow count only companies that filed both sides when added across companies, stated in both metric descriptions; `test_semantic_views.py` passed (2026-12-25 22:25 ET)
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)
