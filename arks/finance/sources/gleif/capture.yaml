@@ -1,6 +1,6 @@
 # The folders `scripts/ops/gleif_daily_capture.py` writes, one for each file of a publication.
 provider: gleif
-folder: [gleif, gleif.relationships]
+folder: [gleif, gleif.relationships, gleif.reporting-exceptions]
 # What the platform should hold of each folder; a load stops on a due period with no complete folder and no ticket
 # (skills/data-operations/scripts/capture_coverage.py).
 coverage:

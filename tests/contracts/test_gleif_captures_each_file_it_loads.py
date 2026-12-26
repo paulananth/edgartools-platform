@@ -76,4 +76,4 @@ def test_each_gleif_load_takes_the_newest_folder_of_the_file_its_target_reads():
         read, = [step for step in source["bookkeeping"]["targets"][job["target"]]["steps"] if step["operation"] == "source.read"]
         assert daily["newest"] is True and fnmatch.fnmatchcase(name(kind), read["input"]["files"]), job["name"]
         reads[job["name"]] = kind
-    assert reads == {"gleif-companies": "lei2", "gleif-parent-links": "rr"}
+    assert reads == {"gleif-companies": "lei2", "gleif-parent-exceptions": "repex", "gleif-parent-links": "rr"}

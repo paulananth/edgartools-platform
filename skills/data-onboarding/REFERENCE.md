@@ -62,7 +62,6 @@ The reason codes the code raises today:
 |---|---|---|
 | Outside the approved scope | `outside_approved_company_scope` | yes |
 | An entity type MDM does not take yet | `unsupported_identity_kind` | yes |
-| A valid reporting exception | `reported_parent_exception` | yes |
 | A data quality exception: a critical data element is missing | `quality_<id>` | yes, always |
 | Held back by a classification rule | `classification_deferred`, `classification_entity_undetermined`, `classification_not_listed` | yes |
 | A relationship type not mapped yet | `unsupported_relationship_type` | yes; each run reports a count by type, so a new type is seen |
