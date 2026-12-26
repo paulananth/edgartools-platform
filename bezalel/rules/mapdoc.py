@@ -353,6 +353,8 @@ QUOTED_WORDS = ("the record states, as {cross_reference}, the identifier that is
                 "Then the two masters merge")
 QUOTED_OTHERWISE = ("review by a data steward; two values of the stated identifier are two masters, and a pair a steward split stays "
                     "split, both without a review")
+GUARD_WORDS = ("; and that {holder} holds no record of {sources} under another name ({key}); where it does, the record does not join by "
+               "this identifier")
 
 
 def _entity_type_sheets(entity_type: str, rules: dict, by_field: dict[str, list[str]]) -> dict[str, list[list[str]]]:
@@ -382,6 +384,9 @@ def _entity_type_sheets(entity_type: str, rules: dict, by_field: dict[str, list[
             must_hold, otherwise = _conditions(rule.get("when") or [], entity_type), _text(rule.get("on_no_match"))
             if rule.get("family") == "quoted_identifier":
                 must_hold, otherwise = QUOTED_WORDS.format(**rule), QUOTED_OTHERWISE
+            if guard := rule.get("name_guard"):
+                must_hold += GUARD_WORDS.format(holder=entity_type.replace("_", " ").capitalize(),
+                                                sources=" or ".join(guard["sources"]), key=guard["key"])
             matching.append([str(order), _text(rule.get("rule_id")), _text(rule.get("version")),
                              _text(rule.get("source")), _text(rule.get("holder_source")),
                              must_hold, otherwise, at])

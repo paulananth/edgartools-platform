@@ -462,6 +462,7 @@ matching:
   iapd-adv-cik:
   - {gives: waits, record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
   - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: waits, held: [{source: sec.nport.registrant.v3, key: h, identifiers: {cik: '0000000117'}, fields: {name: Invented Series Trust}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}, fields: {name: Invented Adviser LP}}}
   # The adviser's Company, found by its CRD, and GLEIF's, found by the LEI the filing states, under one name.
   iapd-adv-lei-and-name:
   - gives: merges
@@ -592,11 +593,11 @@ winners:
   field: jurisdiction
   with:
   - {source: sec.nport.registrant.v3, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co}}
-  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
+  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: Invented Co}}
   order:
   - {source: sec.company.v1, identifiers: {cik: '0000000117'}, fields: {name: Invented Co}}
   - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co}}
-  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
+  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: Invented Co}}
   - {source: iapd.adv.custodians.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
   - {source: sec.nport.registrant.v3, identifiers: {cik: '0000000117'}}
   - {source: sec.ncen.adviser.v2, identifiers: {crd: '117'}}
@@ -645,7 +646,8 @@ together:
   field: name
   as_listed: true
   records:
-  - {source: sec.nport.registrant.v3, key: nport, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  # A fund that manages itself files both under its own name, so its CIK joins them (iapd-adv-cik's `name_guard`).
+  - {source: sec.nport.registrant.v3, key: nport, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: From Form ADV}}
   - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: From Form ADV}}
   - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: From N-CEN}}
   - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
