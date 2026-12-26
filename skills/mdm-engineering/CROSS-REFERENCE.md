@@ -48,8 +48,9 @@ its own master meanwhile. Of the issuer's subpipeline and the quoting source's, 
 beside each other do not see each other's new master, and neither merges nor reviews the pair.
 
 **Before an identifier becomes a quoted value, count what it guards.** A name rule that refuses a master holding another value of
-that identifier (`holds_no_other_identifier`) stops refusing once the master holds none: count the masters whose name a record
-of the holder source states on another master.
+that identifier (`holds_no_other_identifier`) reads what the records hold as `identifiers`, never as `cross_references`, so a
+master that held only the quoted value is no longer refused: count such masters whose name a record of the holder source states on
+another master.
 
 **A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
 the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the

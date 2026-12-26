@@ -375,7 +375,8 @@ priority or a field written in one document is shown in the workbooks of other s
 the entity type. Commit the regenerated workbooks with the Rules.
 
 An identifier that leaves a Dataset Contract needs a new source code, and a matching rule
-whose text changes needs a new rule version; the commit guard refuses either without it. Use the
+whose text changes needs a new rule version. The commit guard refuses either without it, but only where it can run: with no
+`.venv` and no `TEST_PYTHON` it says the rules were not checked and passes. Use the
 [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog)
 to record agreement after review. Refusals or mismatches stop before proof.
 
