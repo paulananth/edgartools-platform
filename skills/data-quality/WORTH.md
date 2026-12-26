@@ -70,7 +70,8 @@ column-level candidates, each of which still passes the gate.
 ## 5. Count on real rows before writing
 
 Run each candidate over a real loaded delivery and read how many rows it flags, with the failing values' shapes, never the
-values. A count a steward cannot read (thousands of rows, mostly one stand-in such as "N/A") means the stand-in is nulled in
+values. Count with the writer's own checks, over every row: a profiler's zero is its own test of a shape, not this check's
+verdict, and a comment that states a count states the one that run gave. A count a steward cannot read (thousands of rows, mostly one stand-in such as "N/A") means the stand-in is nulled in
 the reader first, then the check is counted again; a naive "parts sum to a total" counts every all-zero row as a breach, so
 state the allowance, and read the failing sums too: filers round, so the sums that miss by a hair (100.00000001) are
 not breaches, and the `tolerance` of a `parts_sum` is chosen from the counted misses. A silver spec's `dq_checks:` may change on a table a store holds: register the spec again (`silver register`) before

@@ -393,6 +393,14 @@ Work it out from counts before starting:
 Before a load of many deliveries, a long capture or a backfill, estimate it with
 [performance-tuning](../performance-tuning/SKILL.md#estimate-before-starting) and say the estimate.
 
+- **Count what will be read, not what is delivered.** A file byte-identical to one already loaded is skipped: compare the
+  receipts' content hashes with those of the folders loaded before. A bulk file that overlaps them can be mostly skips.
+- **Take the rate from a full bundle** in an earlier load's log, and say whether it is one bundle's rate or all of them.
+- **Read every job's `minutes` against its estimate.** A window shorter than the load stops it from starting new bundles.
+
+A capture holds nothing published after it was taken. Before a period is recorded as covered or empty, read the newest
+date inside the captured files; a refused request leaves the period unknown, not empty.
+
 ### While a load runs
 
 - **A long run shows its progress.** Sample any run over ten minutes in its first two minutes with

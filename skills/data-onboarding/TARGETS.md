@@ -29,6 +29,8 @@ source with several kinds of part is several parts.
   proof counts the reading's rows on real captured files against an independent count of the same files.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
   reader needs its members; then it becomes a child table, never JSON in a column.
+- **A list inside a record is keyed by its place in the list.** The reading declares the spec's key, and a key holding the
+  item's value refuses the whole file when one record repeats a value. Keyed by position, each item lands as filed.
 - **A table is landed by the source that holds its spec.** A second way to fill it from another source's captured
   files is another target of the spec's source, whose `inputs.yaml` names those folders; the load refuses a target that
   lands another source's table. Before choosing which file fills a row, count on real files that it lists the rows
@@ -38,7 +40,9 @@ source with several kinds of part is several parts.
   alone, so the same rows landed again change nothing. `append` is not used: it refuses a changed row, and a provider
   restates fields between captures (an acceptance time changed on about one in eight shared rows, a document name on a
   few), so every later capture folder, daily or initial, can deliver a key seen before. `snapshot` is for a table a
-  builder command rebuilds whole. A table already registered as `append` moves to `upsert` when its source is next
+  builder command rebuilds whole: a file read in pieces lands each piece as its own delivery, and a snapshot would keep
+  only the last. Where a provider's full file drops a row to withdraw it, give the row the publication's date as a column,
+  so a row older than the newest publication reads as withdrawn. A table already registered as `append` moves to `upsert` when its source is next
   touched: the registration records the new mode over the held spec, since the columns and key stay the same. A changed column, key or partition is a new table; an added [index](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types) is created in place.
 
 ### Three decisions for every source, written in the onboarding log
