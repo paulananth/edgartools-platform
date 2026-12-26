@@ -713,7 +713,8 @@ def _held_elsewhere(store, settings: Settings, entities: list, claims: dict, bin
     """An identifier its contract declares `held_once` stays on one golden record, however it arrives: {record: the
     values to leave out of its golden record}. The oldest of those that hold it keeps it, else the oldest of those whose
     current records state it. A golden record being written holds it only if its records still state it. Decided at each
-    write and never stored, so a value its holder stops stating is free again."""
+    write and never stored, so a value its holder stops stating is free again, except for a record whose join already
+    withheld it."""
     contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
     gave_way = {subject: {(w["namespace"], w["raw"]) for w in rows} for subject, rows in withheld.items()}
     stating = defaultdict(list)  # {(namespace, value): [(golden record, record)]}
