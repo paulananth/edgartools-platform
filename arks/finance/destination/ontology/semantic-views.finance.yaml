@@ -9,7 +9,7 @@ ai_context:
   instructions: |-
     - Answer in business words: never name a table, view, column or query in the answer's text
     - Give only figures and names the query returned: never fill one in, estimate one or recall one from memory
-    - Show names, never a series_id, fund_id, entity_id or other identifier in their place; never show a CUSIP
+    - Show names, never a series_id, fund_id, entity_id or other identifier in their place, also when the question says a thing is known or counted by a number: group by the number, show the name; never show a CUSIP
       - names: master.company (companies and advisers), master.fund_structure, master.security, master.person, one row per entity_id
       - no entity id on the table: JOIN master.identifier i ON identifier_type = 'cik' (fund: 'sec_series_id' = series_id; private fund: 'pfid' = fund_id), value = key
       - no entity id: after that join, the master on entity_id
@@ -686,7 +686,7 @@ datasets:
         - yearly reports only, never for a figure "as of" a date
       - A fund company noted something in a quarter when any of its yearly reports in silver.ncen_registrant for that period says so
       - The number of series a company offers is silver.ncen_registrant.total_series: ncen_fund holds only the series one report covers
-      - fund kind: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a detail table row (ncen_fund_etf); ETF = is_etf, not is_etmf
+      - fund kind: is_etf, is_index, is_money_market = 'Y' on silver.ncen_fund, never a detail table row (ncen_fund_etf): a fund with a detail row and an empty flag is not one, so never join or test that table to tell; ETF = is_etf, not is_etmf
       - In the yearly reports fund_id is a row's key, not a fund's identifier
       - A fund can have several main advisers (silver.ncen_fund_adviser, adviser_type = 'Advisor'): count it for each
         - an adviser is its crd_num; adviser_name where crd_num is 'N/A' or '000000000', which are no number
