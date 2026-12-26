@@ -184,6 +184,14 @@ def test_a_question_no_answer_came_to_gives_the_reason_there_is(capsys, reply, s
     assert capsys.readouterr().out == f"## How many wards?\n{said}\n{asking.END_OF_ANSWER}\n\n"
 
 
+def test_the_stores_expected_rows_are_printed_and_nothing_is_asked(capsys):
+    engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+    questions = [{"question": "How many wards?", "view": "wards", "sql": "SELECT 'North', 5"},
+                 {"question": "How many beds?", "view": "wards", "sql": "SELECT 12"}]
+    assert asking.store_answers(engine, questions) == 0
+    assert capsys.readouterr().out == "## How many wards?\n('North', 5)\n\n## How many beds?\n(12,)\n\n"
+
+
 def test_the_questions_a_run_missed_are_those_not_right_in_it_and_those_worded_since(tmp_path):
     run = tmp_path / "answers-1.json"
     run.write_text(json.dumps([{"question": "How many wards?", "verdict": "right"}, {"question": "How many beds?", "verdict": "wrong"},

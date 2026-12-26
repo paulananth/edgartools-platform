@@ -67,7 +67,9 @@ with `pick`, so no record value is written down; `says` lists words of which the
 Write each question by [business-question-designer](../business-question-designer/SKILL.md). Grade a running AutoOntology with
 `scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
 a change to the semantic views, and report the two counts side by side. A row's figures must be in the query's order, and so must its names, so two swapped are wrong; a query names each figure's subject in a column or by its place. A count must be exact; a measure may be rounded, to two places and two digits or more. An expected query counts a thing by its master, never
-by an identifier that one master can hold several of. The verdicts:
+by an identifier that one master can hold several of. A question that asks which things rank highest expects their names, not the
+figures alone, or wrong names grade right. Read an expected query's rows before it grades anything:
+`scripts/ask_questions.py --expected [--only "<words>"]` prints them and asks nothing. The verdicts:
 
 | Verdict | Meaning |
 |---|---|

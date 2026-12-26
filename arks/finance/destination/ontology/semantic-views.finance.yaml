@@ -27,6 +27,7 @@ ai_context:
       - a yes/no field is no figure: left empty it is not yes, and the row stays in a share's total
     - A ranked list leaves out a group with no value (a country, a code)
     - Group by the thing's own key (cik, series_id, entity_id; yearly-report funds need none), never by its name
+      - a thing keyed by a filed number: its master's name where master.identifier holds the number ('lei', 'crd'), else the name filed for it most often, MODE() WITHIN GROUP (ORDER BY name)
       - order by the asked figure first; the filed key (cik, series_id) comes after it, only to break a tie
     - "For the first time", "never before": take the earliest over every year or quarter held, with no lower bound, then keep the period asked
       - a condition on another year only limits who is counted: it never replaces this test
@@ -106,7 +107,7 @@ datasets:
       group_labels:
       - company_fundamentals
   - name: cash left after debt
-    description: Cash and equivalents less total debt. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. Add across companies, never across years.
+    description: Cash and equivalents less total debt. Group by company_key and fiscal_year, or by fiscal_year for companies together; one currency. For companies together, count only those that filed both sides. Add across companies, never across years.
     expression:
       sql: SUM(line_item_amount) FILTER (WHERE line_item = 'cash') - SUM(line_item_amount) FILTER (WHERE line_item = 'total_debt')
     extended_metadata:
@@ -148,7 +149,7 @@ datasets:
       group_labels:
       - company_fundamentals
   - name: free cash flow
-    description: Operating cash flow less capital expenditure; none where either is not filed. Group by company_key and fiscal_year, one currency. Adds across companies and years.
+    description: Operating cash flow less capital expenditure; none where either is not filed. Group by company_key and fiscal_year, or by fiscal_year for companies together, counting only those that filed both sides; one currency. Adds across companies and years.
     expression:
       sql: SUM(line_item_amount) FILTER (WHERE line_item = 'ocf') - SUM(line_item_amount) FILTER (WHERE line_item = 'capex')
     extended_metadata:
