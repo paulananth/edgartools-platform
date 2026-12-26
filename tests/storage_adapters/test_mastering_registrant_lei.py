@@ -1,6 +1,7 @@
 """An N-PORT registrant's LEI is searched like any identifier (step 3) under the real rules. Invented records."""
 
 from bezalel.mastering import merge
+from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import COMPANY, live, opened, record
 
 CUSTODIANS, REGISTRANT = "iapd.adv.custodians.v1", "sec.nport.registrant.v2"
@@ -41,6 +42,23 @@ def test_two_companies_holding_the_lei_send_the_registrant_to_review(database_fa
         assert counts["conflicting_identifiers"] == 1 and len(live(db)) == 2
         db.commit()
         assert db.rows("select reason from steward_review where subject=%s and open_review=1", [both["subject"]]) == [("conflicting_identifiers",)]
+
+
+def test_a_waiting_review_gives_way_to_the_reason_a_later_delivery_brings(database_factory):
+    with opened(database_factory) as db:
+        merge.merge_file(db, COMPANY, [record(CUSTODIANS, f"lei:{LEI}", "company", lei=LEI),
+                                       record(REGISTRANT, "0000999203", "company", cik="0000999203")])
+        bare = registrant("0000999205")
+        merge.merge_file(db, COMPANY, [bare])
+        reasons = lambda: db.rows("select reason from steward_review where subject=%s and open_review=1", [bare["subject"]])
+        db.commit()
+        assert reasons() == [("binding_required",)]
+        later = assertion(source_code=REGISTRANT, record_key="0000999205", publication_key="later", revision=2,
+                          effective_at=None, kind="company", fields={"name": "INVENTED 0000999205"},
+                          identifiers={"cik": "0000999203", "lei": LEI})
+        merge.merge_file(db, COMPANY, [later])
+        db.commit()
+        assert reasons() == [("conflicting_identifiers",)]
 
 
 def test_a_registrant_whose_lei_finds_a_company_holding_another_cik_creates_its_own(database_factory):
