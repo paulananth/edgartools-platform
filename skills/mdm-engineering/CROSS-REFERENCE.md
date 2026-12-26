@@ -44,8 +44,12 @@ The step reads each record as it stands, never a value an earlier revision state
 quoted identifier under its own name, before either has merged, is evidence for neither: review. Masters holding two values of it are
 two things, and a pair a steward split stays split. Anything else opens the review
 `possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
-its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
-beside each other do not see each other's new master.
+its own master meanwhile. Of the issuer's subpipeline and the quoting source's, one `waits_for` the other: two merges running
+beside each other do not see each other's new master, and neither merges nor reviews the pair.
+
+**Before an identifier becomes a quoted value, count what it guards.** A name rule that refuses a master holding another value of
+that identifier (`holds_no_other_identifier`) stops refusing once the master holds none: count the masters whose name a record
+of the holder source states on another master.
 
 **A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
 the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the

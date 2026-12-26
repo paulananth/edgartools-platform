@@ -369,10 +369,13 @@ A refusal stops this revision; use [the scoped Rules check](../data-onboarding/L
 and the owning tests for a changed Source Extract.
 
 For each affected source or entity type, run
-`bezalel rules mapdoc write --only <source-or-kind>` and
-`bezalel rules mapdoc check --only <source-or-kind>`. A field
-addition or removal can affect both the source and entity type workbooks. Commit
-the regenerated workbooks with the Rules. Use the
+`bezalel rules mapdoc write --only <source-or-kind>`, then
+`bezalel rules mapdoc check` over every workbook (no `--only`): a source code, a source
+priority or a field written in one document is shown in the workbooks of other sources of
+the entity type. Commit the regenerated workbooks with the Rules.
+
+An identifier that leaves a Dataset Contract needs a new source code, and a matching rule
+whose text changes needs a new rule version; the commit guard refuses either without it. Use the
 [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog)
 to record agreement after review. Refusals or mismatches stop before proof.
 
