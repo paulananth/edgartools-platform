@@ -13,6 +13,10 @@ read:
   # A record GLEIF marks as deleted (`Extension.gleif:Deletion` holds a value, or `Extension` is not an object) refuses the
   # file: no record of the publication profiled carries one, and landing it would read as a reason still reported.
   assertions:
+  # A record with no reason would land no row, and its entity would read as having reported nothing. Every record of the
+  # publication profiled states one.
+  - reason: missing_exception_reason
+    test: {test: {path: ExceptionReason, kind: truthy}}
   - reason: gleif_deletion_flag
     test:
       choose:

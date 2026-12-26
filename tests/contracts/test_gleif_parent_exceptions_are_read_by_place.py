@@ -48,6 +48,13 @@ def test_a_record_marked_deleted_refuses_the_file(extension):
         read({**RECORD, "Extension": extension})
 
 
+@pytest.mark.parametrize("reasons", [{}, {"ExceptionReason": []}])
+def test_a_record_with_no_reason_refuses_the_file(reasons):
+    record = {name: value for name, value in RECORD.items() if name != "ExceptionReason"}
+    with pytest.raises(SourceRejected, match="missing_exception_reason"):
+        read({**record, **reasons})
+
+
 def test_the_published_zip_is_read_record_by_record_from_its_wrapper():
     spec = files.load(files.INSTALL / "sources" / "gleif" / "exceptions.yaml")
     stream = spec["read"]["stream"]

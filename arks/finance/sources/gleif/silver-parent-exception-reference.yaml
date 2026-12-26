@@ -46,7 +46,8 @@ links:
   source_key: lei
   # Measured on the publication of 2026-12-21 against the hosted store: 2,207 of 3,016 rows have a Company.
   # The rest are entities the Company rule holds back (not active, funds, sole proprietors, government and international bodies,
-  # annulled or duplicate records): all but 2 of 542,459 unmatched LEIs, read from GLEIF's company file.
+  # annulled or duplicate records): this table's 412 unmatched LEIs are among the
+  # file's 542,459 unmatched ones, all but 2 of which GLEIF's company file shows the rule holding back.
   inclusion: 0.73
 time:
   as_of: published
