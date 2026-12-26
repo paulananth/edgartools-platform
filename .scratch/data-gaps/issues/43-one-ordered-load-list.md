@@ -41,7 +41,7 @@ list. Nothing here has been run.
 | 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
 | 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not measured: time the first bundles |
 | 8 | `gleif-parent-exceptions` | normal | 20 | Why an entity reports no parent: one file, 6,576,354 reason rows and 3,016 reference rows | not measured: watch the first pieces |
-| 9 | `nport-security`, `nport-security-other-keys` | forced, after 8 | 46 | An ISIN two Securities hold stays on the older one | not measured: time the first bundles |
+| 9 | `nport-security`, `nport-security-other-keys` | forced, after 8 | 46, 08 | An ISIN two Securities hold stays on the older one; Securities of the older quarters (1,312,868 holdings have none) | every quarter, not measured: time the first bundles |
 
 The load's finish then rebuilds line items and measures: every company's, since version 2 changes their build. A full
 rebuild took 2 to 3 hours (12-23, 12-26). Then: the views applied to AutoOntology, the gap audit again, and one full question run.
@@ -76,7 +76,6 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 
 ## Not on the list: the fix is not ready
 
-- Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
 - Ticket 29, joining the Securities a Form 4 made twice: a steward's join, not a load, run before row 6; until
   then a filing under a duplicate's symbol keeps joining the duplicate.
 - Ticket 36, the JSON columns of the master store: the table design comes first.

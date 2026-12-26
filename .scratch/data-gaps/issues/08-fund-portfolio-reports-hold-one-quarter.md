@@ -11,7 +11,28 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 
 **Question asked:** What are the distinct periods of fund portfolio reports and how many reports does each have? One period, 14,416; AutoOntology gave the store's own count.
 
+## Holdings with no Security, by report period
+
+Read on the hosted store as the reader, 2026-12-26: 1,312,868 of 32,638,140 holdings have no Security, on 158,360 record
+keys never mastered from `sec.nport.security.v2`.
+
+| Report period | Holdings | With no Security |
+|---|---|---|
+| 2024-12-31 | 3,897,462 | 383,921 |
+| 2025-03-31 | 3,938,039 | 309,999 |
+| 2025-06-30 | 4,033,107 | 242,191 |
+| 2025-09-30 | 4,016,178 | 170,324 |
+| 2025-12-31 | 4,032,732 | 112,531 |
+| 2026-03-31 | 4,040,731 | 60,000 |
+| 2026-06-30 | 4,374,035 | 15,112 |
+| 2026-09-30 | 4,305,856 | 18,790 |
+
+The older quarters' holdings are loaded and their Securities are not: a Security held only in an older quarter is in no
+master. 2,697 of the keys are identifiers a Security already holds, so those lack only the link. The lookup size limit that
+held this back is gone (hosted-load-aws 27). Time for row 9 over every quarter: not measured.
+
 ## Checklist
+
 
 - [x] The operator decides how many quarters back: all six older quarters captured, October 2024 to March 2026, loaded one quarter's file after another ("agreed" to that recommendation) (2026-12-25 18:34 ET)
 - [ ] Captured and loaded, with the later quarters on the schedule
@@ -25,7 +46,7 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 - [ ] After the load: no fund or registrant holds a value from an older quarter than the newest that names it, counted on the store
 - [x] The seven quarters' holdings: `sec.nport.security` takes every quarter's file held, the second quarter once; about 5KK rows and 1.3 GB a quarter, all of them on the operator's word (`test_holdings_are_loaded_for_every_quarter_held_each_once` failed first: the six older quarters left out) (2026-12-25 18:43 ET)
 - [x] An older quarter never stands over the securities the store holds: the six older quarters rank below the second quarter's 739798, listed oldest first (`test_an_older_quarter_never_stands_over_the_securities_the_store_holds` failed first: review found their captured ranks above it, and a normal load never ranks the second quarter again) (2026-12-25 18:43 ET)
-- [ ] Securities mastered from the older quarters (needs the lookup size fix, hosted-load-aws 27)
+- [ ] Securities mastered from the older quarters: row 9 of [the load list](43-one-ordered-load-list.md) reads every quarter
 - [x] The six older quarters load on six lanes (operator: "use all lanes"): one subpipeline each, `concurrent: true`; six files can use no more than six (`test_the_older_holdings_quarters_load_on_their_own_lanes.py` failed first: none had its own lane; a writer test holds two upserts at once) (2026-12-25 19:26 ET)
 - [x] No filing is in two quarter files: 107,197 filings across the eight files the load takes, 107,197 distinct (counted on the captured files) (2026-12-25 19:32 ET)
 - [x] A quarter listed by name counts as captured: the load refused all six, left out of the pattern so as to be listed (`test_a_folder_listed_by_name_and_left_out_by_the_pattern_is_held` failed first: `['2025q1'] == []`) (2026-12-25 19:53 ET)
@@ -36,4 +57,5 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
   bundle and a forced load steps one place a bundle, not one second (`test_a_forced_load_keeps_every_bundle_of_an_older_delivery_below_the_newer_one`
   failed first: `assert 2026122617000100000 < 2026122617000000001`; on this machine's captures 4,634 of 100,000 places, counted in 10 s)
   (2026-12-26 08:28 ET)
+- [x] Why holdings with no Security rose from 15,151 to 1,312,868: the older quarters' Securities are not mastered (2026-12-26 17:50 ET)
 - [ ] Learning → skill
