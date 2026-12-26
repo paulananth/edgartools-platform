@@ -15,7 +15,16 @@ list. Nothing here has been run.
    engine's `contains` test and its `join` of a single XML line (ticket 29) must be in it, and the merge rules it
    registers must hold `form4-security-issuer-stock`.
 - [ ] Publish `financial-line-items` version 2 to the hosted RDM (`reload_rdm.py`, ticket 37).
-- [ ] Then register the silver specs that changed (tickets 29, 34, 35, 37), as the silver owner.
+- [ ] Then register the silver specs that changed (tickets 29, 34, 37), as the silver owner.
+- [ ] The Form ADV publication date is a date in 20 specs (ticket 35), and a held table whose spec differs refuses every load.
+   Before any load: as the reader, count each table's rows and check its captured files still give them back
+   ([a held table with a refused spec](../../../skills/data-operations/SKILL.md)); the drop needs the operator's words.
+   Then take the 20 tables out of the managed mirror
+   ([made again at the source](../../../skills/data-platform/HOSTED-MIRRORING.md#one-mirrored-table-is-made-again-at-the-source)),
+   drop each (`bezalel silver drop <table> --runtime-role <role>`, as the silver owner), register its spec, then add the tables
+   back to the mirror, still empty, and only then run row 0: the readiness gate refuses a load while the mirror differs from
+   its list. Both mirror calls need the operator's words. The 20: `adv_custodian`, `private_fund_report`, `private_fund_primary_adviser`, `private_fund_other_adviser`,
+   and the 16 `fund_*` tables of the `iapd.adv.fund` silver specs.
 - [ ] Register the two new tables `gleif_parent_exception` and `gleif_parent_exception_reference` (ticket 20) and add them to the
    managed mirror ([HOSTED-LOADS](../../../skills/data-operations/HOSTED-LOADS.md) names both steps). The readiness gate reads the
    committed lists, so an image holding ticket 20 refuses every load until both are done.
@@ -24,6 +33,7 @@ list. Nothing here has been run.
 
 | # | Subpipeline | How | Tickets | What it brings | Size and time (a forecast, from the logs named) |
 |---|---|---|---|---|---|
+| 0 | `adv-silver` and all 36 silver subpipelines of `iapd.adv.fund` (every `adv-fund-*` and `adv-private-fund-*` one but the mastering ones, `adv-funds` and `adv-fund-advisers`) | forced, after the drop, register and mirror steps above | 35 | The 20 Form ADV tables, rebuilt from their captured files | not measured: time the first bundles |
 | 1 | `company-named` | normal | 03, 05 | Company records of the bulk filing lists (`sec.submissions.company/named-*`) | 93,331 filers since 2026-07-01, individuals included, in 183 bundles; about 30 minutes (`company`, 86,910 files in 25, 12-17) |
 | 2 | `filing`, `ipo`, `13f-filings`, `person` | normal | 03 | Their filing lists | side by side, each under 4 hours. At 12-17, about 86K files took `person` 50 minutes, `ipo` 1 hour and `filing` 3 hours 46 with fewer bundles than its 4 now; `13f-filings` about 4 hours at one worker and about 2 with its limit of 8 |
 | 3 | `company-facts-part-8` | normal | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (one full bundle ran 21 to 35 files a minute, 12-17) |
@@ -43,6 +53,7 @@ Run these by name. `company` also reads the `named` captures and is not on the l
 A company first mastered by step 1 has not been paired with the GLEIF and Form ADV records already loaded: after the loads, ask
 the gap audit for companies held twice.
 
+- [ ] 0 `adv-silver` and the 36 silver `adv-fund-*` and `adv-private-fund-*` subpipelines (not `adv-funds`, `adv-fund-advisers`), forced
 - [ ] 1 `company-named`
 - [ ] 2 `filing`, `ipo`, `13f-filings`, `person`
 - [ ] 3 `company-facts-part-8`
@@ -69,7 +80,6 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 - Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
 - Ticket 29, joining the Securities a Form 4 made twice: a steward's join, not a load, run before rows 6a and 6; until
   then a filing under a duplicate's symbol keeps joining the duplicate.
-- Ticket 35, the Form ADV date held as text: merged only together with its drop and reload, or loads are refused.
 - Ticket 36, the JSON columns of the master store: the table design comes first.
 
 ## Waits for the operator's permission (a SEC request)
@@ -88,5 +98,5 @@ filings dated those days, counted in `named-20261224`).
 
 ## Held out of the image
 
-Ticket 36 is built and its stores converted after these loads (operator, 2026-12-26). The master store's new tables (ticket 36) and the Form ADV publication dates (ticket 35, PR #3070) are draft pull
-requests, not merged: once either is in the loader image, a load stops until the hosted store matches it.
+Ticket 36 is built and its stores converted after these loads (operator, 2026-12-26). The master store's new tables (ticket 36) are a draft pull
+request, not merged: once it is in the loader image, a load stops until the hosted store matches it.
