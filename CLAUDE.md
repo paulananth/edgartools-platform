@@ -67,8 +67,8 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
   found on `main`: branch off `HEAD`, then reset `main` to `origin/main`.
 - **One branch per ticket**, cut fresh off `origin/main` in its own worktree;
   never continue a ticket on a used or merged branch (PRs are squash-merged).
-  Name it new: the remote keeps a merged branch's name and refuses a push to it
-  (ticket 175's second PR).
+  Name it new. The remote deletes a pull request's branch when it merges (operator,
+  2026-12-26: "yes, turn on delete branch on merge"); the local branch and worktree stay.
 - **One worktree per session**: a shared checkout switched by another session
   disrupts yours. If your branch changed under you, check `git branch
   --show-current`, `git reflog` and that your commits resolve before recovering;
