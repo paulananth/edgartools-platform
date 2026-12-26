@@ -22,3 +22,17 @@ def test_a_code_set_completed_by_the_first_run_stays_completed_in_the_second(tmp
     again(second, "running")
 
     assert snapshot(run)["steps"]["rdm"]["units"] == {first: "completed", second: "running"}
+
+
+def test_a_completed_set_that_fails_on_the_second_run_shows_the_step_failed(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORES_FOLDER", str(tmp_path))
+    spec = importlib.util.spec_from_file_location("reload_rdm", ROOT / "scripts/dev/reload_rdm.py")
+    reload_rdm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reload_rdm)
+    run = start_run()
+    for code_set in reload_rdm.ORDER:
+        reload_rdm.progress(run)(code_set, "completed")
+
+    reload_rdm.progress(run)(reload_rdm.ORDER[0], "failed")
+
+    assert snapshot(run)["steps"]["rdm"]["state"] == "failed"
