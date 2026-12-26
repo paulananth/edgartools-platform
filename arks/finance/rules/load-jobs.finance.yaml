@@ -605,6 +605,7 @@ subpipelines:
   attempts: 3
   # One part for each quarter before the second of 2026, so the lanes take them together. They run together
   # (`concurrent: true`): a holding's row is written by its own filing's key, and a filing is in one quarter's file.
+  # Each part is written out: this file has no loop, and the parts share the one loader.
 - name: nport-security-silver-part-1
   concurrent: true
   priority: 2
