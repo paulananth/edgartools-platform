@@ -270,7 +270,7 @@ run status --schema <schema> # changes nothing: what is out of date
 ```
 
 - **Get the operator's word before `feed` or `restore` on a live target.** Each first clears the samples of every
-  text column that holds a CUSIP, then edits descriptions, one at a time. AutoOntology sends each edited item's text to the embedding
+  text column that holds a CUSIP, then edits descriptions, one at a time. Claude asks for that word through the built-in AskUserQuestion tool. AutoOntology sends each edited item's text to the embedding
   model: names, descriptions and the sample values it still holds. Importing or profiling a table again brings its samples back. An edit also
   marks its term as generated and edited by the token's owner; a restore puts the text back, not those marks.
 - **Complete** means exit 0 (`pending`, `not_imported`, `not_found` and `differ_when_read_back` are 0) and no `Failed to refresh`

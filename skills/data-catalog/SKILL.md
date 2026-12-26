@@ -172,7 +172,7 @@ source hierarchy or operator-approved grouping. Do not infer groups by splitting
 identifiers on dots, matching provider display names, or reading catalog schema
 names as roots. If no grouping is recorded, ask before reporting a top-level
 count. List pipelines separately: some belong to a source group, and others are
-standalone.
+standalone. Claude asks for a missing grouping through the built-in AskUserQuestion tool.
 
 ### What a provider says about a source
 

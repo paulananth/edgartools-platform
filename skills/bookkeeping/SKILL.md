@@ -138,7 +138,7 @@ provided in the conversation; ask for missing source or feed only when a
 feed-scoped mode needs them. Additional inputs are a target/stage range,
 environment, bounded input references and,
 for continuation, a run id. Infer those when the request or retained evidence
-settles them; ask only when the choice changes the intended work.
+settles them; ask only when the choice changes the intended work. Claude asks for a missing source or feed, or that choice, through the built-in AskUserQuestion tool.
 
 Resolve `source` to an existing Rules document, accepting a provider name only
 when the repository identifies its source document unambiguously. Resolve

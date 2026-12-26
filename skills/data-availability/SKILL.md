@@ -29,7 +29,7 @@ A table held says it has rows, not that each column is filled: read its column m
 **Only names and definitions are searched.** What a store keeps as a value in a row is not found: a golden
 record's fields, an identifier type, a code list's title, a type of golden record. Before saying "we do not have
 it", try the glossary's word (`CONTEXT.md`) and the standard's own term, then ask
-[auto-ontology-product-query](../auto-ontology-product-query/SKILL.md), which reads the values.
+[auto-ontology-product-query](../auto-ontology-product-query/SKILL.md), which reads the values. Where two meanings of a word remain, Claude asks which is meant through the built-in AskUserQuestion tool.
 
 **Held is not complete.** How much should be there is [data-gap-audit](../data-gap-audit/SKILL.md)'s question.
 

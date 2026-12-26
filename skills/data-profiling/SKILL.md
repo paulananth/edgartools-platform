@@ -401,7 +401,7 @@ Follow [Run this phase](#run-this-phase) for capture, commands, approval and
 stop conditions. Read `REPORT.md` first, then inspect every silver field,
 designed key and proposed entity type in `findings.yaml`. Ask each open question one
 at a time with a recommendation; record the operator's answer in its `answer`
-field. Hand approved findings to the owner listed in
+field. Claude asks each open question through the built-in AskUserQuestion tool; approval of the findings stays the operator's own words, typed in the chat. Hand approved findings to the owner listed in
 [Decisions, artifacts and handoffs](#decisions-artifacts-and-handoffs). Data
 Onboarding writes the catalog summary as each part lands in silver; Data
 Quality takes the `quality` items and `invalid_rows.jsonl`.

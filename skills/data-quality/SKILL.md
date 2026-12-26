@@ -317,7 +317,7 @@ or a planted record does not fire). Read the counts carefully:
 Pick each `on_fail` from the table below, with its count and examples.
 Where the table decides, record it under the operator's standing rule
 approval with those counts; ask one question only where it does not, or where a count disagrees
-with profiling's:
+with profiling's: Claude asks that `on_fail` or fix question through the built-in AskUserQuestion tool.
 
 | Problem | Check or fix |
 |---|---|
