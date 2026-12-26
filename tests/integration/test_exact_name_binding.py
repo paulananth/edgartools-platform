@@ -54,8 +54,11 @@ def load(database, batches):
 
 
 def test_the_real_policy_never_joins_a_custodian_by_its_name(database):
-    """A name is not an identifier (data-gaps 45): the record waits, even where one Company holds the name."""
-    for records in ([adviser("900001", NAME_ONE)], [custodian("name:ONE", NAME_ONE), custodian("name:NONE", NAME_NONE)]):
+    """A name is not an identifier (data-gaps 45): the record waits, where one Company holds the name and where none
+    does, whatever else its name folds to."""
+    named = {"name_id": NAME_NONE, "name_form_id": NAME_NONE, "name_place_id": NAME_TWO}
+    for records in ([adviser("900001", NAME_ONE)], [custodian("name:ONE", NAME_ONE), core.source(
+            key="name:NONE", source_code=CUSTODIANS, kind="company", fields={}, cross_references=named)]):
         masters.seed(database.application, records, files.policy())
     assert companies(database) == 1
     assert bound(database, CUSTODIANS, "name:ONE") is None and bound(database, CUSTODIANS, "name:NONE") is None

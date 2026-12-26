@@ -29,17 +29,18 @@ standing ruling does not settle a new kind of decision, ask one question
 with a recommendation. Claude asks that decision through the built-in AskUserQuestion tool; switch-on consent stays the operator's own words. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
 always needs separate, explicit operator consent for the exact proven version.
 
+**A rule joins or creates only on what the form identifies.** For each form or feed the data profile says three things:
+its unique identifiers, the relationships it states between them, and its related data (names, titles, symbols, places).
+A rule joins or creates on an identifier the profile shows names one thing. A rule that joins on related data stands
+only by the operator's ruling on a count from real records: how often it joins, how many joins another identifier can
+check, and how often that identifier disagrees. Read the disagreements: a filer can quote another entity's identifier,
+which is the filer's error and not a wrong join. A rule whose joins cannot be checked, or are wrong more often than 5 in
+10,000, is removed. A one-time pick (a list of pairs to join) meets the same test: every value must agree, never any one
+of them.
+
 **A rule never guesses.** It acts only on what the records state: where they do not settle which master, it waits or
 goes to review. **Nothing is claimed about a rule until it has run**, not that the engine can express it, not that two
 sources state one value, not that real files still read:
-
-**A rule joins or creates only on what the form identifies.** For each form or feed the data profile says three things:
-its unique identifiers, the relationships it states between them, and its related data (names, titles, symbols, places).
-A rule may join or create only on an identifier the profile shows names one thing; related data never does.
-Before a rule is set, count on real records how often it joins and how often another identifier on the same master
-disagrees, and read the disagreements: a filer can quote another entity's identifier, which is the filer's error and not
-a wrong join. A rule whose joins cannot be checked, or fail the tolerance of 5 in 10,000, is removed.
-A one-time pick (a list of pairs to join) meets the same test: every value must agree, never any one of them.
 
 - run the real reading on invented input before saying configuration can do it;
 - where two sources must state one value to meet, a test runs both real readings; a matching case that types the value

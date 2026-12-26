@@ -391,8 +391,8 @@ from the installed bundle.
 
 ### A record that carries only a name
 
-- **A name is not an identifier.** A record with only a name waits, and stays a named relationship of the record that
-  names it ([Refining Rules](REFINING-RULES.md), "A rule never guesses").
+- **A name is not an identifier.** A custodian with only a name waits, and stays a named relationship of the adviser
+  that names it ([Refining Rules](REFINING-RULES.md), "A rule never guesses").
 
 ### A lookup-only route, and the tests that pin rules
 

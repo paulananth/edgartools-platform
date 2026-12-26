@@ -68,9 +68,33 @@ def test_a_reused_ticker_held_by_two_securities_goes_to_review(database):
     assert "conflicting_identifiers" in masters.reviews(database.application)
 
 
+def of_issuer(record: dict) -> dict:
+    """The record with its issuer's stock id beside what it carries."""
+    stated = adapters.FORMATS["issuer_stock_id@1"]({"issuer_cik": "1234567"})
+    return core.source(key=record["record_key"], source_code=record["source_code"], kind="security",
+                       fields={k: v["value"] for k, v in record["fields"].items()}, identifiers=record.get("identifiers", {}),
+                       cross_references={**record.get("cross_references", {}), "issuer_stock": stated},
+                       provenance=record.get("provenance", {}))
+
+
 def test_a_symbol_no_security_holds_creates_and_joins_nothing(database):
-    """A Form 4 identifies its issuer and no security (data-gaps 45), so on the real policy a symbol alone waits."""
-    masters.seed(database.application, [openfigi(ONE, "EXA")], files.policy())
-    masters.seed(database.application, [form4("EXZ")], files.policy())
+    """A Form 4 identifies its issuer and no security (data-gaps 45): on the real policy neither the symbol nor the
+    issuer's one common stock places it."""
+    masters.seed(database.application, [of_issuer(openfigi(ONE, "EXA"))], files.policy())
+    masters.seed(database.application, [of_issuer(form4("EXZ", "Common Stock"))], files.policy())
     assert len(securities(database)) == 1
-    assert bound(database, FORM4, '["1234567","EXZ","Class A Common Stock"]') is None
+    assert bound(database, FORM4, '["1234567","EXZ","Common Stock"]') is None
+
+
+def test_a_filing_never_joins_by_the_issuer_and_symbol_another_filing_holds(database):
+    """A Security already made for an issuer and symbol gains no filing by them."""
+    policy = files.policy()
+    policy["kinds"]["security"]["rules"].append(
+        {"rule_id": "invented-issuer-symbol", "version": "1", "family": "exact_name_binding", "source": FORM4,
+         "holder_sources": [], "applies_to_verdict": "security", "emits": ["bind"], "key": "issuer_symbol_id@1",
+         "cross_reference": "issuer_symbol_id", "on_no_match": "mint", "on_several": "review"})
+    policy["automatic_rules"].append({"kind": "security", "family": "exact_name_binding", "verdict": "bind",
+                                      "rule_id": "invented-issuer-symbol", "rule_version": "1"})
+    masters.seed(database.application, [form4("EXZ")], policy)
+    masters.seed(database.application, [form4("EXZ", "Series B Preferred")], files.policy())
+    assert bound(database, FORM4, '["1234567","EXZ","Series B Preferred"]') is None

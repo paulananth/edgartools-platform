@@ -93,8 +93,9 @@ CUSIPs, the old one with its last-seen date).
 - **Form 4** finds its Security only by the trading symbol OpenFIGI gave a
   Security (`form4-security-ticker`), so OpenFIGI is mastered first; several
   holders go to review. A Form 4 identifies its issuer and its insider, not a
-  security: its share title and symbol are related data, so no rule joins or
-  creates a Security from them, and one with no holder waits. The symbol is
+  security: its share title and symbol are related data, so no rule creates a
+  Security from them or joins by the title, and a filing whose symbol no
+  Security holds waits. The symbol is
   never an identifier of the Security it finds. A single-valued identifier that
   fails its shape refuses the whole record, so OpenFIGI's record rule leaves a
   bond's description in the ticker field empty instead.

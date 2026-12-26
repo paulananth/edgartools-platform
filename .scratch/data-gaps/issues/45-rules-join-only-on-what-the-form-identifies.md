@@ -20,9 +20,7 @@ A join is checked where another source on the same master states an LEI.
 | `form4-security-issuer-symbol` | 1,539 Securities made | SEC symbol list only | 263 symbols SEC does not list; 339 companies with no list |
 | `form4-security-issuer-stock` | none yet | the pairs it would join | SEC's list supports the filed symbol for 17 of 94 |
 
-Of the 48 GLEIF disagreements, 8 name a different entity: in each, Form ADV quotes an LEI that belongs to someone
-else (a data vendor, an affiliate, a parent or an unrelated firm), so the name join is right. 40 cannot be told: the
-quoted LEI is on no GLEIF record held. Identifier values on two masters: CRD 1, ISIN 21, LoanX 60, SEDOL 17. Company
+A disagreement is the filer's quoted LEI, not a wrong join (the lookup below). Identifier values on two masters: CRD 1, ISIN 21, LoanX 60, SEDOL 17. Company
 masters holding two of one identifier: CRD 2 accepted and 5 in review, CIK 1 in review.
 
 ## Parts
@@ -31,11 +29,13 @@ masters holding two of one identifier: CRD 2 accepted and 5 in review, CIK 1 in 
 - [x] The `iapd-adv-lei-and-name` merges checked: no company master holds two LEIs, so no merge joined two (hosted count above) (2026-12-26 15:15 ET)
 - [x] The identifier rules checked for one value on two masters: counts above (2026-12-26 15:15 ET)
 - [ ] The identifier values on two masters: cause found
-- [ ] The GLEIF name rules and `form4-security-ticker`: the operator's ruling, since each joins on related data
+- [x] The two GLEIF name rules stay (operator, 2026-12-26: "Keep them"): name plus place, no bad join found where checkable (2026-12-26 15:23 ET)
+- [x] All 48 quoted values looked up in the captured GLEIF file of 2026-09-11: 19 are not LEI-shaped, 15 are not in it, 10 belong to another name, 4 are the same name's retired LEI; no bad join (2026-12-26 15:23 ET)
+- [ ] `form4-security-ticker`: the operator's ruling, since it joins on a trading symbol
 - [x] The three custodian name rules and the three Form 4 rules that join or create a Security are removed: `test_a_symbol_no_security_holds_creates_and_joins_nothing`, `test_the_real_policy_never_joins_a_custodian_by_its_name` (2026-12-26 15:15 ET)
 - [ ] The name-match family, its keys and the reading columns no rule reads are removed
 - [ ] The data profile records, for each form, the unique identifiers, the relationships and the related data, and a
   script reports each matching rule's evidence; no rule without it
 - [ ] Joins already made by a removed rule counted, and their repair planned; any forced load added to ticket 43
-- [ ] ~~Joining the Securities a Form 4 made twice (ticket 29)~~ held: each pair needs evidence first
+- [ ] ~~Joining the Securities a Form 4 made twice~~ deferred to 29: each pair needs evidence first
 - [x] Learning → skill: REFINING-RULES, "A rule joins or creates only on what the form identifies"; mdm-engineering, a name is not an identifier; security-master, Form 4 (2026-12-26 15:15 ET)
