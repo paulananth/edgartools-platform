@@ -19,12 +19,14 @@ def finished(monkeypatch, tmp_path, rows, code=0):
     checked(monkeypatch, load_jobs, "run", lambda args, env, log=None, append=False: commands.append(args) or (
         code if args[:2] == ["rules", "quality-audit"] else 0))
     checked(monkeypatch, load_jobs, "note", lambda message, state: notes.append(message))
-    checked(monkeypatch, load_jobs, "load_jobs", lambda: [{"name": "loaded", "source": "invented.a", "target": "silver"},
-                                                          {"name": "silent", "source": "invented.b", "target": "silver"}])
+    checked(monkeypatch, load_jobs, "jobs_file", lambda: {"defaults": {"target": "silver"}, "subpipelines": [
+        {"name": "loaded", "source": "invented.a"}, {"name": "twin", "source": "invented.a"},
+        {"name": "silent", "source": "invented.b"}]})
     checked(monkeypatch, load_jobs, "bookkeeping_runs", lambda fresh=False: rows)
     state = tmp_path / "state"
     state.write_text("01-01 00:00:01 ET load begins\n01-01 00:00:02 ET loaded attempt 1 start\n"
-                     "01-01 00:00:03 ET silent attempt 1 start\n")
+                     "01-01 00:00:03 ET silent attempt 1 start\n01-01 00:00:04 ET twin attempt 1 start\n"
+                     "01-01 00:00:05 ET renamed attempt 1 start\n")
     assert load_jobs.finish({}, state)
     return [c for c in commands if c[:2] == ["rules", "quality-audit"]], notes
 
@@ -33,7 +35,7 @@ def test_every_run_this_load_completed_is_audited_and_what_is_not_counted_is_sai
     (audit,), notes = finished(monkeypatch, tmp_path, ROWS)
     assert audit[2:] == ["--bookkeeping-run", "one", "--bookkeeping-run", "two"]
     assert "quality audit: 1 runs of this load not complete" in notes
-    assert "quality audit: no run found for silent" in notes
+    assert "quality audit: no run found for renamed, silent" in notes
 
 
 def test_a_full_page_of_runs_says_the_older_ones_are_not_counted(monkeypatch, tmp_path):

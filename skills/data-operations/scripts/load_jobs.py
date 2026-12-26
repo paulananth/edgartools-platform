@@ -2748,15 +2748,17 @@ def load_runs(state: Path) -> tuple[list[str], list[str]]:
         return at is not None and (at if at.tzinfo else at.replace(tzinfo=timezone.utc)) >= began
 
     started = {found.group(1) for line in lines[start + 1:] if (found := re.search(r" ET (\S+) attempt \d+ start", line))}
-    names = {(one["source"], one["target"]): one["name"] for one in load_jobs() if one["name"] in started}
+    chain = jobs_file()
+    merged = ({**(chain.get("defaults") or {}), **one} for one in defined(chain))
+    pairs = {one["name"]: (one.get("source"), one.get("target")) for one in merged if one["name"] in started}
     rows = bookkeeping_runs(fresh=True)
-    mine = [row for row in rows if (row.get("name"), row.get("target")) in names]
+    mine = [row for row in rows if (row.get("name"), row.get("target")) in set(pairs.values())]
     runs = [row["run_id"] for row in mine if row.get("state") == "complete" and since(row.get("completed_at"))]
     said = []
     if open_runs := sum(row.get("state") != "complete" and since(row.get("created_at")) for row in mine):
         said.append(f"{open_runs} runs of this load not complete")
-    ran = {names[(row["name"], row["target"])] for row in mine if row["run_id"] in runs}
-    if none := sorted(set(names.values()) - ran):
+    ran = {(row["name"], row["target"]) for row in mine if row["run_id"] in runs}
+    if none := sorted(name for name in started if pairs.get(name) not in ran):
         said.append(f"no run found for {', '.join(none)}")
     if not rows:
         said.append("Bookkeeping listed no run")

@@ -392,6 +392,7 @@ def test_a_run_at_grain_run_refused_for_good_is_abandoned_and_never_worked_again
 
 
 def test_the_quality_audit_reads_a_run_as_bookkeeping_holds_it(control, tmp_path, monkeypatch, capsys):
+    """The run's stored steps keep no table: the audit reads it from the rules the run froze. Invented."""
     from types import SimpleNamespace
 
     from bezalel import database_connections
@@ -402,15 +403,25 @@ def test_the_quality_audit_reads_a_run_as_bookkeeping_holds_it(control, tmp_path
 
     _, _, _, book, _ = control
     body = config()
+    body["bookkeeping"]["version"] = 2
     target = body["bookkeeping"]["targets"]["silver"]
     target["grain"] = "run"
     for held in ("lease_seconds", "heartbeat_seconds"):
         target.pop(held, None)
-    run_id, _, _ = submission(book, tmp_path, body=body)
-    local.work_run(book, run_id, modules={book.profile: copy})
+    for step in target["steps"]:
+        step.update(operation="silver.land", input={"keys": {"silver": "invented_table"}})
+    source = book.artifacts.put(tmp_path.as_uri() + "/inputs", {"exact": 1})
+    output = (tmp_path / "output").as_uri()
+    inputs = book.artifacts.put(tmp_path.as_uri() + "/manifests", {"version": 1, "units": [
+        {"keys": {"id": "0", "destination": output}, "input": source, "output": output, "cursor": {"offset": 0}}]})
+    rules = book.artifacts.put(tmp_path.as_uri() + "/rules", {"kind": "pipeline", "name": "invented.control",
+                               "version": "v1", "digest": digest(body), "body": body})
+    run_id = book.start(rules_ref=rules, inputs_ref=inputs, target="silver", scope={"invented": True})
+    local.work_run(book, run_id, modules={"silver.land": copy})
     monkeypatch.setattr(bookkeeping_cli, "configured_bookkeeping", lambda: book)
     monkeypatch.setattr(book, "close", lambda: None)
     monkeypatch.setattr(database_connections, "store_engine", lambda name: SimpleNamespace(dispose=lambda: None))
     monkeypatch.setattr(database, "filled", lambda engine, names: iter(()))
     assert cli._quality_audit(SimpleNamespace(bookkeeping_run=[run_id])) == 0
-    assert "1 of 1 runs read; 1 kept no check result" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "1 of 1 runs read; 1 kept no check result" in out and "invented_table\tvalidity\tnot measured" in out
