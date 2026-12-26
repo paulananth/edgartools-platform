@@ -76,4 +76,13 @@ The graded run on gpt-6-luna scored 208 of 214 (2026-12-25) before this change.
 - [x] Grading reset (operator, 2026-12-26: "reset the approach for grading"): each full run asks every question, then the misses are grouped by cause; `answer-accuracy` says so (2026-12-26 08:03 ET)
 - [ ] Two causes from the second run of 2026-12-26, sharpened in place: a thing "known by" a number shows its name; ETF or not is the flag alone
 - [ ] 30 funds have an ETF detail row and an empty ETF flag (hosted store, 2026-12-26, latest yearly report filed January to March 2026): the source's own, or ours
+- [x] Baseline: one full run of 184 questions, no stop at a miss, 179 right, 5 wrong, none unanswered (gpt-6-luna, high effort,
+  branch `claude/names-and-kinds`, 2026-12-26 08:03 ET run). Causes (2026-12-26 08:44 ET):
+  - a second figure narrows who is counted, 2: a share of all companies' capital expenditure joined revenue and dropped companies
+    without it (a stated rule not followed); negative book value took US dollars from revenue, a rule meant for ratios alone
+  - two rules collide, 1: "a ranking filters to a master's name" dropped prime brokers with no golden record, against "else the
+    name filed" (data-gaps 42)
+  - a stated rule not followed, 1: custodians shown by legal entity identifier; the question says they are "known by" it
+  - grader or question, 1: gross margins given as percents, the expected fractions; the values are the same
+- [ ] Fix the causes together, then one full run again
 - [ ] `Learning → skill`: context-audit (one copy, one definition, no typed value), answer-accuracy (stop at the first miss), business-question-designer (is it worth asking)
