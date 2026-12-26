@@ -45,3 +45,16 @@ def test_a_store_still_behind_after_the_sync_fails():
 
 def test_a_store_that_cannot_be_read_is_not_synced():
     assert run_sync([None]) == (False, [])
+
+
+def test_a_build_is_registered_after_the_spec_whose_table_it_reads(tmp_path):
+    (tmp_path / "silver-a_total.json").write_text('{"table": "a_total", "build": {"reads": ["z_part"]}}')
+    (tmp_path / "silver-z_part.json").write_text('{"table": "z_part"}')
+
+    specs = sync_store.in_build_order([tmp_path / "silver-a_total.json", tmp_path / "silver-z_part.json"])
+
+    ran = []
+    behind = {"rules_deployed": True, "other_specs": ["a_total", "z_part"]}
+    answers = iter([behind, {"rules_deployed": True, "other_specs": []}])
+    sync_store.sync(lambda: next(answers), lambda what, path: ran.append(Path(path).name), specs)
+    assert ran == ["silver-z_part.json", "silver-a_total.json"]

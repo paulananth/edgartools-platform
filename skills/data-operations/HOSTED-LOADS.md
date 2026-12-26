@@ -28,11 +28,9 @@ The checks: the loader's store is an instance of the Snowflake account the load 
 operator, so a worker file or logins secret naming a former account's instance stops the load); the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; no load runs and the loader has no load session (a session a load tagged `chain-<subpipeline>`; a status read with the same login is none); every duty file's login connects to its databases; the run's state file is this store's; the merge
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables; the merge rules of this commit are deployed and each silver table is held with this commit's spec (`COMMIT`). A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
-- **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
-  `bash infra/scripts/deploy-silver.sh ~/.config/bezalel/hosted/deployer.env` (it prints table names only; an unchanged spec prints
-  `unchanged`). Run it from a worktree synced with `uv sync --extra mdm --extra s3`.
-- **A load stops with `silver.<table> holds another spec`:** a changed silver spec (a column or a definition) is registered before the
-  load by the same `deploy-silver.sh ~/.config/bezalel/hosted/deployer.env`; a load creates and changes no table.
+- **`REFERENCE` fails (silver holds fewer tables than specs), or a load stops with `silver.<table> holds another spec`:**
+  [bring the store in step](#bring-the-store-in-step-with-the-commit), from a worktree synced with `uv sync --extra mdm --extra s3`;
+  a load creates and changes no table.
 - **`MIRRORED` fails with `missing:` tables:** the record lists tables the mirror lacks. Register their specs first (they must exist
   in `data`), then add them by [Add a table to the existing mirror](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror).
   A source that adds specs therefore ends with both steps before its hosted load.
@@ -42,7 +40,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 ## Bring the store in step with the commit
 
 The store, the loader image and the checkout are one commit. Before every hosted load, from a checkout of the newest `main`
-(it refuses any other): `.venv/bin/python skills/data-operations/scripts/sync_store.py`. It deploys the merge rules, registers
+(it refuses any other): `python <this skill>/scripts/sync_store.py --stores <the hosted stores folder>`. It deploys the merge rules, registers
 each silver spec the store holds differently, a definition's wording included, and checks again; it changes nothing when
 nothing is behind. A spec the store refuses stays behind and the command fails: that change needs its own plan, not a load.
 Check the store only through this command or the gate, which assemble the rules from the checkout first: an assembled copy
