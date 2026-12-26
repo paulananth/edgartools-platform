@@ -285,3 +285,13 @@ def test_an_identifier_keeps_its_zeros():
     assert not asking.same("0001234", 1234)
     assert asking.same("0001234", "0001234")
     assert asking.same("0.50", 0.5)  # a figure the store holds as text is still a figure
+
+
+@pytest.mark.parametrize("text", ["Based on available data, Ward A rose the most.", "The service is unavailable, please try later."])
+def test_no_declared_question_that_declines_passes_an_invented_name_or_a_failed_answer(text):
+    """The declared words of each are the data's own reason, never words any answer may hold."""
+    declared = [each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                for each in asking.declared_questions(path) if each.get("declines")]
+    assert declared
+    for each in declared:
+        assert asking.verdict(each, None, asking.answer_of(answered(None, sql="", text=text))) != "right", each["question"]
