@@ -182,6 +182,7 @@ the issue without being prompted"):
 | Decide a check's `on_fail`, or keep a fix, outside the table | The table in **decide** settles it under the standing rule approval, with its count; ask one question, with two or three examples, only where the table does not |
 | Write a check or fix the engine does not have | List it as new code, for a ticket (the plan does this for you) |
 | Trust a zero count | A planted record must make each check fire first |
+| Fix a data gap with no check that catches it again | Every fix writes its checks in the same change: each field the fix reads gets one, measured with the load's own check code (not a pattern of yours). A defect no test type can say is a ticket for the test type |
 | Drop or change an invalid row | Mark it; a fix needs evidence and a steward's approval, otherwise it "needs steward" |
 | Print a raw personal value | Examples and marked rows of a personal column are masked to their shape |
 | Write `quality` inside `source.yaml` | `quality.yaml` holds it; the loader refuses it in `source.yaml` |
@@ -317,7 +318,7 @@ or a planted record does not fire). Read the counts carefully:
 Pick each `on_fail` from the table below, with its count and examples.
 Where the table decides, record it under the operator's standing rule
 approval with those counts; ask one question only where it does not, or where a count disagrees
-with profiling's:
+with profiling's: Claude asks that `on_fail` or fix question through the built-in AskUserQuestion tool.
 
 | Problem | Check or fix |
 |---|---|

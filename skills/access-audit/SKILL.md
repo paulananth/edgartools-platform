@@ -161,7 +161,7 @@ NOT_TESTED or `-` control on a platform the change touches is named in the repor
 - A change that touches no platform's access (no role, login, grant, credential, connection or audited setting) records the
   gate as not applicable, with that reason, never as PASS.
 - An open FAIL with no acceptance stops the finalising: ask the operator one question, naming the finding, the decision and
-  your recommendation (`CLAUDE.md`, "Talking with the operator").
+  your recommendation (`CLAUDE.md`, "Talking with the operator"). Claude asks its question about an open FAIL through the built-in AskUserQuestion tool.
 - Passing the gate grants no approval, access change, activation or switch-on.
 
 ## Resume an audit

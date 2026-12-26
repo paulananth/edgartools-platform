@@ -253,16 +253,22 @@ def stated(word: str) -> dict:
     return {key: values[0] for key, values in classes(word).items()}
 
 
+def issuer_stock(cik: str) -> str:
+    from bezalel.mdm import adapters
+
+    return adapters.FORMATS["issuer_stock_id@1"]({"issuer_cik": cik})
+
+
 def test_each_identifier_carries_only_its_single_levels(tmp_path):
     records, refused = prepared_records(tmp_path, ("cusip",))
     found = {r["provenance"]["record_key"]: r.get("cross_references", {}) for r in records}
     assert found == {
-        EQUITY: {"composite_figi": "BBGZ0000VS14"},
+        EQUITY: {"composite_figi": "BBGZ0000VS14", "issuer_stock": issuer_stock("0000051143")},
         BOND: {},
         UNHELD: {},
         SOLE: {"composite_figi": "BBGZ0000VS23"},
         DOUBLE: {},
-        BROKEN: {"composite_figi": "BBGZ0000BK13"},
+        BROKEN: {"composite_figi": "BBGZ0000BK13", "issuer_stock": issuer_stock("0000051146")},
     }
     # A listed FIGI failing its check digit is left out; the answer stays (ticket 138).
     assert refused == {cusip: "not_found_by_openfigi" for cusip in (MISSING, *OTHERS)}
@@ -298,7 +304,7 @@ def test_an_isin_answer_carries_its_isin_and_every_listing_figi(tmp_path):
     assert {r["provenance"]["record_key"]: r["cross_references"] for r in records if r["provenance"]["record_key"] != TWICE} == {
         ISIN: {"composite_figi": "BBGZ0000VS50"},
         HOME: {"composite_figi": "BBGZ0000JP69"},
-        SHARED: {"composite_figi": "BBGZ0000VS14"}}
+        SHARED: {"composite_figi": "BBGZ0000VS14", "issuer_stock": issuer_stock("0000051143")}}
 
 
 def bound(database, source_code: str, key: str) -> str | None:
@@ -618,3 +624,17 @@ def test_an_answer_openfigi_did_not_find_attaches_to_the_security_holding_its_cu
     assert len(securities(database)) == 1  # nothing created for the answers OpenFIGI did not find
     assert bound(database, CODE, held["provenance"]["record_key"]) == bound(database, THIRTEENF, "held") is not None
     assert all(bound(database, CODE, r["provenance"]["record_key"]) is None for r in loose)  # no holder: they wait
+
+
+def test_only_a_common_stock_whose_issuer_is_known_states_the_id_of_its_issuers_stock(tmp_path):
+    """A Form 4 naming common stock finds it by this id (data-gaps 29)."""
+    from bezalel.mdm import adapters
+
+    records, _ = prepared_records(tmp_path)
+    seen = set()
+    for record in records:
+        kind = (record["fields"].get("security_type", {}).get("value") == "Common Stock",
+                any(link["type"] == "ISSUED_BY" for link in record.get("relationships", [])))
+        seen.add(kind)
+        assert ("issuer_stock" in record.get("cross_references", {})) is all(kind), kind
+    assert (True, True) in seen and len(seen) > 1, seen

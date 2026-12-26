@@ -45,6 +45,22 @@ other Security holds any of their symbols. Of the 1,470, the company has no othe
 307 and two or more for 113. Of the 307, 124 are a common stock where the filing's share title says common or
 ordinary (class letters not compared); the rest are a unit, warrant, fund or other type, or file no share title.
 
+## Why Form 4 made a second Security
+
+Operator, 2026-12-26: "fix the root cause". Read on the hosted store with the two read-only logins, 2026-12-26; nothing
+merged. 1,539 Securities are made from Form 4 records alone.
+
+- `form4-security-ticker` finds a Security by the filed symbol only. When none holds it,
+  `form4-security-issuer-symbol` creates one, without asking whether the issuer's stock already exists.
+- 121 of them have an issuer with exactly one other named Security, a common stock, and a filed title saying common or
+  ordinary. 15 of those are held out: a class letter differs or is stated on one side only. 106 are left.
+- Of the 106, the real stock holds another symbol in 71 (in 13, one symbol starts the other) and no symbol in 35 (in
+  34, OpenFIGI answered). Why the symbols differ is not checked.
+- 1,032 have an issuer with no other Security, where creating one is right; 69 have no Company for the CIK.
+
+So the symbol is not enough to find an issuer's stock, and no rule asks by issuer. Joining the pairs cleans up what
+exists; the next filing under another symbol makes the next duplicate.
+
 ## Checklist
 
 - [x] Count records with no name by entity type and source: the table and causes above, hosted store (2026-12-24 20:45 ET)
@@ -60,6 +76,30 @@ ordinary (class letters not compared); the rest are a unit, warrant, fund or oth
   test_a_form_4_security_is_named_by_its_company_and_symbol, failed first on
   `assert record["fields"].get("name_of_issuer", {}).get("value") == expected` (None); the symbol is as the record keys
   it (letters and digits); another source's name wins: test_another_sources_name_stands_over_the_form_4_name (2026-12-24 23:32 ET)
+- [x] Ruling on the cause (operator, 2026-12-26: "fix the root cause"; "Find the issuer's stock first"): a filing naming
+  common or ordinary stock, whose symbol no Security holds, joins the issuer's one common stock (2026-12-26 12:57 ET)
+- [x] Rule `form4-security-issuer-stock`, both readings stating `issuer_stock`:
+  test_a_filing_under_another_symbol_joins_the_issuers_one_common_stock and the three beside it,
+  test_only_a_common_stock_whose_issuer_is_known_states_the_id_of_its_issuers_stock, rule cases (2026-12-26 12:57 ET)
+- [x] `join` reads a single XML line: test_a_form_4_states_its_issuers_stock_only_where_a_line_names_common_or_ordinary,
+  refused `join_shape` before the fix (2026-12-26 12:57 ET)
+- [x] A later match rule sees an earlier rule's join in the same load:
+  test_a_filing_naming_no_common_stock_in_the_same_load_makes_no_second_security, failed `assert 2 == 1` before (2026-12-26 12:57 ET)
+- [x] What real titles state: 30,312 March 2026 filings, 19,724 name common or ordinary stock and no class; 3,980 more
+  name one only with a class or series and are left to the symbol (2026-12-26 13:14 ET)
+- [x] A line with no title no longer refuses a filing: test_a_line_with_no_title_never_refuses_the_filing, refused
+  `join_shape` before (review of #3074) (2026-12-26 13:14 ET)
+- [x] A title naming another instrument or a class states nothing (the rule does not guess): the warrant, preferred,
+  unit, depositary and class cases of the title test, which the first build matched (review of #3074) (2026-12-26 13:14 ET)
+- [x] Quality checks on the title (operator, 2026-12-26: "data quality rules must be written"): filled, and no filler word;
+  the writer's own checks on 86,149 lines flag 0 and 5 (2026-12-26 12:57 ET)
+- [ ] A check that finds a duplicate Security on every load (a Form 4 Security beside its issuer's one common stock): no
+  check type compares two golden records
+- [ ] A filing that names no plain common stock (10,588 of 30,312) still creates by symbol when no Security holds it
+- [ ] Two filings of one company under two symbols that OpenFIGI states no stock for still make two Securities
+- [x] A held symbol is joined first, so a symbol never gains a second holder (`form4-security-issuer-symbol-held`):
+  test_a_symbol_a_security_already_holds_never_gains_a_second_holder, failed `assert 3 == 1` before;
+  a find-only rule may list its own source as a holder (the policy check refused it) (2026-12-26 13:23 ET)
 - [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
 - [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load

@@ -33,7 +33,9 @@ def test_only_a_date_after_the_filing_is_flagged(spec, business, recorded, filed
 
 @pytest.mark.parametrize(("spec", "business", "recorded"), TABLES)
 def test_a_flagged_row_lands(spec, business, recorded):
-    rows = [{business: date(2026, 3, 1), recorded: "20260302"}, {business: date(2026, 3, 3), recorded: "20260302"}]
+    # A title, which a Form 4 line's own checks ask for, so only the date is at fault.
+    rows = [{business: date(2026, 3, 1), recorded: "20260302", "security_title": "Common Stock"},
+            {business: date(2026, 3, 3), recorded: "20260302", "security_title": "Common Stock"}]
     kept, report = checks.run(spec_file(FINANCE / spec, None), rows)
     assert len(kept) == 2 and report["rows_flagged"] == 1
     assert report["checks"][date_rule(spec, business, recorded)["id"]]["rows_failed"] == 1

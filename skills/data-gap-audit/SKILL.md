@@ -73,7 +73,7 @@ Search the issue tracker for the table, the source and the cause before writing:
 1. **What is missing**, in business words, with the count, the total, the store and the time it was read.
 2. **The question asked**, and whether AutoOntology agreed.
 3. **The cause** with its proof, or the hypothesis and its check: never captured, a loader fault, a rule, or the source's own error.
-4. **A checklist:** the fix, what needs the operator's word, and the same question giving the expected count.
+4. **A checklist:** the fix, the [quality check](../data-quality/SKILL.md#hard-stops) that catches it on every load, what needs the operator's word, and the same question giving the expected count.
 
 Counts only, never a value from the data. Report the tickets in order of what a business answer loses.
 

@@ -32,7 +32,7 @@ approval record; it asks nothing new.
 
 An approval covers only the scope, digest and target shown with it. Ask one
 specific question only when two readings change what is dropped, removed or
-started.
+started. Claude asks that question through the built-in AskUserQuestion tool; the approval to drop stays the operator's own typed words.
 
 ## Reading the request
 

@@ -95,7 +95,7 @@ dataset_contracts:
                   matching:
                     object:
                       fields: {}
-        version: sec-ownership-security-2026-12-24.company-symbol
+        version: sec-ownership-security-2026-12-26.issuer-stock
         retain_deferred: true
         source_record_provenance: true
         kind: security
@@ -108,9 +108,11 @@ dataset_contracts:
         cross_references:
           ticker: symbol
           issuer_symbol_id: .
+          issuer_stock: stock_of
         cross_reference_formats:
           ticker: ticker
           issuer_symbol_id: issuer_symbol_id@1
+          issuer_stock: issuer_stock_id@1
   sec.ownership.reporting_owner.v1:
     contract:
       provider: SEC

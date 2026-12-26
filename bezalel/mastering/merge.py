@@ -636,7 +636,7 @@ def _match_exact_names(store, settings: Settings, records, bound: dict, counts: 
         holders = {*rule["holder_sources"], *([rule["source"]] if mints else [])}
         holding, waiting, created = defaultdict(set), {}, {}
         for value, subject, source, entity in members:
-            entity = entity or bound.get(subject)
+            entity = entity or bound.get(subject) or named.get(subject)  # an earlier rule's join, in this batch
             if entity and source in holders:
                 holding[value].add(entity)
             elif not entity and source == rule["source"] and subject not in named:

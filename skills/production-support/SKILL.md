@@ -112,7 +112,7 @@ failed hosted load. Its reading is read-only, through three logins:
   whys), fix it (a branch, a test, a merge) and run `infra/load-pipeline/load-when-free.sh` in the background: it waits
   for the running load to end and for the fix's image, then loads every subpipeline's new files and finishes, which takes
   in what was given up. After a forced load, give it `--force` and the subpipelines left. A cause that only the operator
-  can remove (a permission, credentials, a provider request) is the one question to ask.
+  can remove (a permission, credentials, a provider request) is the one question to ask. Claude asks it through the built-in AskUserQuestion tool; a password or key is never asked for.
   **A fix to the rules needs the failed run closed first:** a load finishes a run left open under the rules it was
   submitted with, so the fix is never read. Read `bezalel bookkeeping status <run-id>`; a run that holds no completed
   item, delivery or lease is closed with `bezalel bookkeeping abandon <run-id> --message "<why>"`, and its documents load
