@@ -5,7 +5,7 @@ source extracts (each file's month end in their context), combine.yaml,
 mdm.prepare (filings and custodians, dated by `published`; a custodian one
 record, restated by each file), the two Dataset Contracts, then the Merge Stage with the Form ADV
 matching rules switched on in a copy of the policy. A custodian named by its
-BD number or by its LEI is linked; one named only by name is linked once its name makes its Company; a custodian
+BD number or by its LEI is linked; one named only by name stays unlinked, since a name is not an identifier; a custodian
 named again in a later month keeps one link, its start at the first month and
 its `last_seen` at the later one. Invented values only.
 """
@@ -145,10 +145,10 @@ def test_an_adviser_links_to_its_custodians_across_months(database, tmp_path):
         masters.seed(database.application, records)
     links = masters.links(database.application, of_type="CUSTODIAN")
     named = {name: entity for entity, name in masters.names(database.application).items()}
-    assert len(links) == 3  # BD, LEI and the custodian named only by name, whose legal form makes its Company (2026-11-09)
+    assert len(links) == 2  # BD and LEI; the custodian named only by name has no Company to link to
     by_target = {l["target_id"]: l for l in links}
     bd_link, lei_link = by_target[named["EXAMPLE CLEARING LLC"]], by_target[named["EXAMPLE BANK NA"]]
-    assert named["EXAMPLE TRUST CO"] in by_target  # named only by name, it still links once its Company exists
+    assert "EXAMPLE TRUST CO" not in named  # a name alone makes no Company
     assert {l["source_id"] for l in links} == {named["EXAMPLE ADVISERS LLC"]}
     assert [(p["valid_from"], p["valid_from_basis"]) for p in bd_link["periods"]] == [(MAY, "observed")]
     assert bd_link["last_seen"] == JUNE

@@ -3,14 +3,30 @@ decision (the rule and its version, the policy, the source record used and the g
 by an exact name, a merge, a steward's resolution. A join by an identifier is no judgement and writes none (operator,
 2026-11-10); the record's `bound_id` and the golden record's winners explain it."""
 
+import copy
 import json
 
 from bezalel.mastering import merge
 from bezalel.mdm import adapters
 from bezalel.mdm.evidence import assertion
-from tests.storage_adapters.test_mastering import SEC, SECURITY, joined, live, opened
+from tests.storage_adapters.test_mastering import AS_OF, POLICY, SEC, joined, live, opened
 
 FORM4 = "sec.ownership.security.v2"
+# The real policy creates nothing by a name; the decision of such a creation is shown under an invented rule.
+NAMED = {"rule_id": "invented-issuer-symbol", "version": "1", "family": "exact_name_binding", "source": FORM4,
+         "holder_sources": [], "applies_to_verdict": "security", "emits": ["bind"], "key": "issuer_symbol_id@1",
+         "cross_reference": "issuer_symbol_id", "on_no_match": "mint", "on_several": "review"}
+
+
+def naming_settings() -> merge.Settings:
+    policy = copy.deepcopy(POLICY)
+    policy["kinds"]["security"]["rules"].append(NAMED)
+    policy["automatic_rules"].append({"kind": "security", "family": NAMED["family"], "rule_id": NAMED["rule_id"],
+                                      "rule_version": NAMED["version"], "verdict": "bind"})
+    return merge.Settings(policy, "invented-digest", "security", AS_OF)
+
+
+SECURITY = naming_settings()
 
 
 def binds(db):
@@ -43,7 +59,7 @@ def test_a_creation_by_a_name_rule_is_recorded_and_a_replay_writes_nothing_twice
         (golden_id, _), = live(db).items()
         made = binds(db)
         assert {d["subject"] for d in made} == {first["subject"], second["subject"]}
-        assert {d["rule_id"] for d in made} == {"form4-security-issuer-symbol"} and {d["entity_id"] for d in made} == {golden_id}
+        assert {d["rule_id"] for d in made} == {NAMED["rule_id"]} and {d["entity_id"] for d in made} == {golden_id}
         merge.merge_file(db, SECURITY, [first, second], again=True)
         assert len(binds(db)) == 2
 

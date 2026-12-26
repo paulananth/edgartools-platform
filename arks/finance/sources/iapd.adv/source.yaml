@@ -142,7 +142,7 @@ dataset_contracts:
         # The adviser's custodians (ticket 75; combine.yaml joins the filing's
         # `custodians`): each names the custodians contract's record of it in
         # the same monthly file, so the link waits until that record is
-        # mastered (a custodian named only by name waits for a name rule). The
+        # mastered (a custodian named only by name waits). The
         # filing states no date of its own: MDM starts the link at the first
         # monthly file that names it and moves its `last_seen` with each later
         # one, which answers "did the adviser change its custodian".
@@ -240,7 +240,7 @@ dataset_contracts:
         # with no BD number (`custodian_lei`, custody-csv.yaml); every reported
         # LEI is kept for lookup (`adv_lei`). 5.K(3)(f) is "LEI or other":
         # only an LEI-shaped value is read as an LEI. A custodian with neither
-        # keeps a name id, lookup only, and waits for a proven name rule.
+        # keeps a name id, lookup only, and waits.
         identifiers:
           bd_number: bd_number
           lei: custodian_lei

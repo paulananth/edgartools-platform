@@ -102,56 +102,6 @@ company:
     - primitive: identifier_cardinality@1
       args:
         namespace: bd_number
-# A custodian named only by its name (Form ADV 5.K(3), no BD number or LEI; 274 of the 494 custodian
-# records in June 2026) joins the one Company that other sources' records hold under the same name
-# id (the name folded by `name_id@1`), exact name only (operator, 2026-11-04: "Master the name
-# against company then attach", then "Agreed"). It finds and never creates: no holder leaves it
-# waiting, several holders send it to review. A bank and its holding company have different names, so
-# they stay apart.
-  - rule_id: iapd-adv-custodian-name
-  # Version "filings v2": the holders' Form ADV filings are read under iapd.adv.filings.v2.
-    version: 2026-11-08.filings-v2
-    family: exact_name_binding
-    source: iapd.adv.custodians.v1
-    holder_sources:
-    - sec.company.v1
-    - gleif.level1.v1
-    - iapd.adv.filings.v2
-    applies_to_verdict: company
-    emits:
-    - bind
-    key: name_id@1
-    on_no_match: wait
-    on_several: review
-# A custodian named only by its name that no other source's Company holds (operator, 2026-11-09: "master using name
-# and company type", then "Name plus place"): a name that ends in a legal form creates one Company for that name,
-# which the custodian's later records join; a name with no legal form creates one Company per place (name, city, state
-# and country). The rule above runs first, so an existing Company of the same name is joined, never doubled. Both rules
-# only act on the custodian's own records.
-  - rule_id: iapd-adv-custodian-name-form
-    version: 2026-11-09.1
-    family: exact_name_binding
-    source: iapd.adv.custodians.v1
-    holder_sources: []
-    applies_to_verdict: company
-    emits:
-    - bind
-    key: name_id@1
-    cross_reference: name_form_id
-    on_no_match: mint
-    on_several: review
-  - rule_id: iapd-adv-custodian-name-place
-    version: 2026-11-09.1
-    family: exact_name_binding
-    source: iapd.adv.custodians.v1
-    holder_sources: []
-    applies_to_verdict: company
-    emits:
-    - bind
-    key: name_place_id@1
-    cross_reference: name_place_id
-    on_no_match: mint
-    on_several: review
 # A GLEIF record joins the one Company that holds its LEI, or creates it when none does
 # (operator, 2026-11-16: "I am reversing 2026-10-16 rule that GLEIF only joins, never creates. GLEIF can
 # create company no new code only config"; "every eligible GLEIF entity now"). It rests on the LEI
@@ -177,16 +127,4 @@ company:
   - family: binding
     rule_id: iapd-adv-custodian-bd
     rule_version: 2026-10-09.1
-    verdict: bind
-  - family: exact_name_binding
-    rule_id: iapd-adv-custodian-name
-    rule_version: 2026-11-08.filings-v2
-    verdict: bind
-  - family: exact_name_binding
-    rule_id: iapd-adv-custodian-name-form
-    rule_version: 2026-11-09.1
-    verdict: bind
-  - family: exact_name_binding
-    rule_id: iapd-adv-custodian-name-place
-    rule_version: 2026-11-09.1
     verdict: bind

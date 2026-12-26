@@ -12,8 +12,7 @@ list. Nothing here has been run.
 
 - [ ] The loader image built from a `main` commit that holds every merged fix (#3060, #3061, this list's change): a load runs only in
    that image (`infra/load-pipeline/load.sh`, on this Mac: "use mac"), and `image-status.sh` says which commit it has. The
-   engine's `contains` test and its `join` of a single XML line (ticket 29) must be in it, and the merge rules it
-   registers must hold `form4-security-issuer-stock`.
+   engine's `contains` test and its `join` of a single XML line (ticket 29) must be in it.
 - [ ] Publish `financial-line-items` version 2 to the hosted RDM (`reload_rdm.py`, ticket 37).
 - [ ] Then register the silver specs that changed (tickets 29, 34, 37), as the silver owner.
 - [ ] The Form ADV publication date is a date in 20 specs (ticket 35), and a held table whose spec differs refuses every load.
@@ -39,8 +38,7 @@ list. Nothing here has been run.
 | 3 | `company-facts-part-8` | normal | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (one full bundle ran 21 to 35 files a minute, 12-17) |
 | 4 | `ownership-silver-part-1` to `-4` | normal | 06 | Positions and transactions of filings already mastered; only new files are read | under 1 hour: last night's same-size mastering part |
 | 5 | `prospectus` | normal | 09, 21 | Nine prospectus quarters, 7,636 filings | not measured: time the first bundles |
-| 6a | `openfigi-answers`, `openfigi-tickers`, `openfigi-registration-tickers` | forced, before 6 | 29 | Each common stock states its issuer, so a Form 4 finds it | not measured: time the first bundles |
-| 6 | `ownership-symbols-part-1` to `-4` | forced, after 6a | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
+| 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
 | 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not measured: time the first bundles |
 | 8 | `gleif-parent-exceptions` | normal | 20 | Why an entity reports no parent: one file, 6,576,354 reason rows and 3,016 reference rows | not measured: watch the first pieces |
 
@@ -59,7 +57,6 @@ the gap audit for companies held twice.
 - [ ] 3 `company-facts-part-8`
 - [ ] 4 `ownership-silver-part-1` to `-4`
 - [ ] 5 `prospectus`
-- [ ] 6a `openfigi-answers`, `openfigi-tickers`, `openfigi-registration-tickers`, forced
 - [ ] 6 `ownership-symbols-part-1` to `-4`, forced
 - [ ] 7 `ncen-class`, forced
 - [ ] 8 `gleif-parent-exceptions`
@@ -78,7 +75,7 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 ## Not on the list: the fix is not ready
 
 - Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
-- Ticket 29, joining the Securities a Form 4 made twice: a steward's join, not a load, run before rows 6a and 6; until
+- Ticket 29, joining the Securities a Form 4 made twice: a steward's join, not a load, run before row 6; until
   then a filing under a duplicate's symbol keeps joining the duplicate.
 - Ticket 36, the JSON columns of the master store: the table design comes first.
 

@@ -50,8 +50,7 @@ read:
         city: {text: {path: "5K(3)(c) City", path_mode: literal, null_if: [""]}}
         state: {text: {path: "5K(3)(c) State", path_mode: literal, null_if: [""]}}
         country: {text: {path: "5K(3)(c) Country", path_mode: literal, null_if: [""]}}
-        # The name and its place, for the key of the rule that creates a Company by name and place
-        # (operator, 2026-11-09: "Name plus place"): `name_place_id@1` folds them into one id.
+        # The name and its place, related data: `name_place_id@1` folds them into one id, lookup only.
         name_place:
           object:
             fields:
