@@ -365,6 +365,7 @@ build:
         and:
         - {not: {is_null: f.period_start}}
         - {between: [{add: [{days_between: [f.period_start, f.period_end]}, 1]}, annual_least_days, annual_most_days]}
+        - {le: [f.period_end, f.filed]}  # a period that had not ended when filed is no period yet
       distinct: true
       columns:
       - company_key: f.company_key

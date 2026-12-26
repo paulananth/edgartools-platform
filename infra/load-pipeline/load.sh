@@ -10,7 +10,7 @@
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
-# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults; CAPTURES is required.
+# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults; CAPTURES, a folder, is required.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 prerequisites=false finish=false force=false
@@ -21,6 +21,9 @@ done
 [ "$force" = false ] || [ "$prerequisites" = false ] || { echo "--force makes a publication again: a prerequisite check has none to make" >&2; exit 2; }
 [ "$prerequisites" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no prerequisite check" >&2; exit 2; }
 if [ "$#" -eq 0 ] && [ "$prerequisites" = false ]; then finish=true; fi  # a load of every lane ends with the finish
+case "${CAPTURES:-}" in  # mounted into the worker, which holds no AWS login
+  s3://*) echo "a load on this machine reads a folder; a load on AWS reads s3:// (state-machine.asl.json)" >&2; exit 64 ;;  # 64: load-when-free.sh waits on 2 only
+esac
 
 commit="$(git ls-remote https://github.com/paulananth/edgartools-platform.git refs/heads/main | cut -f1)"
 image="ghcr.io/paulananth/edgartools-platform:loader-sha-${commit}"
@@ -30,7 +33,7 @@ docker pull -q "$image" >/dev/null || {
 export COMMIT="$commit"
 . "$here/../scripts/config-home.sh"
 export STORES="${STORES:-$CONFIG_HOME/hosted}"
-export CAPTURES="${CAPTURES:?name the captures place the load reads: a folder or s3://bucket/prefix}"
+export CAPTURES="${CAPTURES:?name the captures folder the load reads}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
 export LOAD_LIMITS="${LOAD_LIMITS:-$LOGS/limits.json}"  # the limits the load follows; `load_limits.py` sets them here with no AWS login
