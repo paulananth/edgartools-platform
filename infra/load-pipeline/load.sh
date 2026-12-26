@@ -21,6 +21,9 @@ done
 [ "$force" = false ] || [ "$prerequisites" = false ] || { echo "--force makes a publication again: a prerequisite check has none to make" >&2; exit 2; }
 [ "$prerequisites" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no prerequisite check" >&2; exit 2; }
 if [ "$#" -eq 0 ] && [ "$prerequisites" = false ]; then finish=true; fi  # a load of every lane ends with the finish
+case "${CAPTURES:-}" in  # mounted into the worker, which holds no AWS login
+  s3://*) echo "a load on this machine reads a folder; a load on AWS reads s3:// (state-machine.asl.json)" >&2; exit 2 ;;
+esac
 
 commit="$(git ls-remote https://github.com/paulananth/edgartools-platform.git refs/heads/main | cut -f1)"
 image="ghcr.io/paulananth/edgartools-platform:loader-sha-${commit}"

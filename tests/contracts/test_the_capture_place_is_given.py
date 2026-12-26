@@ -59,3 +59,10 @@ def test_a_bucket_named_with_spaces_around_it_is_refused(place):
     import capture_folders
     with pytest.raises(ValueError, match="spaces around"):
         capture_folders.located(place)
+
+
+def test_a_load_on_this_machine_given_a_bucket_stops_saying_it_reads_a_folder():
+    """This pipeline mounts its captures and holds no AWS login; a bucket is read by the load on AWS."""
+    stopped = subprocess.run(["bash", "infra/load-pipeline/load.sh"], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                             env={**os.environ, "CAPTURES": "s3://invented-bucket/captures", "PATH": "/usr/bin:/bin"})
+    assert stopped.returncode == 2 and "reads a folder" in stopped.stderr
