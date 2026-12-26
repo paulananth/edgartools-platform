@@ -26,7 +26,7 @@ Security keyed by the value alone and one keyed by a CUSIP can both hold it. Joi
   `test_an_isin_its_holder_stops_stating_goes_to_the_record_that_states_it`,
   `test_an_isin_refused_to_two_securities_reaches_one_once_its_holder_stops_stating_it`. A freed ISIN reaches the other
   Security at that Security's next record, not before (2026-12-26 15:47 ET)
-- [ ] The 21 hosted pairs: each newer Security loses the ISIN at its next N-PORT record; the forced load is on ticket 43
+- [ ] The 21 hosted pairs: each newer Security loses the ISIN at its next N-PORT record; the forced load is row 9 of ticket 43
 - [ ] LoanX and SEDOL: a both-orders case, the maturity dates of the two sides counted, then the operator's ruling on
   whether a Security known only by one joins the single CUSIP or ISIN Security that states it
 - [ ] The CRD number on two Companies traced
