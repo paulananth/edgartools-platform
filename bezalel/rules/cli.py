@@ -1,6 +1,8 @@
 """The rules commands: check the files, register them in MDM, submit a run."""
 from __future__ import annotations
 
+from collections import Counter
+
 import json
 import os
 import re
@@ -259,23 +261,51 @@ def _bookkeeping_quality(run_id: str) -> dict:
 
 
 def _quality_audit(args) -> int:
-    """The end-of-load data quality audit: it reads what the runs kept and counts the filled values, and runs no check."""
+    """The end-of-load data quality audit: it reads what the runs kept and counts the filled values, and runs no check.
+    A run or a table that cannot be read is said, and the rest is reported."""
     from bezalel import quality_audit
+    from bezalel.bookkeeping.clean.cli import configured_bookkeeping
+    from bezalel.bookkeeping.clean.quality import aggregate, kept
     from bezalel.database_connections import store_engine
     from bezalel.silver_writer import database
 
+    summaries, landed, derived, unread = [], set(), set(), Counter()
     try:
-        audit = quality_audit.by_dimension([_bookkeeping_quality(run) for run in args.bookkeeping_run])
-        engine = store_engine("silver")
-        try:
-            filled = database.filled(engine, audit)
-        finally:
-            engine.dispose()
+        bookkeeping = configured_bookkeeping()
     except Exception as error:  # a driver's message quotes the address, password included
         print(f"quality audit: {type(error).__name__}", file=sys.stderr)
         return 1
-    print("\n".join(quality_audit.lines(audit, filled)))
-    return 0
+    try:
+        for run in args.bookkeeping_run:
+            try:
+                summary = kept(bookkeeping, run) or aggregate(bookkeeping, run)
+                quality_audit.by_dimension([summary])  # a check of an unknown type refuses this run alone
+                for step in bookkeeping._frozen(run, block=False)[1]["steps"]:
+                    name = ((step.get("input") or {}).get("keys") or {}).get("silver")
+                    if name and step["operation"] in ("silver.land", "silver.derive"):
+                        (derived if step["operation"] == "silver.derive" else landed).add(name)
+                summaries.append(summary)
+            except Exception as error:  # noqa: BLE001  one run never loses the report
+                unread[type(error).__name__] += 1
+    finally:
+        bookkeeping.close()
+    audit = quality_audit.by_dimension(summaries, landed | derived)
+    print(f"{len(summaries)} of {len(args.bookkeeping_run)} runs read; "
+          f"{sum(not s.get('results') for s in summaries)} kept no check result; "
+          f"{sum(s.get('units_unknown', 0) for s in summaries)} units with no evidence"
+          + "".join(f"; {count} runs unreadable ({kind})" for kind, count in sorted(unread.items())))
+    print("\n".join(quality_audit.lines(audit, derived - landed)), flush=True)  # before the counts, which take longer
+    try:
+        engine = store_engine("silver")
+        try:
+            for name, counted in database.filled(engine, audit):
+                print(quality_audit.filled_line(name, counted), flush=True)
+        finally:
+            engine.dispose()
+    except Exception as error:  # noqa: BLE001
+        print(f"quality audit: {type(error).__name__}", file=sys.stderr)
+        return 1
+    return 1 if unread else 0
 
 
 def _bookkeeping_status(run_id: str) -> dict:

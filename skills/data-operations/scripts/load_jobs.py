@@ -2730,17 +2730,42 @@ def derive_workers(beside: int = 0) -> int:
     return 1 if free is None else max(1, min(int(free / DERIVE_WORKER_GB) - beside, os.cpu_count() or 1))
 
 
+def load_runs(state: Path) -> dict[str, list[str]]:
+    """{subpipeline: every Bookkeeping run this load completed for it}, for each subpipeline it started: the runs its
+    logs name, those of attempts that stopped or were moved included. A log last written before the load began belongs
+    to an earlier load of the same label."""
+    lines = state.read_text().splitlines() if state.exists() else []
+    start, _ = this_load(lines)
+    if start < 0:
+        return {}
+    now = datetime.now(ZoneInfo("America/New_York"))
+    began = datetime.strptime(f"{now.year}-{lines[start][:14]}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=now.tzinfo)
+    if began > now:  # a load begun last year: a state line names no year
+        began = began.replace(year=now.year - 1)
+    found = {}
+    for line in lines[start + 1:]:
+        if started := re.search(r" ET (\S+) attempt \d+ start", line):
+            name = started.group(1)
+            log = LOGS / f"chain-{RUN}-{name}.log"
+            found[name] = list(dict.fromkeys(
+                run_id for path in sorted([log, *log.parent.glob(log.name + ".attempt-*")])
+                if path.exists() and not path.name.endswith(".errors") and path.stat().st_mtime >= began.timestamp()
+                for run_id in re.findall(r"^\s+run ([0-9a-f-]{36}) complete", path.read_text(), re.M)))
+    return found
+
+
 def quality_audit(env: dict, state: Path) -> int:
-    """What the finished subpipelines' quality checks and the loaded silver tables say, by data quality dimension
+    """What this load's quality checks and the loaded silver tables say, by data quality dimension
     (`rules quality-audit`), in chain-<RUN>-quality.log. It reads only, and never fails the load."""
-    done = done_subpipelines(state)
     try:
-        runs = sorted({found for subpipeline in load_jobs() if subpipeline["name"] in done
-                       and (found := run_to_publish(subpipeline))})
+        found = load_runs(state)
+        if none := sorted(name for name, runs in found.items() if not runs):
+            note(f"quality audit: no run found for {', '.join(none)}", state)
+        runs = sorted({run_id for each in found.values() for run_id in each})
         if not runs:
-            note("quality audit: no finished run to read", state)
+            note("quality audit: no run to read", state)
             return 0
-        code = run(["rules", "quality-audit", *(part for found in runs for part in ("--bookkeeping-run", found))], env,
+        code = run(["rules", "quality-audit", *(part for run_id in runs for part in ("--bookkeeping-run", run_id))], env,
                    LOGS / f"chain-{RUN}-quality.log")
     except Exception as error:  # noqa: BLE001  the audit describes a load and never decides it
         code = 1

@@ -454,8 +454,10 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
 - **A check's dimension is its test type's** (completeness, validity, consistency, uniqueness, timeliness, or accuracy),
   declared once with the type in the engine, never on a rule; the `why` still names it for the reader. Accuracy requires a
   declared authoritative reference or governed cross-source comparison; no test type measures it, so it reads "not
-  measured". Every load ends with the audit by dimension (`bezalel rules quality-audit --bookkeeping-run <id>`): checks
-  failed per table and dimension, the filled share of each silver table's columns, and "not measured" where no check ran.
+  measured". A load's finish runs the audit by dimension (`bezalel rules quality-audit --bookkeeping-run <id>`) over
+  every run of the load: row checks failed per table and dimension, "not measured" where no result was kept, "results not
+  kept" for a table built after its rows land, and the filled share of each silver table's columns, each table counted
+  within a time limit.
   Read it after a load, and write the missing check for a "not measured" that matters ([WORTH.md](WORTH.md)).
 - **Start with the checks that run today**, measure each on the delivery, and
   list the others as the work for a new test type.
