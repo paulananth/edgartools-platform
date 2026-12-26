@@ -805,7 +805,8 @@ subpipelines:
   priority: 1
   source: sec.thirteenf.filings
   target: silver
-  minutes: 60
+  # A bulk file of filing lists is about 180 bundles.
+  minutes: 240
   attempts: 3
   # The source's folders in eight parts of about the same documents, two workers each, and they run together: each is `concurrent: true`, since two parts loading at once leave the silver tables
   # as the same two in turn, and their capture runs differ (one for each dated folder). Each keeps the capture

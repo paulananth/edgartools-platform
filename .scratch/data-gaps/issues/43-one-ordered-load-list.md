@@ -10,19 +10,19 @@ list. Nothing here has been run.
 
 ## Before the first load
 
-1. The loader image built from a `main` commit that holds every merged fix (#3060, #3061, this list's change): a load runs only in
+- [ ] The loader image built from a `main` commit that holds every merged fix (#3060, #3061, this list's change): a load runs only in
    that image (`infra/load-pipeline/load.sh`, on this Mac: "use mac"), and `image-status.sh` says which commit it has. The
    engine's `contains` test (ticket 29) must be in it.
-2. Publish `financial-line-items` version 2 to the hosted RDM (`reload_rdm.py`, ticket 37).
-3. Then register the silver specs that changed (tickets 34, 35, 37), as the silver owner.
+- [ ] Publish `financial-line-items` version 2 to the hosted RDM (`reload_rdm.py`, ticket 37).
+- [ ] Then register the silver specs that changed (tickets 34, 35, 37), as the silver owner.
 
 ## The loads, in order
 
 | # | Subpipeline | How | Tickets | What it brings | Size and time (a forecast, from the logs named) |
 |---|---|---|---|---|---|
 | 1 | `company-named` | normal | 03, 05 | Company records of the bulk filing lists (`sec.submissions.company/named-*`) | 93,331 filers since 2026-07-01, individuals included, in 183 bundles; about 30 minutes (`company`, 86,910 files in 25, 12-17) |
-| 2 | `filing`, `ipo`, `13f-filings`, `person` | normal, after 1 | 03 | Their filing lists | side by side, under 4 hours: at 12-17, about 86K files took `person` 50 minutes, `ipo` 3 hours, `filing` 3 hours 46 with fewer bundles than its 4 now |
-| 3 | `company-facts-part-8` | normal, after 1 | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (full bundles ran 21 to 35 files a minute, 12-17) |
+| 2 | `filing`, `ipo`, `13f-filings`, `person` | normal | 03 | Their filing lists | side by side, each under 4 hours. At 12-17, about 86K files took `person` 50 minutes, `ipo` 1 hour and `filing` 3 hours 46 with fewer bundles than its 4 now; `13f-filings` about 4 hours at one worker and about 2 with its limit of 8 |
+| 3 | `company-facts-part-8` | normal | 04, 05, 37 | 21,115 companies' facts in 42 bundles; about 13,600 to read, since 7,524 files are byte-identical to ones already held | 1 to 2 hours at 8 bundles at once (one full bundle ran 21 to 35 files a minute, 12-17) |
 | 4 | `ownership-silver-part-1` to `-4` | normal | 06 | Positions and transactions of filings already mastered; only new files are read | under 1 hour: last night's same-size mastering part |
 | 5 | `prospectus` | normal | 09, 21 | Nine prospectus quarters, 7,636 filings | not measured: time the first bundles |
 | 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
@@ -33,6 +33,18 @@ rebuild took 2 to 3 hours (12-23, 12-26). Then: the views applied to AutoOntolog
 
 Stop a step that will not finish inside 4 hours, and split it.
 
+Run these by name. `company` also reads the `named` captures and is not on the list: `company-named` covers them.
+A company first mastered by step 1 has not been paired with the GLEIF and Form ADV records already loaded: after the loads, ask
+the gap audit for companies held twice.
+
+- [ ] 1 `company-named`
+- [ ] 2 `filing`, `ipo`, `13f-filings`, `person`
+- [ ] 3 `company-facts-part-8`
+- [ ] 4 `ownership-silver-part-1` to `-4`
+- [ ] 5 `prospectus`
+- [ ] 6 `ownership-symbols-part-1` to `-4`, forced
+- [ ] 7 `ncen-class`, forced
+
 ## Already loaded, not to be run again
 
 Read from the load logs and counted on the hosted store, 2026-12-26.
@@ -41,6 +53,7 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
   #3058, which ranks the periods in order; each fund report delivery is one bundle, so #3060 changes nothing for them.
 - The six older fund report quarters (ticket 08): eight quarters of reports are in the store. Ticket 08's count of funds
   holding a value from an older quarter is not made: the reader login sees no value's quarter. The order rests on the build.
+- The insider filing lists of the recaptured days (ticket 06): `insider-filing-part-4`, this morning.
 - The GLEIF parent links (ticket 07): 122,415 direct, 263,284 ultimate.
 
 ## Not on the list: the fix is not ready
@@ -54,11 +67,13 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 ## Waits for the operator's permission (a SEC request)
 
 - The 2025 Q3 prospectuses the SEC did not answer for (ticket 21).
+- 24 December: its company filings and facts (tickets 03, 04). The SEC refused that day's form index (403, ticket 06), so
+  whether anything was filed is not known. Facts filed on the 23rd after 17:31 ET are not in the bulk file either.
 
-The daily company filings of 22 and 23 December need no request: the bulk file holds them (4,208 and 5,138 filings dated those
-days, counted in `named-20261224`), and none dated the 24th, a day with no SEC form index (ticket 06).
+The daily company filings of 22 and 23 December need no request: the bulk file holds their filing lists (4,208 and 5,138
+filings dated those days, counted in `named-20261224`).
 
 ## Checklist
 
-- [ ] Each load above run and counted against its ticket (on the operator's word to load)
+- [ ] Each load above counted against its ticket (on the operator's word to load)
 - [ ] Learning → skill
