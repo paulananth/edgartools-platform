@@ -97,7 +97,10 @@ LINES = [
     *[row for key in EDGES.values() for row in year(key, 2025, revenue=100, gross_profit=40)],
 ]
 FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
-         fact(TWO_ENDS, "Revenues", 120, "2023-12-31", "2023-01-01")]
+         fact(TWO_ENDS, "Revenues", 120, "2023-12-31", "2023-01-01"),
+         # A year end that passed, and a year still to come when it was filed: the second is no annual period.
+         fact(GAP, "Revenues", 90, "2022-06-30", "2021-07-01"),
+         fact(GAP, "Revenues", 95, "2022-12-31", "2022-01-01") | {"filed": "2022-03-01", "accession_number": "0000000001-22-000001"}]
 
 
 @pytest.fixture

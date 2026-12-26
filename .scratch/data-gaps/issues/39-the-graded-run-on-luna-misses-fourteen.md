@@ -1,6 +1,6 @@
 # The graded run on gpt-6-luna misses fourteen of 214 questions
 
-Status: open
+Status: resolved
 
 Full run, gpt-6-luna at high effort, 2026-12-25: 200 of 214 right (first 114: 112; new 100: 88).
 
@@ -22,4 +22,4 @@ Question numbers count from 0 in the run's answer file.
 - [x] One full run reported: 204 of 214 (first 114: 111; new 100: 93), up from 200; 1 of the 10 misses is no answer (2026-12-25 02:19 ET)
 - [x] Review findings fixed: a misplaced join instruction, two rules stated twice, and the one-row rule against "counts in each" (2026-12-25 02:19 ET)
 - [ ] ~~99% reached~~ deferred to data-gaps 40: repeated filings are still counted by hand in each query
-- [ ] `Learning → skill`
+- [x] `Learning → skill`: answer-accuracy holds its causes: a rule missing, two rules colliding, a stated rule not followed, a question that does not settle what it demands (2026-12-25 21:57 ET)
