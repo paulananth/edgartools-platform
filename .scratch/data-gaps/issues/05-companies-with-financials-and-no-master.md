@@ -36,7 +36,9 @@ They can be captured from the bulk file with no SEC request.
 - [x] The companies with an unknown statement format compared with those without a master: 3,658 of 3,659 are the same (2026-12-20 14:50 ET)
 - [ ] The 71 captured ones: their stored reason read and carried into the company masters' reload, the rule side of this gap
 - [x] Traced: the missing companies matched against every captured filing list and the bulk file (2026-12-26 18:08 ET)
-- [ ] The 3,500 captured from the bulk file as a folder a company load reads, and added to the load list
+- [x] Captured from the bulk file, no request sent: `sec.submissions.company/named-20261224-2`, 3,530 companies, 0 with no
+  file: every company with line items or facts, no Company, not held back and not in `named-20261224` (30 of them have facts
+  and no line items). On [the load list](43-one-ordered-load-list.md) (2026-12-26 18:20 ET)
 - [ ] Loaded; the six failing Gold link tests on company facts pass
 - [ ] Measures with an unknown statement format counted again
 - [ ] Learning → skill
