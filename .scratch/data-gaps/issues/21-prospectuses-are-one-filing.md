@@ -17,7 +17,7 @@ and no provider request is sent without permission.
 - [x] Scope decided and requests permitted: 424B4, 424B1 and 424B5 filings of the last two years, about 15K, never 424B2. Asked with those forms and figures (estimated from 529 daily indexes on this Mac), the operator answered "yes, use many lanes as possible" (2026-12-25 20:36 ET)
 - [x] The requests are written from the bulk submissions file, and filings are fetched in one pass, not by the unit (about 11 s a filing on the hosted store, about 30 hours in all): 9,812 requests in nine quarters, counted by accession number (the 15K estimate counted a filing once for each company that lists it) (`test_filings_are_fetched_once_into_the_capture_the_load_reads.py`) (2026-12-25 21:14 ET)
 - [x] All nine quarters fetched, each with its receipts and the filings the SEC does not hold named: 9,812 filings asked, 7,636 held,
-  2,172 named in `missing.jsonl` (404), 4 of 2024 Q4 in neither (2026-12-26 08:36 ET)
+  2,172 named in `missing.jsonl` (404); 2024 Q4 has no such file, so its 4 filings not held are named nowhere (2026-12-26 08:36 ET)
 - [x] A filing several companies list keeps the lowest CIK: the bulk file is read in CIK order and the first is kept
   (`test_a_filing_several_companies_list_is_asked_once_for_the_lowest_cik`); 9,812 requests are 9,812 filings (2026-12-26 08:36 ET)
 - [ ] The count of filings, the requests and the bytes estimated from the daily index before the capture
