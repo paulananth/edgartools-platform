@@ -103,7 +103,7 @@ scope instead of inventing a mapping or silently omitting the check.
   identifier of one entity type (a security's) is never another entity type's (an entity's), whatever feed states it.
 - **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
   yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
-  names (`yields_to`, `conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
+  names (`conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
   the held-back table with its reason, and in silver's held-back identifier table by identifier; a record in review is in neither.
 - **Read the reason before declaring a share or blaming an identifier.** Count the stage records of the feed, their open reviews by reason,
   their bindings and the masters holding each of their identifiers (counts only, through the support reader: production support's
@@ -112,8 +112,9 @@ scope instead of inventing a mapping or silently omitting the check.
 
 ### Examples
 
-An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
-the Form ADV filings feed, whose Item 1.P LEI is the cross-reference `adv_lei` (it merges two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
+An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, and the custodians feed, and not
+the Form ADV filings feed or N-PORT registrants, whose stated LEIs are the cross-references `adv_lei` and `nport_reg_lei` (each merges
+two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
 issues, never a Company's.
 A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
 listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD

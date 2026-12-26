@@ -168,8 +168,8 @@ def test_a_record_with_no_match_waits_as_an_open_review(database_factory):
 
 def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(database_factory):
     """GLEIF finds a Company by its LEI and creates one when none holds it (operator, 2026-11-16: "GLEIF can create
-    company no new code only config"): a second delivery of the same LEI joins it, and a Company an N-PORT registrant
-    created for the LEI is joined, never doubled."""
+    company no new code only config"): a second delivery of the same LEI joins it, and a Company a Form ADV custodian
+    record created for the LEI is joined, never doubled."""
     with opened(database_factory) as db:
         created = record(GLEIF, "INVENTEDLEI000000017", lei="INVENTEDLEI000000017")
         merge.merge_file(db, COMPANY, [created])
@@ -177,12 +177,12 @@ def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(dat
         assert db.bound([created["subject"]]) == {created["subject"]: only}
         assert db.rows("select count(*) from steward_review where subject=%s and open_review=1",
                        [created["subject"]]) == [(0,)]
-        registrant = record("sec.nport.registrant.v2", "0000000099", lei="INVENTEDLEI000000099", cik="0000000099")
+        custodian = record("iapd.adv.custodians.v1", "lei:INVENTEDLEI000000099", lei="INVENTEDLEI000000099")
         gleif = record(GLEIF, "INVENTEDLEI000000099", lei="INVENTEDLEI000000099")
-        merge.merge_file(db, COMPANY, [registrant])
+        merge.merge_file(db, COMPANY, [custodian])
         merge.merge_file(db, COMPANY, [gleif])
         assert len(live(db)) == 2
-        assert db.bound([gleif["subject"]])[gleif["subject"]] == db.bound([registrant["subject"]])[registrant["subject"]]
+        assert db.bound([gleif["subject"]])[gleif["subject"]] == db.bound([custodian["subject"]])[custodian["subject"]]
 
 
 def test_a_steward_override_changes_one_field_and_a_revoke_returns_it(database_factory):
