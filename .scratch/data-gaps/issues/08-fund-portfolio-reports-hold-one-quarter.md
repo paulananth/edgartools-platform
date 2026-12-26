@@ -28,5 +28,6 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 - [ ] Securities mastered from the older quarters (needs the lookup size fix, hosted-load-aws 27)
 - [x] The six older quarters load on six lanes (operator: "use all lanes"): one subpipeline each, `concurrent: true`; six files can use no more than six (`test_the_older_holdings_quarters_load_on_their_own_lanes.py` failed first: none had its own lane; a writer test holds two upserts at once) (2026-12-25 19:26 ET)
 - [x] No filing is in two quarter files: 107,197 filings across the eight files the load takes, 107,197 distinct (counted on the captured files) (2026-12-25 19:32 ET)
+- [x] A quarter listed by name counts as captured: the load refused all six, left out of the pattern so as to be listed (`test_a_folder_listed_by_name_and_left_out_by_the_pattern_is_held` failed first: `['2025q1'] == []`) (2026-12-25 19:53 ET)
 - [ ] Holdings of the six older quarters loaded on the hosted store from this machine
 - [ ] Learning → skill

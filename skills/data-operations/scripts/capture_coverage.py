@@ -91,7 +91,7 @@ def checked(stated: dict, family: str) -> dict:
 
 
 def families(sources: Path) -> dict[str, dict]:
-    """{family: its coverage}, from each source's capture file that states one, with the folder names its readers leave out."""
+    """{family: its coverage}, from each source's capture file that states one, with the folder names its readers leave out and no input lists."""
     from bezalel.rules import files
 
     found = {}
@@ -102,11 +102,13 @@ def families(sources: Path) -> dict[str, dict]:
                 if folder in found:
                     raise ValueError(f"{path}: {folder} states its coverage twice")
                 found[folder] = checked(body["coverage"], folder)
-    for path in sources.glob("*/inputs.yaml"):
-        for entry in (files.load(path).get("inputs") or {}).values():
-            family = entry.get("folders", "").split("/")[0]
-            if family in found and entry.get("except"):
-                found[family] = {**found[family], "except": sorted({*found[family].get("except", ()), *entry["except"]})}
+    inputs = [entry for path in sources.glob("*/inputs.yaml") for entry in (files.load(path).get("inputs") or {}).values()]
+    listed = {entry["folder"] for entry in inputs if "folder" in entry}
+    for entry in inputs:
+        family = entry.get("folders", "").split("/")[0]
+        left_out = {name for name in entry.get("except", ()) if f"{family}/{name}" not in listed}  # another input loads a listed one
+        if family in found and left_out:
+            found[family] = {**found[family], "except": sorted({*found[family].get("except", ()), *left_out})}
     return found
 
 
