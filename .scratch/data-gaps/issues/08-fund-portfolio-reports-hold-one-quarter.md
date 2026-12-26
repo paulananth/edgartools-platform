@@ -13,7 +13,7 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 
 ## Checklist
 
-- [ ] The operator decides how many quarters back; the provider publishes one file a quarter
+- [x] The operator decides how many quarters back: all six older quarters captured, October 2024 to March 2026, loaded one quarter's file after another ("agreed" to that recommendation) (2026-12-25 18:34 ET)
 - [ ] Captured and loaded, with the later quarters on the schedule
 - [ ] Reports counted by quarter show no gap
 - [x] A later quarter's value stands over an earlier one's, whatever order they were captured in (2026-12-22 12:07 ET): the 2026 second quarter ranked below
@@ -23,5 +23,7 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
   for every source before it writes, and refuses with the delivery's name (`load_jobs.py`, `out_of_order`;
   `test_an_older_quarter_that_ranks_above_a_newer_one_refuses_it`). On the real captures: 23 sources, 11 with periods, none out of order
 - [ ] After the load: no fund or registrant holds a value from an older quarter than the newest that names it, counted on the store
-- [ ] The seven quarters' holdings: `sec.nport.security` names the 2026 second quarter alone; sized, then the operator decides
+- [x] The seven quarters' holdings: `sec.nport.security` takes every quarter's file held, the second quarter once; about 5KK rows and 1.3 GB a quarter, all of them on the operator's word (`test_holdings_are_loaded_for_every_quarter_held_each_once` failed first: the six older quarters left out) (2026-12-25 18:43 ET)
+- [x] An older quarter never stands over the securities the store holds: the six older quarters rank below the second quarter's 739798, listed oldest first (`test_an_older_quarter_never_stands_over_the_securities_the_store_holds` failed first: review found their captured ranks above it, and a normal load never ranks the second quarter again) (2026-12-25 18:43 ET)
+- [ ] Securities mastered from the older quarters (needs the lookup size fix, hosted-load-aws 27)
 - [ ] Learning → skill
