@@ -2460,11 +2460,11 @@ def runs_may_be_cut(rows: list[dict]) -> bool:
     return len(rows) >= RUNS_LIMIT
 
 
-def bookkeeping_runs() -> list[dict]:
+def bookkeeping_runs(fresh: bool = False) -> list[dict]:
     """Bookkeeping's run rows (`bookkeeping runs`), read once and kept for the process: the authority on which run is a subpipeline's,
-    where its logs name none (a subpipeline the lanes re-ran logged only `already loaded`)."""
+    where its logs name none (a subpipeline the lanes re-ran logged only `already loaded`). `fresh` reads them again."""
     global _RUNS
-    if _RUNS is None:
+    if _RUNS is None or fresh:
         answer, _ = run_catalog_status([*ENGINE, "bookkeeping", "runs", "--limit", str(RUNS_LIMIT)],
                                        status_env(os.environ, worker_env(), {}), timeout=300)
         try:
@@ -2730,6 +2730,66 @@ def derive_workers(beside: int = 0) -> int:
     return 1 if free is None else max(1, min(int(free / DERIVE_WORKER_GB) - beside, os.cpu_count() or 1))
 
 
+def load_runs(state: Path) -> tuple[list[str], list[str]]:
+    """The Bookkeeping runs of this load, from Bookkeeping's own run rows: those of each subpipeline it started, completed
+    since it began. With them, what the list cannot count: a run of the load not complete, a subpipeline with none, and
+    runs beyond the list's page."""
+    lines = state.read_text().splitlines() if state.exists() else []
+    start, _ = this_load(lines)
+    if start < 0:
+        return [], ["no load has begun"]
+    now = datetime.now(ZoneInfo("America/New_York"))
+    began = datetime.strptime(f"{now.year}-{lines[start][:14]}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=now.tzinfo)
+    if began > now:  # a load begun last year: a state line names no year
+        began = began.replace(year=now.year - 1)
+
+    def since(value) -> bool:
+        at = datetime.fromisoformat(value) if value else None
+        return at is not None and (at if at.tzinfo else at.replace(tzinfo=timezone.utc)) >= began
+
+    started = {found.group(1) for line in lines[start + 1:] if (found := re.search(r" ET (\S+) attempt \d+ start", line))}
+    chain = jobs_file()
+    merged = ({**(chain.get("defaults") or {}), **one} for one in defined(chain))
+    pairs = {one["name"]: (one.get("source"), one.get("target")) for one in merged if one["name"] in started}
+    rows = bookkeeping_runs(fresh=True)
+    mine = [row for row in rows if (row.get("name"), row.get("target")) in set(pairs.values())]
+    runs = [row["run_id"] for row in mine if row.get("state") == "complete" and since(row.get("completed_at"))]
+    said = []
+    if sum(" ET load begins" in line for line in lines) > 1:
+        said.append("runs completed before the load's last start are not counted")
+    if open_runs := sum(row.get("state") != "complete" and since(row.get("created_at")) for row in mine):
+        said.append(f"{open_runs} runs of this load not complete")
+    ran = {(row["name"], row["target"]) for row in mine if row["run_id"] in runs}
+    if none := sorted(name for name in started if pairs.get(name) not in ran):
+        said.append(f"no run found for {', '.join(none)}")
+    if not rows:
+        said.append("Bookkeeping listed no run")
+    elif runs_may_be_cut(rows) and since(rows[-1].get("created_at")):
+        said.append(f"more than {RUNS_LIMIT:,} runs since the load began: the older ones are not counted")
+    return runs, said
+
+
+def quality_audit(env: dict, state: Path) -> int:
+    """What this load's quality checks and the loaded silver tables say, by data quality dimension
+    (`rules quality-audit`), in chain-<RUN>-quality.log. It reads only, and never fails the load."""
+    try:
+        runs, said = load_runs(state)
+        for each in said:
+            note(f"quality audit: {each}", state)
+        if not runs:
+            note("quality audit: no run to read", state)
+            return 0
+        log = LOGS / f"chain-{RUN}-quality.log"
+        code = run(["rules", "quality-audit", *(part for run_id in runs for part in ("--bookkeeping-run", run_id))], env, log)
+        with log.open("a") as report:  # what the runs read cannot count belongs beside the figures
+            report.writelines(f"not counted: {each}\n" for each in said)
+    except Exception as error:  # noqa: BLE001  the audit describes a load and never decides it
+        code = 1
+        note(f"quality audit: {type(error).__name__}", state)
+    note(f"quality audit rc={code}: chain-{RUN}-quality.log", state)
+    return code
+
+
 def finish(env: dict, state: Path) -> bool:
     """After the loads, together: the derived tables (line items and measures) and the links tables with the master binding (a silver row finds its master by a join on it,
     so no id is filled). Each reads the stored records and writes tables of its own, so none waits for another.
@@ -2746,6 +2806,7 @@ def finish(env: dict, state: Path) -> bool:
 
     with ThreadPoolExecutor(len(builds)) as pool:
         codes = dict(zip(builds, pool.map(build, builds)))
+    quality_audit(env, state)
     note(f"finish took {(time.monotonic() - began) / 60:.1f} min", state)
     failed = [f"{name} rc={code}" for name, code in codes.items() if code]
     if failed:
