@@ -66,6 +66,15 @@ need for identifier table"): master id (empty while the record waits), identifie
 source, record key, first seen, last seen. It takes the source record's `identifiers` and `cross_references` and
 replaces `golden_record_identifier`.
 
+Checked against every entity type (hosted store, reader login, 2026-12-24):
+
+| Entity type | Masters | Identifiers it holds | Also needs |
+|---|---|---|---|
+| Company | 2.97M | LEI 2.93M, CIK 29K, CRD 23K, broker-dealer number 0.3K | address as dotted names; adviser role |
+| Security | 459K | FIGI 1.39M, ISIN 397K, CUSIP 392K, seven other types 130K | listings; masked CUSIP |
+| Fund | 139K | PFID 124K, series id 15K, LEI 15K (until ticket 29's reload) | nothing more |
+| Person | 56K | CIK 55K, CRD 1K | roles |
+
 Checked while building, before the tables are final: the types of a relationship's `held`, `on` and `scope`, and every
 reader of `provenance` (search found readers of `matching` and `quality`, and the match rules' `provenance.matching.*`).
 
