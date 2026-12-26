@@ -1,6 +1,6 @@
 """CLI subcommand: `bezalel mdm ...`, MDM only.
 
-Commands: init, prepare-capture and steward split.
+Commands: init, prepare-capture, steward join and steward split.
 """
 from __future__ import annotations
 
@@ -45,6 +45,15 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
 
     steward = mdm_sub.add_parser("steward", help="Steward decisions on master data")
     steward_sub = steward.add_subparsers(dest="steward_command", required=True)
+    join = steward_sub.add_parser("join", help="Join golden records that are one thing: the older survives. Shows what it "
+                                  "would do; writes only with --confirm")
+    join.add_argument("--pairs", required=True, help="A private JSON file: a list of [master id, master id]")
+    join.add_argument("--by", required=True, help="Who joins them, recorded on each decision")
+    join.add_argument("--reason", required=True, help="Why, in words, recorded on each decision")
+    join.add_argument("--policy-digest", required=True, help="The registered merge rules the masters are replayed under")
+    join.add_argument("--confirm", action="store_true", help="Write the joins (without it, only count them)")
+    join.set_defaults(handler=_logged_handler("steward-join", _command("steward_join")))
+
     split = steward_sub.add_parser("split", help="Split a consolidation a matching rule made: both masters return and "
                                    "the pair becomes a Match Exclusion. Shows what it would do; writes only with --confirm")
     split.add_argument("--merge", required=True, help="The merge decision's id, as `bezalel context` shows it")

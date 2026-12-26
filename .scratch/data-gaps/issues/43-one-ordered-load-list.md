@@ -78,8 +78,8 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 ## Not on the list: the fix is not ready
 
 - Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
-- Ticket 29, joining the 124 Securities: no step joins two Securities on a ruling. It goes before rows 6a and 6:
-  until then a filing under a duplicate's symbol keeps joining the duplicate.
+- Ticket 29, joining the Securities a Form 4 made twice: a steward's join, not a load, run before rows 6a and 6; until
+  then a filing under a duplicate's symbol keeps joining the duplicate.
 - Ticket 36, the JSON columns of the master store: the table design comes first.
 
 ## Waits for the operator's permission (a SEC request)
