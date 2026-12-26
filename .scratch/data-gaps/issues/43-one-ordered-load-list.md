@@ -81,3 +81,8 @@ filings dated those days, counted in `named-20261224`).
 
 - [ ] Each load above counted against its ticket (on the operator's word to load)
 - [ ] Learning → skill
+
+## Held out of the image
+
+The master store's new tables (ticket 36) and the Form ADV publication dates (ticket 35, PR #3070) are draft pull
+requests, not merged: once either is in the loader image, a load stops until the hosted store matches it.

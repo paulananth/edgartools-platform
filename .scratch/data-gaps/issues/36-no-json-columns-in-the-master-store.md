@@ -12,7 +12,7 @@ table holds a `body`. All five tables, not the golden record alone.
 ## Checklist
 
 - [x] What each of the five bodies holds, from the code that writes it: every key, one or many, and who reads it (see "What the bodies hold": code search, and a sampled count on the hosted store as `ops_reader`) (2026-12-26 12:19 ET)
-- [x] The tables and columns, one design for all five, shown to the operator before code (see "Design"; in chat) (2026-12-26 12:20 ET)
+- [ ] The tables and columns, one design for all five, shown to the operator before code
 - [ ] The merge stage writes and reads them; the master views, Gold and the held-back report read columns
 - [ ] Every existing store brought to the new tables
 - [ ] Learning → skill: MASTER-FIELDS.md holds "no JSON text column" in place of its stored-text rule
@@ -29,6 +29,9 @@ Sampled by page (`tablesample system`), so the figures are estimates; match deci
 | `match_decision` | 24K | all | scalars, `depends_on` and `evidence` (lists) |
 | `deferred_record` | 1.28M | 0.3% | scalars, `raw_record`, `provenance` |
 
+A decision has more keys than the stored ones show, by the engine that reads them (`decisions.rs`, `field_values.rs`):
+`target`, `survivor`, `field`, `value`, `profile_id`, `expires_at`, `source_code` and `withheld`.
+
 Shapes a one-value-a-row table does not hold by itself: null, an empty list, an empty object, and lists inside lists
 (`raw_record` to depth 9, `provenance` to depth 11).
 
@@ -43,28 +46,36 @@ Two parts are most of the text:
 
 Operator, 2026-12-26, asked whether the new tables keep only what something reads: "Only what is read". A held-back
 record keeps its identifiers, not the raw record; a source record keeps its matching, quality and classification
-values, not the copied source values (`provenance.source`). The originals stay in the captured files. A new identifier
+values, not the copied source values (`provenance.source`). Of those, code reads `matching` and the quality `withheld`
+list from a stored record, so the tables hold those two. The originals stay in the captured files. A new identifier
 path reaches held-back records by a forced load of that source.
 
 Three rules:
 1. A fixed key is a column, nullable where the key can be empty.
 2. A list, or a set of names a contract chooses, is a child table: one value a row, `name` (dotted for nesting,
    `address.city`), `position` (the place in each list on the way, `0` or `2.1`), `value` (text) and `value_type`
-   (text, integer, decimal, boolean).
-3. An empty list, an empty object and a null write no row. Reading puts back the keys every record has.
+   (text, integer, decimal, boolean; empty for a null).
+3. A field claim always writes its row, with its operation, even with no value (`unknown`, `clear`, `retract`, a
+   cleared master field). A null inside a list writes a row, to keep its position. An empty list or object writes
+   nothing; reading puts back the keys every record has.
 
 | Table | Columns | Child tables |
 |---|---|---|
-| `golden_record` | as today, without `body` | `golden_record_field` (field, rank: 0 wins, the rest conflict; name; value; cleared; source code, record key, assertion id, effective time, operation). `golden_record_detail` (list, key, name, position, value) |
+| `golden_record` | as today without `body`, and `content_sha256` over everything survivorship gave: it moves `changed_file`, as the body's text does now | `golden_record_field` (field, rank: 0 wins, the rest conflict; name, position, value; cleared, operation, source code, record key, assertion id, effective time, reason). `golden_record_detail` (list, key, name, position, value) |
 | `golden_record_role` | profile, role, authority, registration, jurisdiction, valid from, valid to | `golden_record_role_value` (`evidence`, `fields`) |
-| `source_record` | assertion id, subject, entity id, bound id, source code, record key, publication key, revision, schema version, mapping version, effective time, entity type, adapter version, classification rule, step and version, quality version, match value | `_field` (field, operation, name, position, value), `_relationship` (type, both subjects, scope, capacity, title, valid from, valid to, its basis) with `_relationship_value` for its properties, `_role` with `_role_value`, `_detail`, `_matching`, `_quality` |
-| `match_decision` | decision id, operation, left, right, actor, reason, time, subject, entity id, rule id and version, policy digest | `match_decision_value` (`depends_on`, `evidence`) |
+| `source_record` | assertion id, subject, entity id, bound id, source code, record key, publication key, revision, schema version, mapping version, effective time, entity type, match value | `_field`, `_relationship` with `_relationship_value`, `_role` with `_role_value`, `_detail`, `_matching`, `_withheld_path` |
+| `match_decision` | decision id, operation, actor, reason, time, left, right, survivor, target, subject, entity id, field, profile id, expiry, source code, rule id and version, policy digest | `match_decision_value` (`value` of an override, `evidence`, `depends_on`, `withheld`) |
 | `deferred_record` | deferred id, source code, reason, blocking, publication key, record locator, schema version, probable entity type | `deferred_record_identifier` (identifier type, value) |
 
 `cross_reference` holds every identifier of every entity type (CONTEXT.md, Cross-reference; operator, 2026-10-25: "no
-need for identifier table"): master id (empty while the record waits), identifier type, value, matching or lookup only,
-source, record key, first seen, last seen. It takes the source record's `identifiers` and `cross_references` and
-replaces `golden_record_identifier`.
+need for identifier table"), one row for each a record states: assertion id, identifier type, value, matching or lookup
+only, source, record key, master id (empty while the record waits), and held by the master (yes for the current records'
+identifiers that were not withheld). It replaces `golden_record_identifier` and the source record's `identifiers` and
+`cross_references`. First seen and last seen have no reader and are left out.
+
+Ids do not change: `assertion_id` and `deferred_id` are computed over the whole body as now, and `provenance.source`,
+`raw_record` and the unread provenance are left out only when the row is stored. Search found no caller that re-hashes
+a stored record.
 
 Checked against every entity type (hosted store, reader login, 2026-12-24):
 
@@ -75,11 +86,16 @@ Checked against every entity type (hosted store, reader login, 2026-12-24):
 | Fund | 139K | PFID 124K, series id 15K, LEI 15K (until ticket 29's reload) | nothing more |
 | Person | 56K | CIK 55K, CRD 1K | roles |
 
-Checked while building, before the tables are final: the types of a relationship's `held`, `on` and `scope`, and every
-reader of `provenance` (search found readers of `matching` and `quality`, and the match rules' `provenance.matching.*`).
+Checked while building, before the tables are final: the keys of each body against its builder (the sample holds only
+what has happened so far); the types of a relationship's `held`, `on` and `scope`; and that two copies of one revision,
+one read back and one delivered again, are still seen as the same record.
+
+The build is held unmerged, as a draft pull request: every merge to `main` builds the loader image, and a load from that
+image stops until the hosted store has these tables (ticket 43).
 
 `master.cross_reference` today lists source keys, not identifiers: it takes another name. `silver.master_binding` stays, the
 derived source-key-to-master join silver reads.
 
-Cost, estimated from the sampled counts: about 85M source record field rows (10.06M records, 8.5 fields) and 39M master
-field rows (3.64M masters, 10.7 fields). A merge writes many rows where it writes one. Write time is not measured.
+Cost, estimated from the sampled counts: at least 85M source record field rows (10.06M records, 8.5 fields) and 39M
+master field rows (3.64M masters, 10.7 fields), an address being up to six rows a claim; matching, relationship and
+identifier rows come on top. A merge writes many rows where it writes one. Write time is not measured.
