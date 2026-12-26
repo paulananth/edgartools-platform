@@ -19,3 +19,5 @@ coverage:
   every: business day
   first: "20261201"  # 20261130 is captured, and left out by inputs.yaml
   before: data-gaps/06
+  known:  # the SEC refused this day's form index (403), and a refusal is not asked again
+  - {from: "20261224", to: "20261224", ticket: data-gaps/06}
