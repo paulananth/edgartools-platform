@@ -278,8 +278,8 @@ silver holding row is keyed by its ISIN.
 
 **ISSUED_BY reaches an SEC filer's Securities only through GLEIF.** An N-PORT
 holding names its issuer by LEI, and SEC filings almost never state one. So
-"ISSUED_BY" reaches an SEC Company only where its GLEIF record joined it by
-the SEC-GLEIF name rules. Measure that lookup through MDM's links, never
+"ISSUED_BY" reaches an SEC Company only where its GLEIF record joined it, by
+the SEC-GLEIF name rules or by an LEI the company states, under one name. Measure that lookup through MDM's links, never
 through the filing's own LEI. A Form 4 class attaches by the filed trading
 symbol through OpenFIGI's ticker, not through this link.
 

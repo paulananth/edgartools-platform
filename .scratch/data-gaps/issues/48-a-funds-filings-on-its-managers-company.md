@@ -20,8 +20,8 @@ The registrant's LEI is a quoted value (`nport_reg_lei`, lookup). `nport-registr
 company with GLEIF's only when the names agree; under another name a data steward decides.
 
 An identifier that leaves a data contract needs a new source code, so the registrant is `sec.nport.registrant.v3`. Its
-files are read again at the next rebuild (data-gaps 43); until then the v2 records keep their LEI as an identifier. Deploy
-the rules with that rebuild, not before.
+files are read again at the next rebuild (data-gaps 43); until then the v2 records keep their LEI as an identifier. No
+load on data-gaps 43 reads registrant files, so the rules may deploy with the image for those loads.
 
 Measured on the latest N-PORT registrant record of each (2,114; 2,105 state an LEI):
 
@@ -42,7 +42,10 @@ GLEIF record they do not have.
 - [x] The removed LEI guarded the SEC-GLEIF name rules (a company holding another LEI is not paired by name). Of the 1,822,
   1,350 hold an SEC company record; 1 has the exact name of a GLEIF record on another company, before the address test
   (read through the name-key index; the passes also fold the spelling of the legal form, not counted) (2026-12-26 17:27 ET)
-- [ ] Review (Standards, Spec, GoF) and CI
+- [x] GLEIF's load waits for the registrant's: two merges side by side would miss the pair (Spec review) (2026-12-26 17:41 ET)
+- [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF nothing; the rest fixed here; the split case is kept with
+  custodian records; Mapping Documents of the five other company sources written (2026-12-26 17:41 ET)
+- [ ] CI green
 - [ ] ~~The 7 existing joins~~ deferred to the next rebuild (data-gaps 43): a rule change leaves the joins it made
 - [ ] The 4 adviser joins: a Form ADV CIK joins a fund's company only when the names agree (operator, 2026-12-26: "yes,
   take the adviser CIK join next")

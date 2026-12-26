@@ -12,6 +12,7 @@ from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, GLEIF, POLICY, SEC, live, opened
 
 ADV, NPORT_REGISTRANT = "iapd.adv.filings.v2", "sec.nport.registrant.v3"
+CUSTODIANS = "iapd.adv.custodians.v1"
 LEI, OTHER_LEI = "ZZZZ00INVENTED000156", "ZZZZ00INVENTED000253"
 NAME = "Invented Adviser, L.P."
 REVIEW = "possible_same_master"
@@ -263,6 +264,18 @@ def test_a_review_does_not_depend_on_which_filing_is_read_first(database_factory
             load(db, gleif(), gleif(OTHER_LEI, "Invented Other Inc."))
             merge.merge_file(db, COMPANY, [filing(keys[0], lei=OTHER_LEI, name="Invented Trade Name"), filing(keys[1])])
             assert len(live(db)) == 2 and open_reviews(db) == [], keys
+
+
+def test_a_record_that_stays_after_a_split_gives_way_on_the_returning_companys_lei(database_factory):
+    """A custodian listed under the adviser's Company states GLEIF's LEI and a broker-dealer number another record that
+    stays states too, so it stays, and the LEI stays with GLEIF's Company."""
+    with opened(database_factory) as db:
+        both = company(CUSTODIANS, "both", lei=LEI, bd_number="8-129")
+        bare = company(CUSTODIANS, "bare", bd_number="8-129")
+        load(db, filing(), gleif(), both, bare)
+        split_the_merge(db)
+        assert one(db, filing(), both, bare) and not one(db, gleif(), both)
+        assert sorted(m["identifiers"].get("lei", []) for m in live(db).values()) == [[], [LEI]]
 
 
 @pytest.mark.parametrize("identifier,contract", [("lei", {}), ("cik", {"claim": {"forward": 1, "reverse": None}})])
