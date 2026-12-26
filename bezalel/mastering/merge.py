@@ -494,6 +494,7 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
         if entity_types.get(entity) == settings.entity_type:  # a record joins only golden records of its own entity type
             found[(namespace, value)][entity] = settings.entity_type
     counts.update(_hold_conflicts(store, settings, plan, records, found))
+    _hold_guarded(store, settings, plan, records, found)
     reached = set()
     for items in plan["applicable"].values():
         hit = {e for item in items for e in found.get((item["namespace"], item["value"]), {})}
@@ -589,6 +590,35 @@ def _hold_conflicts(store, settings: Settings, plan: dict, records, found: dict)
         for key in keys:
             seen[key].append(mine)
     return counts
+
+
+def _hold_guarded(store, settings: Settings, plan: dict, records, found: dict) -> None:
+    """A rule with a `name_guard` does not join a record to a golden record that holds a record of a guarded source, none of
+    which has the record's name in the guard's normalizer. The record joins by its other identifiers, and the value it gave
+    way on is withheld, so no golden record it makes holds it."""
+    guards = {rule["rule_id"]: rule["name_guard"] for rule in _entity_type_rules(settings) if rule.get("name_guard")}
+    guarded = [(subject, item, guards[item["rule"]["rule_id"]], set(found.get((item["namespace"], item["value"]), {})))
+               for subject, items in plan["applicable"].items() for item in items if item["rule"]["rule_id"] in guards]
+    entities = {entity for *_, holders in guarded for entity in holders}
+    if not entities:
+        return
+    views = current_record_views([json.loads(body) for body in store.member_bodies(sorted(entities))], settings.as_of)
+    of = store.bound(sorted(views))
+    theirs = defaultdict(list)
+    for subject, view in views.items():
+        theirs[of[subject]].append(view)
+    stated = {r["subject"]: r for r in records}
+
+    def key(record, normalizer):
+        name = (record["fields"].get("name") or {}).get("value")
+        return prepare_matching_value(normalizer, name) if name else None
+
+    for subject, item, guard, holders in guarded:
+        mine = key(stated[subject], guard["key"])
+        names = [{key(view, guard["key"]) for view in theirs[entity] if view["source_code"] in guard["sources"]} for entity in holders]
+        if any(held and mine not in held for held in names):
+            plan["applicable"][subject] = [other for other in plan["applicable"][subject] if other is not item]
+            store.add_withheld([(subject, item["namespace"], item["raw"])])
 
 
 def _match_names(store, settings: Settings, records, bound: dict, counts: Counter, binds: list) -> dict:

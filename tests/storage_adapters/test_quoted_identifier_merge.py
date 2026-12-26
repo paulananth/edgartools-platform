@@ -211,7 +211,7 @@ def test_a_cik_of_a_company_with_another_lei_needs_no_review(database_factory):
 
 def test_an_adviser_filing_on_a_company_of_another_name_goes_to_review(database_factory):
     with opened(database_factory) as db:
-        trust = company(NPORT_REGISTRANT, "n", "Invented Funds Trust", cik="0000000118")
+        trust = company("sec.company.v1", "s", "Invented Funds Trust", cik="0000000118")
         mine = filing(cik="0000000118")
         load(db, trust, gleif(), mine)
         assert one(db, trust, mine) and not one(db, gleif(), mine)
