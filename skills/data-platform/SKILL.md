@@ -58,7 +58,7 @@ and the environment checks it needs. A route grants no approval, provider reques
    `change_journal` and `mdm` under `stores` (`not set` passes for a store the action does not use; RDM and silver are not probed).
 5. **Hand off** the existing artifact and its location to the owner; never recreate it to cross a skill boundary.
 
-**Stop** and name the blocker to its owner when the state fits no owner or two (one question to the operator); the duty file or a
+**Stop** and name the blocker to its owner when the state fits no owner or two (one question to the operator, which Claude asks through the built-in AskUserQuestion tool); the duty file or a
 variable is missing (the operator sets it in their own terminal); doctor prints `"ok": false` (an `unresolved` line is the
 [Self-check](#7-self-check)'s fix; a store that `does not answer` is reported by name and error kind); a rules change finds
 `rules_root.bundled_read_only` true ([Setup](#0-setup), step 2); the action needs a provider request, approval or switch-on not

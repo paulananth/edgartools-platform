@@ -176,7 +176,7 @@ To declare questions with their expected answers and grade them, follow
 2. Ask one clarification, or offer another business area the model supports.
 3. Never lower the bar for answerable or original without saying so.
 
-Replace an unsupported idea only when the person's aim stays the same; otherwise say the limit and ask one question.
+Replace an unsupported idea only when the person's aim stays the same; otherwise say the limit and ask one question. Claude asks it through the built-in AskUserQuestion tool.
 
 ## Done
 

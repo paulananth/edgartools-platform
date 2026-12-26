@@ -32,7 +32,7 @@ govern; the rest are this skill's own. The list grants no permission: switching 
 | Guess an identifier (any key or issued id) | Take it from the files |
 | Edit code while onboarding, even for a code ticket the operator approved | Configuration only: write the ticket for the code, and ask before coding |
 | Invent a command this skill does not name | Follow "When a command is missing" |
-| Ask several questions at once | Ask one, in plain words, with your recommendation |
+| Ask several questions at once | Ask one, in plain words, with your recommendation. Claude asks each onboarding question through the built-in AskUserQuestion tool |
 | Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: in the entity type's fields and the Dataset Contract. A silver row holds the transaction's own facts and its link keys |
 
 ## Tell the discovery story as you work

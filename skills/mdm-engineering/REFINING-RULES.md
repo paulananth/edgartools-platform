@@ -26,7 +26,7 @@ store addresses and source values out of public evidence (`CLAUDE.md`,
 Apply standing rulings under `CLAUDE.md`, “Talking with the operator”; log
 the decision, its evidence and the exact Rules version it covers. If a
 standing ruling does not settle a new kind of decision, ask one question
-with a recommendation. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
+with a recommendation. Claude asks that decision through the built-in AskUserQuestion tool; switch-on consent stays the operator's own words. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
 always needs separate, explicit operator consent for the exact proven version.
 
 ## Start here: refine one configured part

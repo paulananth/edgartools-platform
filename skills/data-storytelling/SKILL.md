@@ -17,7 +17,7 @@ technical they are: for people outside the subject, use everyday words and more 
 run the work (operational: what to do this week, told with its detail) differs from one for people accountable for direction
 (strategic: what to commit to, told with its consequence).
 
-**Check:** one sentence names the reader and the decision. Ask the user if it cannot be written.
+**Check:** one sentence names the reader and the decision. Ask the user if it cannot be written. Claude asks for the reader and the decision through the built-in AskUserQuestion tool.
 
 ## 2. State one problem
 
