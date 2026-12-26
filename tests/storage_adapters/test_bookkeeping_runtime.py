@@ -400,6 +400,7 @@ def test_the_quality_audit_reads_a_run_as_bookkeeping_holds_it(control, tmp_path
     from bezalel.rules import cli, local
     from bezalel.silver_writer import database
     from bezalel.workers import copy
+    from tests.support.patching import checked
 
     _, _, _, book, _ = control
     body = config()
@@ -418,10 +419,10 @@ def test_the_quality_audit_reads_a_run_as_bookkeeping_holds_it(control, tmp_path
                                "version": "v1", "digest": digest(body), "body": body})
     run_id = book.start(rules_ref=rules, inputs_ref=inputs, target="silver", scope={"invented": True})
     local.work_run(book, run_id, modules={"silver.land": copy})
-    monkeypatch.setattr(bookkeeping_cli, "configured_bookkeeping", lambda: book)
-    monkeypatch.setattr(book, "close", lambda: None)
-    monkeypatch.setattr(database_connections, "store_engine", lambda name: SimpleNamespace(dispose=lambda: None))
-    monkeypatch.setattr(database, "filled", lambda engine, names: iter(()))
+    checked(monkeypatch, bookkeeping_cli, "configured_bookkeeping", lambda: book)
+    checked(monkeypatch, book, "close", lambda: None)
+    checked(monkeypatch, database_connections, "store_engine", lambda name: SimpleNamespace(dispose=lambda: None))
+    checked(monkeypatch, database, "filled", lambda engine, names, seconds=60, total=600: iter(()))
     assert cli._quality_audit(SimpleNamespace(bookkeeping_run=[run_id])) == 0
     out = capsys.readouterr().out
     assert "1 of 1 runs read; 1 kept no check result" in out and "invented_table\tvalidity\tnot measured" in out

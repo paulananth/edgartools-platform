@@ -77,4 +77,4 @@ dq_checks:
   column: report_date
   later: filing_date
   on_fail: flag
-  why: A report covers a quarter that ended on or before the day it was filed (validity).
+  why: A report covers a quarter that ended on or before the day it was filed (consistency).

@@ -223,7 +223,7 @@ dq_checks:
   column: security_title
   values: ['0', 'N/A', 'NA', 'NONE', 'NOT APPLICABLE', 'UNKNOWN', 'TBD']
   on_fail: flag
-  why: A filler word names no security, so the line matches nothing (validity).
+  why: A filler word names no security, so the line matches nothing (completeness).
 - id: direct_or_indirect_known
   check: in_set
   column: direct_or_indirect_ownership
