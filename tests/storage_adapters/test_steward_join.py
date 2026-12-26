@@ -1,6 +1,6 @@
 """A steward joins two golden records that are one thing: the older survives, and `steward split` undoes it. Invented."""
 
-from bezalel.mastering import merge, steward
+from bezalel.mastering import merge, reads, steward
 from tests.storage_adapters.test_mastering import COMPANY, FIGI, SEC, SECURITY, live, opened, record
 from tests.support.masters import figi
 
@@ -55,3 +55,24 @@ def test_two_entity_types_two_cik_values_and_an_unknown_master_are_refused(datab
                               pairs=[(older, left), (left, right), (older, "00000000-0000-0000-0000-000000000000")], **WORDS)
         assert report["joined"] == 0 and len(live(db)) == before
         assert report["refused"] == {"different entity types": 1, "two values of cik": 1, "no such master": 1}
+
+
+def test_a_preview_counts_a_second_pair_of_a_taken_in_master_as_the_write_does(database_factory):
+    with opened(database_factory) as db:
+        older, younger, _ = two_securities(db)
+        third = record(FIGI, "c", "security", figi=figi("00TSTX03"))
+        merge.merge_file(db, SECURITY, [third])
+        newest = db.bound([third["subject"]])[third["subject"]]
+        pairs = [(newest, older), (newest, younger)]  # the first takes `newest` in; the second names it again
+        shown = steward.join(db, SETTINGS, pairs=pairs, **WORDS)
+        done = steward.join(db, SETTINGS, pairs=pairs, confirm=True, **WORDS)
+        assert (shown["joined"], shown["refused"]) == (done["joined"], done["refused"]) == (2, {})
+        assert list(live(db)) == [older]
+
+
+def test_every_record_of_a_master_holding_one_of_a_source_is_read(database_factory):
+    with opened(database_factory) as db:
+        older, younger, records = two_securities(db)
+        steward.join(db, SETTINGS, pairs=[(older, younger)], confirm=True, **WORDS)
+        held = reads.held_by(db, FIGI)
+        assert list(held) == [older] and len(held[older]) == len(records)

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The Securities a Form 4 made that are another Security of the same company, as pairs for `mdm steward join`.
 
-    DATA_URL=<a read-only login> PYTHONPATH=. python form4_duplicates.py --rules <Form 4 security reading> --positions <Form 4 silver spec> --out <private file>
+    PYTHONPATH=. python form4_duplicates.py --rules <Form 4 security reading> --positions <Form 4 silver spec> --out <private file>
 
-A pair is taken only where nothing is left to guess: every record of the Security is a Form 4; its company has exactly one
-other named Security, a common stock; a filed title names common stock as `stock_of` in the reading tests it (no other
-instrument, no class or series); and the other Security names no class. It reads the store and prints counts only."""
+A pair is taken only where nothing is left to guess: every record of the Security is a Form 4; its company has no other
+Security made by Form 4 and exactly one other named Security, a common stock; every title its filings state names common
+stock as `stock_of` in the reading tests it (no other instrument, no class or series); and the other Security names no
+class. Source the read-only login's file first, so `DATA_URL` is never typed. It prints counts only."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +16,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 FORM4 = "sec.ownership.security.v2"
-CLASS = re.compile(r"\b(?:CLASS|CL|SERIES)\s+[A-Z0-9]\b", re.IGNORECASE)
+CLASS = re.compile(r"\b(?:CLASS|CL|SERIES|SER)\b[\s.\-]*[A-Z0-9]\b|\s-\s*[A-Z]$", re.IGNORECASE)
 
 
 def title_test(reading: dict):
@@ -49,11 +50,15 @@ def pick(held: dict, company_of: dict, issued: dict, securities: dict, titles: d
     `securities`: {master: (name, security type, title of class)}; `titles`: {accession: filed titles}."""
     form4_only = {m for m, records in held.items() if all(source == FORM4 for source, _, _ in records)}
     pairs, why = [], Counter()
+    made = Counter(company_of.get(cik) for m in form4_only for cik in {cik for _, _, cik in held[m]})
     for master in sorted(form4_only):
         records = held[master]
         companies = {company_of.get(cik) for _, _, cik in records}
         if len(companies) != 1 or None in companies:
             why["no one company"] += 1
+            continue
+        if made[next(iter(companies))] > 1:  # two symbols may be two classes
+            why["company has several Securities made by Form 4"] += 1
             continue
         others = [s for s in issued.get(next(iter(companies)), ())
                   if s not in form4_only and (securities.get(s, ("",))[0] or "").strip()]
@@ -61,12 +66,13 @@ def pick(held: dict, company_of: dict, issued: dict, securities: dict, titles: d
             why["company has no other named Security" if not others else "company has several other Securities"] += 1
             continue
         name, security_type, title = securities[others[0]]
+        filed = [t for _, accession, _ in records for t in titles.get(accession, ())]
         if not (security_type == "Common Stock" or names_stock(title)):
             why["the other is not a common stock"] += 1
-        elif CLASS.search(f"{name or ''} {title or ''}"):
+        elif any(CLASS.search((said or "").strip()) for said in (name, title)):
             why["the other names a class"] += 1
-        elif not any(names_stock(t) for _, accession, _ in records for t in titles.get(accession, ())):
-            why["no filed title names plain common stock"] += 1
+        elif not filed or not all(names_stock(t) and not CLASS.search(t) for t in filed):
+            why["a filed title is not plain common stock"] += 1
         else:
             pairs.append([others[0], master])
     return pairs, {"securities made by Form 4 alone": len(form4_only), "pairs": len(pairs), "held out": dict(why)}

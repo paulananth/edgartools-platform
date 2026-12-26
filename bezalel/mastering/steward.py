@@ -31,10 +31,20 @@ def join(store, settings_of, *, pairs: list[tuple[str, str]], actor: str, reason
     if not actor.strip() or not reason.strip():
         raise ValueError("A join says who made it (--by) and why (--reason)")
     joined, refused = 0, Counter()
+    into: dict = {}  # a master an earlier pair took in -> the one it went into, so a preview counts as a write does
+
+    def now(entity: str) -> str:
+        while entity in into:
+            entity = into[entity]
+        return entity
+
     for left, right in pairs:
+        left, right = now(left), now(right)
         found = store.entity_types([left, right])
         store.rollback()
         settings = settings_of(found.get(left) or found.get(right)) if found else None
+        older = store.oldest([left, right]) if settings is not None else []
+        store.rollback()
         if settings is None:
             why = "no such master"
         elif confirm:
@@ -48,6 +58,7 @@ def join(store, settings_of, *, pairs: list[tuple[str, str]], actor: str, reason
             refused[why] += 1
         else:
             joined += 1
+            into[right if older[0] == left else left] = older[0]
     return {"pairs": len(pairs), "joined": joined, "refused": dict(refused), "written": bool(confirm)}
 
 

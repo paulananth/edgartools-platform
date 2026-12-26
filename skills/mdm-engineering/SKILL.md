@@ -166,7 +166,7 @@ tries, then the run stops).
 
 **Two golden records of one thing are joined by a steward.** `bezalel mdm steward join --pairs <private file> --by
 <name> --reason <words> --policy-digest <digest>` counts what it would join, and `--confirm` writes one `merge` decision
-a pair: the older survives with both records and identifiers, and `steward split` undoes it. It refuses two entity
+a pair: the older survives with both records and identifiers, and `steward split` undoes it; a record that arrived after the join stays on the survivor, so split before the next load. It refuses two entity
 types, two values of a one-value identifier and a pair a steward split or excluded. A rule that stops new duplicates
 does not move stored ones.
 

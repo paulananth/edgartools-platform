@@ -32,12 +32,27 @@ def test_the_companys_one_common_stock_takes_the_form_4_security():
      "company has several other Securities"),
     ({"securities": {"s": ("INVENTED CO", "PUBLIC", "Warrant")}}, "the other is not a common stock"),
     ({"securities": {"s": ("INVENTED CO - CLASS A", "Common Stock", None)}}, "the other names a class"),
-    ({"titles": {"a1": {"Series A Preferred Stock"}}}, "no filed title names plain common stock"),
-    ({"titles": {"a1": {"Class B Common Stock"}}}, "no filed title names plain common stock"),
+    ({"titles": {"a1": {"Series A Preferred Stock"}}}, "a filed title is not plain common stock"),
+    ({"titles": {"a1": {"Class B Common Stock"}}}, "a filed title is not plain common stock"),
+    ({"titles": {"a1": {"Common Stock", "Series A Preferred Stock"}}}, "a filed title is not plain common stock"),
+    ({"titles": {"a1": {"Common Stock, Ser A"}}}, "a filed title is not plain common stock"),
+    ({"titles": {}}, "a filed title is not plain common stock"),
+    ({"securities": {"s": ("INVENTED CO CL.A", "Common Stock", None)}}, "the other names a class"),
+    ({"securities": {"s": ("INVENTED CO - B", "Common Stock", None)}}, "the other names a class"),
 ])
 def test_anything_left_to_guess_holds_the_pair_out(change, why):
     pairs, report = picked(**change)
     assert pairs == [] and report["held out"] == {why: 1}
+
+
+def test_two_form_4_securities_of_one_company_are_both_held_out():
+    pairs, report = picked(held={"f": [(FORM4, "a1", "1")], "g": [(FORM4, "a1", "1")]},
+                           issued={"co": {"s", "f", "g"}})
+    assert pairs == [] and report["held out"] == {"company has several Securities made by Form 4": 2}
+
+
+def test_a_common_stock_by_its_title_takes_the_form_4_security_whatever_its_type():
+    assert picked(securities={"s": ("INVENTED CO", "PUBLIC", "Common Stock")})[0] == [["s", "f"]]
 
 
 def test_a_security_another_source_also_holds_is_not_offered():

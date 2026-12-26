@@ -46,6 +46,10 @@ def _steward(args, decide) -> int:
     manifest = {"policy_digest": args.policy_digest, "as_of": at}
     try:
         report = decide(db, cache(lambda entity_type: _settings(rules, manifest, entity_type)), at)
+    except ValueError:
+        raise
+    except Exception as error:  # a driver's message quotes the address, password included
+        raise SystemExit(f"steward: {type(error).__name__}") from None
     finally:
         db.close()
         engine.dispose()
