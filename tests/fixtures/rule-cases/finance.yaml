@@ -294,7 +294,7 @@ readings:
     set_aside:
       missing_provisional_file_date:
       - [missing_provisional_file_date, {cik: '0000000117', latest: {name: Invented Trust}}]
-  sec.nport.registrant.v2:
+  sec.nport.registrant.v3:
     set_aside:
       missing_provisional_file_date:
       - [missing_provisional_file_date, {cik: '0000000117', latest: {name: Invented Trust}, first: {}}]
@@ -376,7 +376,7 @@ readings:
       - [missing_record_identity, {series_id: S000000117, latest: {filed_at: '2026-01-02T00:00:00+00:00', authoritative_start: '2026-01-02T00:00:00+00:00', name: Invented Fund}}]
     links:
     - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', authoritative_start: '2026-01-02T00:00:00+00:00', name: Invented Fund}}
-      gives: [{type: IS_SUBFUND_OF, to: sec.nport.registrant.v2 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+      gives: [{type: IS_SUBFUND_OF, to: sec.nport.registrant.v3 0000000118, from: '2026-01-02T00:00:00+00:00'}]
   sec.nport.security.v2:
     links:
     - row: {key: ZZZZZZ104, key_class: cusip, cusip: ZZZZZZ104, issuer_series: [{issuer_series: S000000117}], series_filed: [{filed: '2026-01-02'}], issuer: [{issuer_lei: ZZZZ00INVENTED000156}], filed: [{filed: '2026-01-03'}]}
@@ -432,7 +432,8 @@ matching:
   - gives: waits
     paired: sec.company.v1
     held:
-    - {source: sec.nport.registrant.v2, key: h, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000253}}
+    - {source: sec.nport.registrant.v3, key: h, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000253}, fields: {name: INVENTED CO}}
+    - {source: gleif.level1.v1, key: ZZZZ00INVENTED000253, identifiers: {lei: ZZZZ00INVENTED000253}, fields: {name: INVENTED CO}}
     - {source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}
     record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
   sec-gleif-name-jurisdiction:
@@ -476,11 +477,15 @@ matching:
   - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
   - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, identifiers: {bd_number: 8-129}}], record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
   nport-registrant-cik:
-  - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
-  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
-  nport-registrant-lei:
-  - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
-  - {gives: joins, held: [{source: gleif.level1.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}}
+  - {gives: creates, record: {source: sec.nport.registrant.v3, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.nport.registrant.v3, key: a, identifiers: {cik: '0000000117'}}}
+  nport-registrant-lei-and-name:
+  - gives: merges
+    held: [{source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}, {source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}]
+    record: {source: sec.nport.registrant.v3, key: a, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
+  - gives: joins
+    held: [{source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}, {source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}]
+    record: {source: sec.nport.registrant.v3, key: a, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
   ncen-adviser-crd:
   - {gives: creates, record: {source: sec.ncen.adviser.v2, key: a, identifiers: {crd: '117'}}}
   - {gives: joins, held: [{source: iapd.adv.filings.v2, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.adviser.v2, key: a, identifiers: {crd: '117'}}}
@@ -584,16 +589,16 @@ matching:
 # first that states the field. `with` holds a record that only ties the others together.
 winners:
 - kind: company
-  field: name
+  field: jurisdiction
   with:
-  - {source: sec.nport.registrant.v2, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}
+  - {source: sec.nport.registrant.v3, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co}}
   - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
   order:
-  - {source: sec.company.v1, identifiers: {cik: '0000000117'}}
-  - {source: gleif.level1.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
+  - {source: sec.company.v1, identifiers: {cik: '0000000117'}, fields: {name: Invented Co}}
+  - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co}}
   - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
   - {source: iapd.adv.custodians.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
-  - {source: sec.nport.registrant.v2, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}
+  - {source: sec.nport.registrant.v3, identifiers: {cik: '0000000117'}}
   - {source: sec.ncen.adviser.v2, identifiers: {crd: '117'}}
   - {source: sec.ncen.registrant.v1, identifiers: {cik: '0000000117'}}
 - kind: fund_structure
@@ -635,18 +640,17 @@ winners:
 # answer depends on it (`as_listed`). `masters` is what each order ends in: the records of each master and the value it
 # shows. A record with no master is one of its own that shows `waits`, or `review` when a data steward must decide.
 together:
-# The two cases after it say what a record with two identifiers does when it comes last.
 - kind: company
   says: five sources name one adviser, the records with two identifiers first
   field: name
   as_listed: true
   records:
-  - {source: sec.nport.registrant.v2, key: nport, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  - {source: sec.nport.registrant.v3, key: nport, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
   - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: From Form ADV}}
   - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: From N-CEN}}
   - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
   - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
-  masters: [{of: [sec, gleif, nport, adv, ncen], shows: From SEC}]
+  masters: [{of: [sec, nport, adv, ncen], shows: From SEC}, {of: [gleif], shows: From GLEIF}]
 # "Merge when LEI and name both agree" (iapd-adv-lei-and-name).
 - kind: company
   says: an adviser and GLEIF's record of the LEI it states, under one name, are one Company
@@ -656,26 +660,31 @@ together:
   - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
   - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: Invented Adviser}}
   masters: [{of: [ZZZZ00INVENTED000156, adv, ncen], shows: 'Invented Adviser, L.P.'}]
-# "A trust files its sponsor's LEI" (iapd-adv-lei-and-name). A load merges N-PORT's registrants, then GLEIF, then Form ADV.
+# "A trust files its sponsor's LEI" (nport-registrant-lei-and-name). A load merges N-PORT's registrants, then GLEIF, then Form ADV.
 - kind: company
-  says: an adviser stays apart from the trust that filed the adviser's LEI as its own
+  says: a trust stays apart from the adviser whose LEI it filed, and the adviser is one Company with GLEIF's record
   field: name
   as_listed: true
   records:
-  - {source: sec.nport.registrant.v2, key: trust, identifiers: {cik: '0000000118', lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
+  - {source: sec.nport.registrant.v3, key: trust, identifiers: {cik: '0000000118'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
   - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}
   - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
-  masters: [{of: [trust, ZZZZ00INVENTED000156], shows: 'Invented Adviser, L.P.'}, {of: [adv], shows: INVENTED ADVISER LP}]
-# "Two Companies hold it: the record goes to review" (nport-registrant-lei).
+  masters: [{of: [trust], shows: Invented Funds Trust}, {of: [ZZZZ00INVENTED000156, adv], shows: 'Invented Adviser, L.P.'}]
 - kind: company
-  says: a registrant naming a CIK and an LEI that two Companies already hold goes to review and merges neither
+  says: a registrant and GLEIF's record of the LEI it states, under one name, are one Company
   field: name
-  as_listed: true
   records:
-  - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
-  - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
-  - {source: sec.nport.registrant.v2, key: nport, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
-  masters: [{of: [sec], shows: From SEC}, {of: [gleif], shows: From GLEIF}, {of: [nport], shows: review}]
+  - {source: sec.nport.registrant.v3, key: trust, identifiers: {cik: '0000000118'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED FUNDS TRUST}}
+  - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
+  masters: [{of: [trust, ZZZZ00INVENTED000156], shows: Invented Funds Trust}]
+- kind: company
+  says: two trusts that file one sponsor's LEI stay two Companies, both apart from the sponsor
+  field: name
+  records:
+  - {source: sec.nport.registrant.v3, key: one, identifiers: {cik: '0000000117'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented One Trust}}
+  - {source: sec.nport.registrant.v3, key: two, identifiers: {cik: '0000000118'}, references: {nport_reg_lei: ZZZZ00INVENTED000156}, fields: {name: Invented Two Trust}}
+  - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}
+  masters: [{of: [one], shows: Invented One Trust}, {of: [two], shows: Invented Two Trust}, {of: [ZZZZ00INVENTED000156], shows: 'Invented Adviser, L.P.'}]
 # "It joins the one its CRD names and the other's CIK is withheld, never merged" (iapd-adv-crd).
 - kind: company
   says: an adviser naming a CRD and a CIK that two Companies already hold joins the CRD's

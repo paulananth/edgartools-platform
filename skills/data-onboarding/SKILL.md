@@ -492,9 +492,9 @@ These name today's sources only as examples; nothing above depends on them.
 - **An identifier a filer states about itself** (an LEI on an SEC form) joins records only where it is one to
   one in the files: count the keys per value both ways before making it a matching rule. A value several
   filers state (one LEI filed under several CIKs) is lookup only; a join by it puts distinct companies on one
-  master. Where the join is wanted anyway, the identifier's contract names the key it gives way to
-  (`yields_to: [cik]`): the value finds a master only where that master holds no other value of that key, and
-  otherwise the record joins by its own key alone. `conflicts_with` sends such a record to review instead.
+  master. Where the join is wanted anyway, quote it (`quoted_identifier`): the two masters merge only when their names
+  agree too, else a data steward decides. `conflicts_with` sends a record to review where its identifier reaches a master
+  holding another value of a key the contract names.
   A record that lists several values of a key its master holds once (an adviser's CIKs with its funds') lends none.
 - **A secondary key** (a ticker) finds a master only where one master holds it; a value several hold goes to
   review, and a record with neither key creates a master by its own primary key.

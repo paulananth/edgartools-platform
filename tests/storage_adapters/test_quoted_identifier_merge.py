@@ -11,7 +11,7 @@ from bezalel.mdm.activation import Conflict, check_policy
 from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, GLEIF, POLICY, SEC, live, opened
 
-ADV, NPORT_REGISTRANT = "iapd.adv.filings.v2", "sec.nport.registrant.v2"
+ADV, NPORT_REGISTRANT = "iapd.adv.filings.v2", "sec.nport.registrant.v3"
 LEI, OTHER_LEI = "ZZZZ00INVENTED000156", "ZZZZ00INVENTED000253"
 NAME = "Invented Adviser, L.P."
 REVIEW = "possible_same_master"
@@ -34,6 +34,11 @@ def gleif(lei=LEI, name=NAME):
 def load(db, *records, settings=COMPANY):
     for each in records:
         merge.merge_file(db, settings, [each])
+
+
+def registrant(lei=LEI, name=NAME, cik="0000000118"):
+    """A registrant states its LEI as a quoted value: it sits on GLEIF's Company only when the names agree."""
+    return company(NPORT_REGISTRANT, "n", name, {"nport_reg_lei": lei} if lei else None, cik=cik)
 
 
 def open_reviews(db):
@@ -90,23 +95,23 @@ def test_two_ciks_never_merge(database_factory):
     """The GLEIF record sits on a Company with one CIK, the adviser has another."""
     with opened(database_factory) as db:
         mine = filing(cik="0000000119")
-        load(db, company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI), gleif(), mine)
+        load(db, registrant(), gleif(), mine)
         assert len(live(db)) == 2 and open_reviews(db) == [(mine["subject"], REVIEW)]
 
 
 def test_another_lei_on_the_advisers_company_is_another_company(database_factory):
     with opened(database_factory) as db:
-        load(db, company(NPORT_REGISTRANT, "n", cik="0000000118", lei=OTHER_LEI), filing(cik="0000000118"), gleif())
+        load(db, gleif(OTHER_LEI), registrant(OTHER_LEI), filing(cik="0000000118"), gleif())
         assert len(live(db)) == 2 and open_reviews(db) == []
 
 
 def test_an_lei_a_trust_filed_does_not_pull_the_adviser_into_the_trust(database_factory):
-    """The trust states its adviser's LEI, so the adviser's GLEIF record sits on the trust's Company."""
+    """The trust states its adviser's LEI: the adviser and its GLEIF record are one Company, and the trust is another."""
     with opened(database_factory) as db:
-        trust, mine = company(NPORT_REGISTRANT, "n", "Invented Funds Trust", cik="0000000118", lei=LEI), filing()
+        trust, mine = registrant(name="Invented Funds Trust"), filing()
         load(db, trust, gleif(), mine)
-        assert one(db, trust, gleif()) and not one(db, trust, mine)
-        assert open_reviews(db) == [(mine["subject"], REVIEW)]
+        assert one(db, mine, gleif()) and not one(db, trust, gleif())
+        assert open_reviews(db) == [(trust["subject"], REVIEW)]
 
 
 def test_the_second_adviser_quoting_one_lei_goes_to_review(database_factory):
@@ -178,9 +183,8 @@ def test_a_split_returns_the_filings_that_came_after_the_merge_to_the_adviser(da
 def test_a_review_closes_when_another_filing_of_the_adviser_makes_the_two_one(database_factory):
     """The first filing states no LEI and lists the CIK of the Company GLEIF's record sits on; the second states the LEI."""
     with opened(database_factory) as db:
-        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
         first = filing("f1", lei=None, cik="0000000118")
-        load(db, filing("f0", lei=None), registrant, gleif(), first)
+        load(db, filing("f0", lei=None), registrant(), gleif(), first)
         assert open_reviews(db) == [(first["subject"], REVIEW)]
         load(db, filing("f2"))
         assert one(db, gleif(), first) and open_reviews(db) == []
@@ -199,8 +203,8 @@ def test_an_adviser_whose_filings_state_two_leis_under_its_name_goes_to_review(d
 
 def test_a_cik_of_a_company_with_another_lei_needs_no_review(database_factory):
     with opened(database_factory) as db:
-        other = company(NPORT_REGISTRANT, "n", "Invented Other Inc.", cik="0000000118", lei=OTHER_LEI)
-        load(db, gleif(), filing(), other, filing("f2", lei=None, cik="0000000118"))
+        other = registrant(OTHER_LEI, "Invented Other Inc.")
+        load(db, gleif(), filing(), gleif(OTHER_LEI, "Invented Other Inc."), other, filing("f2", lei=None, cik="0000000118"))
         assert len(live(db)) == 2 and open_reviews(db) == []
 
 
@@ -214,7 +218,9 @@ def test_an_adviser_filing_on_a_company_of_another_name_goes_to_review(database_
 
 
 def split_the_merge(db):
-    ((merge_id, _, _),) = db.merges()
+    """Split the merge the adviser's rule made."""
+    (merge_id,) = [json.loads(body)["decision_id"] for (body,) in db.rows("select body from match_decision where operation='merge'")
+                   if json.loads(body)["rule_id"] == "iapd-adv-lei-and-name"]
     steward.split(db, lambda kind: COMPANY, merge_id=merge_id, confirm=True, **WORDS)
 
 
@@ -233,11 +239,11 @@ def test_a_split_returns_a_record_revised_after_the_merge(database_factory, name
 
 def test_a_split_returns_a_later_filing_by_its_crd_and_leaves_the_cik_it_lists(database_factory):
     with opened(database_factory) as db:
-        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
-        load(db, registrant, gleif(), filing(), filing("f2", cik="0000000118"))
+        stated = registrant()
+        load(db, stated, gleif(), filing(), filing("f2", cik="0000000118"))
         split_the_merge(db)
         load(db, filing("f3"))
-        assert one(db, filing(), filing("f2"), filing("f3")) and one(db, registrant, gleif())
+        assert one(db, filing(), filing("f2"), filing("f3")) and one(db, stated, gleif())
         assert sorted(m["identifiers"].get("cik", []) for m in live(db).values()) == [[], ["0000000118"]]
         assert open_reviews(db) == []
 
@@ -257,16 +263,6 @@ def test_a_review_does_not_depend_on_which_filing_is_read_first(database_factory
             load(db, gleif(), gleif(OTHER_LEI, "Invented Other Inc."))
             merge.merge_file(db, COMPANY, [filing(keys[0], lei=OTHER_LEI, name="Invented Trade Name"), filing(keys[1])])
             assert len(live(db)) == 2 and open_reviews(db) == [], keys
-
-
-def test_a_record_that_stays_after_a_split_gives_way_on_the_returning_companys_lei(database_factory):
-    """The registrant states the LEI of GLEIF's Company and the CIK a later filing of the adviser lists, so it stays."""
-    with opened(database_factory) as db:
-        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
-        load(db, filing(), gleif(), registrant, filing("f2", cik="0000000118"))
-        split_the_merge(db)
-        assert one(db, filing(), registrant) and not one(db, gleif(), registrant)
-        assert sorted(m["identifiers"].get("lei", []) for m in live(db).values()) == [[], [LEI]]
 
 
 @pytest.mark.parametrize("identifier,contract", [("lei", {}), ("cik", {"claim": {"forward": 1, "reverse": None}})])

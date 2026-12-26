@@ -33,6 +33,6 @@ A random sample of names in "differ otherwise" held a fund and its manager, so t
   the registered rules `4ecc28f35bcd` (the same company survivorship as the repository's). Read back: 21 companies accepted, 21
   aliases, 180 source records and 63 identifiers unchanged (2026-12-26 16:53 ET)
 - [ ] The duplicate reviews of those pairs close at the next load that reads their filings (507 still open after the joins)
-- [ ] The three pairs where a fund trust's records sit on its manager's company: find how, and split them
+- [ ] ~~The three pairs where a fund trust's records sit on its manager's company~~ deferred to data-gaps 48: the whole count and the cause are there
 - [ ] The other pairs: a steward reads them, sorted by name similarity (never joined by a score)
 - [ ] Learning → skill

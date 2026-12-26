@@ -177,7 +177,7 @@ def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(dat
         assert db.bound([created["subject"]]) == {created["subject"]: only}
         assert db.rows("select count(*) from steward_review where subject=%s and open_review=1",
                        [created["subject"]]) == [(0,)]
-        registrant = record("sec.nport.registrant.v2", "0000000099", lei="INVENTEDLEI000000099", cik="0000000099")
+        registrant = record("sec.nport.registrant.v3", "0000000099", lei="INVENTEDLEI000000099", cik="0000000099")
         gleif = record(GLEIF, "INVENTEDLEI000000099", lei="INVENTEDLEI000000099")
         merge.merge_file(db, COMPANY, [registrant])
         merge.merge_file(db, COMPANY, [gleif])

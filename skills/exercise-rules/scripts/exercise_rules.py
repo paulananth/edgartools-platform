@@ -288,9 +288,9 @@ def winners(cases: list, policy: dict, fresh) -> Iterator[Result]:
     for case in cases:
         order, answers = case["order"], []
         for first in range(len(order)):
-            stated = [_record(case["kind"], {**body, "key": body["source"], "fields":
-                              {case["field"]: body["source"]} if number >= first else {}}, policy) for number, body in enumerate(order)]
-            tied = [_record(case["kind"], {**body, "key": "tie", "fields": {}}, policy) for body in case.get("with") or []]
+            stated = [_record(case["kind"], {"key": body["source"], **body, "fields": {**body.get("fields", {}),
+                              **({case["field"]: body["source"]} if number >= first else {})}}, policy) for number, body in enumerate(order)]
+            tied = [_record(case["kind"], {"fields": {}, **body, "key": "tie"}, policy) for body in case.get("with") or []]
             with fresh() as store:
                 for each in [*tied, *reversed(stated)]:
                     merge.merge_file(store, merge.Settings(policy, "invented-digest", case["kind"], AS_OF), [each])
