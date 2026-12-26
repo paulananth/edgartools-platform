@@ -104,7 +104,9 @@ CUSIPs, the old one with its last-seen date).
 ([MDM Engineering](../../../../skills/mdm-engineering/SKILL.md)); read its count without `--confirm`, then confirm.
 `scripts/form4_duplicates.py` (its header says how to run it, with a read-only login) writes candidate pairs
 of Form 4 Securities to a private file. A candidate is not proof: confirm a pair only where an identifier shows both
-are one Security.
+are one Security, such as an OpenFIGI answer for the filed symbol naming the share-class FIGI the other Security
+holds (a request needs the operator's permission). A symbol can be a unit's or a depositary receipt's, and a company
+name alone does not tell them from its common stock. A pair no identifier confirms stays two Securities.
 
 **Load order and Field Survivorship:** OpenFIGI, then 13F, then N-PORT.
 

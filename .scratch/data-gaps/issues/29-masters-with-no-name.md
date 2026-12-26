@@ -105,7 +105,10 @@ exists; the next filing under another symbol makes the next duplicate.
 - [x] The pairs are picked only where nothing is left to guess (`form4_duplicates.py`):
   test_form4_duplicates_are_picked_without_guessing.py; on the hosted store, 94 pairs of 1,539 Securities made by
   Form 4 alone, read-only (2026-12-26 14:03 ET)
-- [ ] Join the pairs on the hosted store
+- [x] The 94 pairs checked with OpenFIGI, one request of their symbols: 11 share the other Security's share-class FIGI,
+  3 are another security (two units, one depositary receipt), 3 have nothing to compare, 77 symbols are unknown
+  (2026-12-26 18:42 ET). The operator: "The 11 confirmed only (Recommended)"
+- [ ] Join the 11 confirmed pairs on the hosted store, after store preparation and before the load
 - Why fewer than the 124 ruled: that count asked only that a filing's share title say common or ordinary stock. The picker
   also holds out a company with several Securities made by Form 4 or several other named ones, a title naming another
   instrument or a class, and a named Security that states a class.
