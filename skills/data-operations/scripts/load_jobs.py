@@ -257,8 +257,11 @@ def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.paren
     defaults = chain.get("defaults") or {}
     subpipelines = [resolve_input({**defaults, "capture_run": f"{chain['capture_label']}-{definition['name']}", **definition}, sources)
                     for definition in defined(chain)]
-    for place, delivery in enumerate(one for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())):
-        delivery["position"] = place  # a forced load's revision ends with it: each delivery publishes its own
+    # A forced load's revision ends with the delivery's position: each publishes its own, numbered in the order the deliveries rank unforced,
+    # not the order they are listed in, so an older period never stands over a newer one. One that states no rank is below every one that does.
+    every = [one for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())]
+    for place, delivery in enumerate(sorted(every, key=lambda one: one.get("revision") or 0)):
+        delivery["position"] = place
     for subpipeline in subpipelines:
         priority = subpipeline.get("priority", 3)
         if type(priority) is not int or priority not in (1, 2, 3):  # `true` and `2.0` are not tiers

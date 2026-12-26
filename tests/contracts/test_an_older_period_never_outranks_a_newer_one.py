@@ -51,3 +51,22 @@ def test_the_fund_quarters_captured_together_keep_the_order_of_their_quarters(tm
     load_jobs.found.cache_clear()
     assert len(resolved["deliveries"]) == 3
     assert load_jobs.out_of_order([resolved]) == []
+
+
+def test_a_forced_load_keeps_the_order_of_the_periods_however_they_are_listed(tmp_path, monkeypatch):
+    for quarter, rank in {"2026q1": 2026122115533700005, "2026q3": 2026122115535700000}.items():
+        capture_folders.write(tmp_path, f"sec.nport-datasets/quarterly-{quarter}", [("invented.zip", b"PK")], {"facts": {}, "revision": rank})
+    jobs = tmp_path / "load-jobs.yaml"
+    part = "source: sec.nport.fund, target: mastering, minutes: 1, workers: 1, bundles: 1"
+    jobs.write_text("version: 1\ncapture_label: invented\nsubpipelines:\n"
+                    f"- {{name: newest-quarter, input: 2026q2, {part}}}\n- {{name: other-quarters, input: quarterly, {part}}}\n")
+    monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path))
+    monkeypatch.setenv(load_jobs.FORCE, "2026-12-26T17:00:00Z")
+    load_jobs.found.cache_clear()
+    forced = {}
+    for subpipeline in load_jobs.load_jobs(jobs, ROOT / "arks/finance/sources"):
+        for one in load_jobs.loads(subpipeline):
+            args = load_jobs.arguments(one)
+            forced[one["delivery"]] = int(args[args.index("--revision") + 1])
+    load_jobs.found.cache_clear()
+    assert sorted(forced, key=forced.get) == ["quarterly-2026q1", "2026q2", "quarterly-2026q3"]
