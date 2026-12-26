@@ -31,8 +31,9 @@ masters holding two of one identifier: CRD 2 accepted and 5 in review, CIK 1 in 
 - [ ] The identifier values on two masters: cause found
 - [x] The two GLEIF name rules stay (operator, 2026-12-26: "Keep them"): name plus place, no bad join found where checkable (2026-12-26 15:23 ET)
 - [x] All 48 quoted values looked up in the captured GLEIF file of 2026-09-11: 19 are not LEI-shaped, 15 are not in it, 10 belong to another name, 4 are the same name's retired LEI; no bad join (2026-12-26 15:23 ET)
-- [ ] `form4-security-ticker`: the operator's ruling, since it joins on a trading symbol
-- [x] The three custodian name rules and the three Form 4 rules that join or create a Security are removed: `test_a_symbol_no_security_holds_creates_and_joins_nothing`, `test_the_real_policy_never_joins_a_custodian_by_its_name` (2026-12-26 15:15 ET)
+- [x] A record a source's rules leave unplaced records why: `test_step_6_a_record_left_waiting_has_a_recorded_reason` (it failed with `0 == 1` once the name rules were gone) (2026-12-26 15:28 ET)
+- [ ] `form4-security-ticker` and `ncen-class-ticker`: the operator's ruling, since each joins on a trading symbol
+- [x] The three custodian name rules and the three Form 4 rules that join or create a Security are removed: `test_a_symbol_no_security_holds_creates_and_joins_nothing`, `test_a_filing_never_joins_by_the_issuer_and_symbol_another_filing_holds`, `test_the_real_policy_never_joins_a_custodian_by_its_name` failed on the old rules; ticket 43 row 6a, only for the stock rule, removed (2026-12-26 15:15 ET)
 - [ ] The name-match family, its keys and the reading columns no rule reads are removed
 - [ ] The data profile records, for each form, the unique identifiers, the relationships and the related data, and a
   script reports each matching rule's evidence; no rule without it

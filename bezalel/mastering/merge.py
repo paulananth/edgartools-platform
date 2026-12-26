@@ -410,8 +410,9 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
     exact = _match_exact_names(store, settings, records, bound, counts, binds)
     bound.update(exact)
     named |= exact
-    waits = _waiting_sources(settings)
-    waiting = [r for r in records if r["source_code"] in waits and r["subject"] not in bound]
+    # A record its source's rules leave unplaced says why (step 6): a rule that waits, or none that has what it needs.
+    placing = {rule["source"] for rule in _entity_type_rules(settings) if activated(settings.policy, settings.entity_type, rule, "bind")}
+    waiting = [r for r in records if r["source_code"] in placing and r["subject"] not in bound]
     store.open_reviews(WAITING, [(r["subject"], r["assertion_id"]) for r in waiting])
     store.index_waiting(waiting)
     held = {s: bound[s] for s in subjects if s in bound} | named
