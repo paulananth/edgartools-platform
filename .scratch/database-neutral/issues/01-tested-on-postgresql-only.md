@@ -1,6 +1,6 @@
 # Database neutral, tested on PostgreSQL only
 
-Status: in progress
+Status: resolved
 Operator: "how ca we still be database neutral but not forced to test mysql and postgress simplify"; on the MySQL
 code: "Delete it". The plan was approved with SQL Server code going too.
 
