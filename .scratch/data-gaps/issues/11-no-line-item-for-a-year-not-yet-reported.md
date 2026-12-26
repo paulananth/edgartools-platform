@@ -1,7 +1,7 @@
 # A year not yet reported has no line items
 
 Type: task
-Status: resolved
+Status: open
 Kind: loader issue
 Blocked by: none
 
@@ -17,5 +17,5 @@ Loader issue: a rule. Read on the hosted store as the catalog reader, 2026-12-20
 - [x] A period that had not ended when it was filed opens no fiscal year (`annual_end`); line item and measure tests 25 passed, split build 6 passed on PostgreSQL and MySQL (2026-12-20 15:06 ET)
 - [x] The changed spec registered on the hosted store: `sync_store.py` reports the hosted store in step with main at 03329c9a1 (2026-12-25 21:42 ET)
 - [x] The 437 rows before 1990 stay: 12 companies, 21 amounts, each on or before its filing and filed more than ten years after its period: a period a filing reported, which the rule keeps (read on the hosted store as the catalog reader) (2026-12-20 15:06 ET)
-- [x] Rebuilt; no line item or measure after the latest reported year: asked of AutoOntology: no line item and no measure for a fiscal year after 2026 (2026-12-25 21:42 ET)
+- [ ] Rebuilt; no line item or measure after the latest reported year: no line item or measure has a fiscal year after 2026, but AutoOntology counts 20 line items whose period ends after the filing that reported it; their rows read and the cause named
 - [x] Learning → skill: company-financials, a period not ended when filed opens no fiscal year (2026-12-20 15:06 ET)
