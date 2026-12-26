@@ -32,5 +32,8 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 - [x] Each quarter states the memory it takes (1.7 GB; one quarter measured at 1.62 GB), so no more start than the machine holds: six started at once on 5.9 GB and one was killed (`test_each_states_the_memory_a_quarter_takes` failed first: `assert None == 1.7`) (2026-12-25 20:36 ET)
 - [x] Holdings of the six older quarters loaded on the hosted store from this machine: run local-20261225-3 finished all six parts on 2026-12-25 (2026-12-25 21:42 ET)
 - [x] A forced load keeps the periods' order: it ranked deliveries as listed, so the 2026 second quarter, listed first, ranked below every older quarter; `test_a_forced_load_keeps_the_order_of_the_periods_however_they_are_listed` failed first (`['2026q2', ...] == ['quarterly-2026q1', ...]`), 209 load job tests pass; data-operations HOSTED-LOADS, forced loads (2026-12-26 05:17 ET)
-- [ ] A forced load of a delivery cut into several bundles: the one-second bundle step carries bundle 2 of an older delivery above bundle 1 of every newer one (`sec.company`, its bulk snapshot before the daily folders; review of #3058). Force no such source until it is fixed. N-PORT funds, N-CEN funds and Form ADV companies hold one document a delivery, so they are not affected
+- [x] A forced load keeps every bundle of an older delivery below every bundle of a newer one: a delivery takes one place for each
+  bundle and a forced load steps one place a bundle, not one second (`test_a_forced_load_keeps_every_bundle_of_an_older_delivery_below_the_newer_one`
+  failed first: `assert 2026122617000100000 < 2026122617000000001`; on this machine's captures 4,634 of 100,000 places, counted in 10 s)
+  (2026-12-26 08:28 ET)
 - [ ] Learning → skill
