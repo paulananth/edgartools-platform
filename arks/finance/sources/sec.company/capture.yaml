@@ -20,3 +20,5 @@ coverage:
   first: "20260701"
   known:
   - {from: "20260701", to: "20261127", ticket: data-gaps/03}
+  # Not captured yet: a capture is a request to the SEC, which needs the operator's permission.
+  - {from: "20261222", to: "20261224", ticket: data-gaps/03}
