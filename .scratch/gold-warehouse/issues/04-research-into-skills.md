@@ -1,6 +1,6 @@
 # Every research note becomes method in its skill
 
-Status: open
+Status: resolved
 Type: task
 
 Operator: "All the research must be on skills." Each note under `docs/research/` and `.scratch/*/research/` is read once, its
