@@ -10,6 +10,12 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 Two jobs: say how long a thing will take **before** it starts, and make a slow thing fast **from measurements**. This
 skill changes no store and no rule by itself; it hands a finding to its owner ([Hand off](#hand-off)).
 
+**A timeout is always tuned** (operator, 2026-12-26: "always apply performance tuning when there is timeout"). A query,
+check, test run or step that times out is measured, fixed by [the order below](#tune-a-slow-step) and run again before
+anything is reported. A longer limit is no fix, and "not measured" is no result. A count of the keys of a large table
+that match nothing walks the key's index one distinct value at a time (a recursive query), then counts rows only for
+the keys left; it does not scan and group the whole table.
+
 ## Estimate before starting
 
 Before a load of many deliveries, a long capture, a backfill or a rebuild:
