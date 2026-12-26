@@ -431,9 +431,14 @@ def from_zip(archive: zipfile.ZipFile) -> Get:
 
 def held_in(archive: zipfile.ZipFile, since: date | None) -> list[int]:
     """The companies a bulk file holds; with `since`, those whose own file lists a filing on or after it."""
-    return [int(name[3:13]) for name in archive.namelist() if re.fullmatch(r"CIK\d{10}\.json", name)
-            and (since is None or any(filed >= since.isoformat()
-                                      for filed in json.loads(archive.read(name))["filings"]["recent"]["filingDate"]))]
+    names = [name for name in archive.namelist() if re.fullmatch(r"CIK\d{10}\.json", name)]
+    if since:
+        try:
+            names = [name for name in names if any(filed >= since.isoformat() for filed in
+                                                   json.loads(archive.read(name))["filings"]["recent"]["filingDate"])]
+        except KeyError:
+            raise ValueError("--since: this bulk file lists no filings, so every company of it is taken") from None
+    return [int(name[3:13]) for name in names]
 
 
 def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE,
@@ -606,6 +611,8 @@ def main(argv: list[str] | None = None) -> int:
 def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
+        if args.zip and (args.until or args.filing_list):
+            raise ValueError("--zip takes no --until and no --filing-list")
         if args.filing_list:
             return main_filing_list(args, spec, progress)
         if args.ciks or args.zip:

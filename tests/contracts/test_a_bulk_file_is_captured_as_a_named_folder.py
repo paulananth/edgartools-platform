@@ -74,3 +74,17 @@ def test_a_zip_with_no_list_takes_every_company_it_holds_or_those_that_filed_sin
     receipts = [json.loads(line) for line in (folder / "receipts.jsonl").read_text().splitlines()]
     assert done == 0
     assert sorted(int(row["key"].rsplit("CIK", 1)[1].split(".")[0]) for row in receipts) == taken
+
+
+@pytest.mark.parametrize(("extra", "says"), [
+    (["--since", "2026-07-01"], "lists no filings"), (["--until", "2026-06-30"], "--zip takes no"),
+    (["--filing-list", "CIK.json"], "--zip takes no")])
+def test_a_zip_refuses_what_it_cannot_apply_and_writes_nothing(extra, says, tmp_path, capsys):
+    bulk = tmp_path / "companyfacts.zip"
+    with zipfile.ZipFile(bulk, "w") as archive:
+        archive.writestr("CIK0000000001.json", json.dumps({"cik": 1}))
+
+    code = sec_daily_capture.main(["--source", "sec.company-facts", "--captures", str(tmp_path / "out"),
+                                   "--zip", str(bulk), *extra])
+
+    assert code == 2 and says in capsys.readouterr().err and not (tmp_path / "out").exists()
