@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import time
 from pathlib import Path
 
-from sqlalchemy import Index, inspect, text
+from sqlalchemy import Index, column, func, inspect, select, table, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from bezalel.control_contract import Blocked, canonical, digest as spec_digest, sets_up, runs_on
 
@@ -98,6 +100,31 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
             if row["spec"].get("build"):
                 every_partition(engine, row["spec"])
     return result
+
+
+def filled(engine, names, seconds: int = 60, total: int = 600):
+    """For each of these that is a silver table: (table, (rows, {column: values filled})), the completeness of what a
+    load holds, or (table, why) when it could not be counted within `seconds`, or `total` seconds are spent. One
+    statement a table; a name that is no silver table (a master check's source) is left out."""
+    deadline = time.monotonic() + total
+    for name in names:
+        try:
+            if time.monotonic() > deadline:
+                yield name, "time limit"
+                continue
+            reads = inspect(engine)
+            if not reads.has_table(name, schema=silver_schema(name)):
+                continue
+            columns = [held["name"] for held in reads.get_columns(name, schema=silver_schema(name))]
+            held = table(name, *(column(each) for each in columns), schema=silver_schema(name))
+            with engine.begin() as conn:
+                conn.execute(select(func.set_config("statement_timeout", str(seconds * 1000), True)))
+                rows, *counts = conn.execute(select(func.count(), *(func.count(held.c[each]) for each in columns))
+                                             .select_from(held)).one()
+        except SQLAlchemyError as error:  # its message quotes the address: the type says enough
+            yield name, type(getattr(error, "orig", None) or error).__name__
+        else:
+            yield name, (rows, dict(zip(columns, counts)))
 
 
 def drop(engine, name: str, *, runtime_role: str) -> dict:
