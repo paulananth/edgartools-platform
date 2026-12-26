@@ -285,6 +285,8 @@ def reload(rdm, code_set: str) -> list[tuple]:
         if held(rdm, code_set, version, pin):
             previous = version
             continue
+        if previous and int(previous) > int(version):
+            raise Blocked(f"the store holds the newer {code_set} {previous}: update this checkout before a reload")
         created_by, first_words = words["versions"][version]
         rows = [json.loads(line) for line in data.decode().splitlines()]
         body = draft_of(code_set, version, rows, previous)
