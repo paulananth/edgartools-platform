@@ -81,6 +81,24 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
   then a filing under a duplicate's symbol keeps joining the duplicate.
 - Ticket 36, the JSON columns of the master store: the table design comes first.
 
+## At the next rebuild: the joins of the removed rules
+
+**Operator, 2026-12-26:** repair them "At the next rebuild" (ticket 45). Counted on the hosted store that day, read as the
+reader from `mdm.match_decision`, records still on the master the removed rule gave them:
+
+| Removed rule | Onto a master that existed | Onto a master the rule made | Still joined |
+|---|---|---|---|
+| `form4-security-issuer-symbol` | 11,104 | 3,509 (1,539 masters) | 14,613 |
+| `iapd-adv-custodian-name` | 349 | 0 | 341 |
+| `iapd-adv-custodian-name-form` | 30 | 247 (237 masters) | 277 |
+| `iapd-adv-custodian-name-place` | 27 | 608 (607 masters) | 633 |
+
+A rebuild here means the master data cleared first ([HOSTED-RESET](../../../skills/data-operations/HOSTED-RESET.md)), then
+loaded under the current rules. **The loads above do not repair these joins**: a record keeps the master it was first bound
+to, whatever a later or forced load reads. No command undoes such a join.
+
+- [ ] At the rebuild: no record is joined by a removed rule (the same count is 0)
+
 ## Waits for the operator's permission (a SEC request)
 
 - The 2025 Q3 prospectuses the SEC did not answer for (ticket 21).
