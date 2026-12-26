@@ -693,6 +693,14 @@ subpipelines:
   minutes: 60
   one_document: true
   attempts: 3
+  # About 6.6KK rows from one file.
+- name: gleif-parent-exceptions
+  source: gleif
+  target: parent-exceptions
+  input: exceptions
+  minutes: 240
+  one_document: true
+  attempts: 3
 - name: adv-custodians
   waits_for: [nport-registrant, ncen-adviser, gleif-companies, ncen-registrant]
   source: iapd.adv

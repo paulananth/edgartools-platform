@@ -9,6 +9,8 @@ catalog:
       display_name: GLEIF company records to Company
     parent-links:
       display_name: GLEIF accounting parents to Company links
+    parent-exceptions:
+      display_name: GLEIF reasons for reporting no parent
 # Where the Golden Copy comes from. Declaring it sends no request: the pipes
 # switch on over files already captured, apart from live acquisition (operator,
 # 2026-10-19; ticket 114).
@@ -21,7 +23,6 @@ acquisition:
       datasets:
       - gleif.level1.v1
       - gleif.relationships.v1
-      - gleif.reporting_exceptions.v1
       scope:
       - publication
       capabilities:
@@ -70,6 +71,15 @@ bookkeeping:
       run: {facts: [publication_count]}
       extract: parent-links.yaml
       master: {keys: {dataset: gleif.relationships.v1, record_column: record, table: relationships}}
+    # Why an entity reports no parent, straight to silver: the exceptions file is never merged.
+    parent-exceptions:
+      grain: run
+      run: {facts: [publication_count, published]}
+      delivered: {key: '(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})-\d{4}-gleif-goldencopy-repex-golden-copy[.]json[.]zip$', fact: published}
+      extract: exceptions.yaml
+      silver:
+        - {name: land, land: {silver: gleif_parent_exception, table: parent_exception}}
+        - {name: land_reference, land: {silver: gleif_parent_exception_reference, table: parent_exception_reference}}
 bronze:
   family: gleif
 dataset_contracts:
@@ -85,7 +95,6 @@ dataset_contracts:
       - outside_approved_company_scope
       - unsupported_identity_kind
       - classification_deferred
-      - reported_parent_exception
       - invalid_lei
       - invalid_lei_checksum
       - quality_name_present
@@ -425,7 +434,6 @@ dataset_contracts:
       nonblocking_deferred_reasons:
       - outside_approved_company_scope
       - unsupported_identity_kind
-      - reported_parent_exception
       - invalid_lei
       - invalid_lei_checksum
       family: gleif
@@ -571,110 +579,3 @@ dataset_contracts:
           properties:
             source_relationship_status: RelationshipRecord.Relationship.RelationshipStatus.$
             source_registration_status: RelationshipRecord.Registration.RegistrationStatus.$
-  gleif.reporting_exceptions.v1:
-    contract:
-      provider: GLEIF
-      nonblocking_deferred_reasons:
-      - outside_approved_company_scope
-      - unsupported_identity_kind
-      - reported_parent_exception
-      - invalid_lei
-      - invalid_lei_checksum
-      family: gleif
-      schema_version: gleif-native-record-v1
-      publication_families:
-      - golden_copy
-      record_key: native LEI or composite source key
-      publication_key: verified GLEIF release
-      effective_time: LastUpdateDate or unknown
-      semantics: patch; absence never retires an identity
-      adapter:
-        reading:
-          source: gleif
-          read:
-            format: json
-            limits:
-              max_bytes: 33554432
-              max_records: 1
-            assertions:
-            - test:
-                test:
-                  path: .
-                  kind: object
-              reason: Mapped input must be an object
-            tables:
-              mapped:
-                each: .
-                dq_checks:
-                # The checks the older reader made before mapping (`gleif_source.record_evidence`, retired in Issue 20 L6), in its
-                # order, now the contract's own (L6; operator, 2026-10-10: refusals live in the MDM contract).
-                - check: identifier
-                  identifier: lei
-                  column: _lei
-                  on_fail: defer
-                # A flag with a value blocks until someone decides.
-                - check: absent
-                  column: _deletion
-                  reason: gleif_deletion_flag
-                  on_fail: defer
-                - check: in_set
-                  column: _category
-                  values: [DIRECT_ACCOUNTING_CONSOLIDATION_PARENT, ULTIMATE_ACCOUNTING_CONSOLIDATION_PARENT]
-                  reason: unsupported_exception_category
-                  on_fail: defer
-                columns:
-                  _lei:
-                    value:
-                      path: LEI.$
-                      type: text
-                      path_mode: literal
-                  _deletion:
-                    # The older reader read a non-object Extension as the flag itself (operator, 2026-10-10:
-                    # keep failing closed): an object holds the flag, anything else is it.
-                    choose:
-                      condition:
-                        test:
-                          path: Extension
-                          kind: object
-                      then:
-                        value:
-                          path: Extension.gleif:Deletion
-                          path_mode: literal
-                      else:
-                        value:
-                          path: Extension
-                          path_mode: literal
-                  _category:
-                    value:
-                      path: ExceptionCategory.$
-                      type: text
-                      path_mode: literal
-                  fields:
-                    object:
-                      fields: {}
-                  matching:
-                    object:
-                      fields: {}
-        version: gleif-native-record-v1
-        native_member: reporting_exceptions
-        retain_deferred: true
-        source_record_provenance: true
-        provenance:
-          native_record: .
-        # GLEIF's reasons for not reporting a parent (REPEX 2.1 ExceptionReasonEnum, with its
-        # deprecated values); each must be one, and a record states at least one.
-        every_in:
-        - path: ExceptionReason
-          item: $
-          values: [NO_LEI, NATURAL_PERSONS, NON_CONSOLIDATING, NO_KNOWN_PERSON, NON_PUBLIC,
-                   BINDING_LEGAL_COMMITMENTS, LEGAL_OBSTACLES, DISCLOSURE_DETRIMENTAL,
-                   DETRIMENT_NOT_EXCLUDED, CONSENT_NOT_OBTAINED]
-          missing: missing_exception_reason
-          reason: invalid_exception_reason
-        # An exception is retained source evidence, not a new Company binding or a
-        # fabricated parent edge: every record waits with this reason.
-        retained_as: reported_parent_exception
-        kind: company
-        record_key:
-        - LEI.$
-        - ExceptionCategory.$

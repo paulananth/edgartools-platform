@@ -15,6 +15,9 @@ list. Nothing here has been run.
    engine's `contains` test (ticket 29) must be in it.
 - [ ] Publish `financial-line-items` version 2 to the hosted RDM (`reload_rdm.py`, ticket 37).
 - [ ] Then register the silver specs that changed (tickets 34, 35, 37), as the silver owner.
+- [ ] Register the two new tables `gleif_parent_exception` and `gleif_parent_exception_reference` (ticket 20) and add them to the
+   managed mirror ([HOSTED-LOADS](../../../skills/data-operations/HOSTED-LOADS.md) names both steps). The readiness gate reads the
+   committed lists, so an image holding ticket 20 refuses every load until both are done.
 
 ## The loads, in order
 
@@ -27,6 +30,7 @@ list. Nothing here has been run.
 | 5 | `prospectus` | normal | 09, 21 | Nine prospectus quarters, 7,636 filings | not measured: time the first bundles |
 | 6 | `ownership-symbols-part-1` to `-4` | forced | 29 | Names for Securities known only by a symbol | not measured: time the first bundles |
 | 7 | `ncen-class` | forced, after 6 | 29 | Share class names | not measured: time the first bundles |
+| 8 | `gleif-parent-exceptions` | normal | 20 | Why an entity reports no parent: one file, 6,576,354 reason rows and 3,016 reference rows | not measured: watch the first pieces |
 
 The load's finish then rebuilds line items and measures: every company's, since version 2 changes their build. A full
 rebuild took 2 to 3 hours (12-23, 12-26). Then: the views applied to AutoOntology, the gap audit again, and one full question run.
@@ -44,6 +48,7 @@ the gap audit for companies held twice.
 - [ ] 5 `prospectus`
 - [ ] 6 `ownership-symbols-part-1` to `-4`, forced
 - [ ] 7 `ncen-class`, forced
+- [ ] 8 `gleif-parent-exceptions`
 
 ## Already loaded, not to be run again
 
@@ -59,7 +64,6 @@ Read from the load logs and counted on the hosted store, 2026-12-26.
 ## Not on the list: the fix is not ready
 
 - Ticket 08, Securities mastered from the older fund report quarters: waits for the lookup size fix (hosted-load-aws 27).
-- Ticket 20, why a company reports no parent: the table is not built. Its file is in the bucket only.
 - Ticket 29, joining the 124 Securities: no step joins two Securities on a ruling.
 - Ticket 35, the Form ADV date held as text: merged only together with its drop and reload, or loads are refused.
 - Ticket 36, the JSON columns of the master store: the table design comes first.

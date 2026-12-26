@@ -8,10 +8,8 @@ one means removing it here.
 
 from bezalel.rules import files
 
-# Dataset Contracts that name an entity type and never reach mastering. FINDING (ticket 204, 2026-11-09, step 1):
-# GLEIF's reporting-exception file says why an entity names no parent; nothing prepares or merges it. Remove the name here
-# when it is fixed.
-KNOWN_GAPS = {"gleif.reporting_exceptions.v1"}
+# Dataset Contracts that name an entity type and never reach mastering.
+KNOWN_GAPS: set[str] = set()
 
 
 def sources() -> dict[str, dict]:

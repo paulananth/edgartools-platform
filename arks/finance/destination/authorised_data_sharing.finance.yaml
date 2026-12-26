@@ -1,6 +1,16 @@
 # The finance ark's part of authorised_data_sharing.yaml: read with the core's file and every other ark's part.
 tables:
 - layer: silver
+  table: gleif_parent_exception
+  scope: history
+  grain: one row per LEI, parent asked about and reason as filed
+  requirement: sources/gleif/silver-parent-exception.yaml
+- layer: silver
+  table: gleif_parent_exception_reference
+  scope: history
+  grain: one row per LEI, parent asked about and reference as filed
+  requirement: sources/gleif/silver-parent-exception-reference.yaml
+- layer: silver
   table: adv_custodian
   scope: history
   grain: one row per filing and custody row (a custodian listed twice is two rows)

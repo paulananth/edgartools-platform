@@ -11,3 +11,6 @@ inputs:
   relationships:
     folders: "gleif.relationships/daily-*"
     newest: true
+  exceptions:
+    folders: "gleif.reporting-exceptions/daily-*"
+    newest: true

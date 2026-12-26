@@ -17,10 +17,20 @@ ticket 248). To take it up again, first match it against the Securities held the
 
 ## Checklist
 
-- [ ] The file profiled: its key (LEI and category, or more when a record states several reasons), its reasons and its dates
-- [ ] A silver table: LEI, category, reason, the Company's master id; its spec, checks and the reason's code list in RDM
-- [ ] A load job for the newest file alone, straight to silver, never through the merge
-- [ ] Proved on a disposable store with real records; the time for the whole file measured before the hosted load
-- [ ] Loaded to the hosted store and counted against the file's own record count
-- [ ] Asked of AutoOntology: which companies report no parent, and why
-- [ ] Learning → skill
+- [x] The file profiled: 6,562,010 records, one per LEI and parent asked about; 182 repeat a reason; ten reason codes, all in the
+  checks (data-profiling run, 2026-12-21 publication) (2026-12-26 11:26 ET)
+- [x] Silver tables `gleif_parent_exception` and `gleif_parent_exception_reference`, keyed by place in the record; checks measured
+  with the writer's own code (99 rows with a wrong LEI check digit); match shares measured: 0.83 and 0.73, the rest held back
+  by the Company rule (contract and architecture suites) (2026-12-26 11:26 ET)
+- [ ] ~~The Company's master id as a column~~ deferred: silver holds no master id; the `lei` link finds the Company
+- [ ] ~~The reason code list in RDM~~ deferred to this ticket, after the load: GLEIF's format page gives no definition for five
+  codes, and RDM codes need one
+- [x] A load job for the newest file alone, straight to silver (`gleif-parent-exceptions`; `load --prerequisites` reads one
+  document) (2026-12-26 11:26 ET)
+- [x] A record GLEIF marks deleted refuses the file, as the removed merge reading did
+  (`test_a_record_marked_deleted_refuses_the_file`) (2026-12-26 11:26 ET)
+- [x] The merge reading `gleif.reporting_exceptions.v1` and the engine options only it used removed (2026-12-26 11:26 ET)
+- [ ] ~~Proved on a disposable store~~ deferred: no proof once tests and review pass (operator, 2026-12-22)
+- [ ] Loaded to the hosted store and counted against the file's own record count (load list, ticket 43)
+- [ ] Asked of AutoOntology: which companies report no parent, and why (after the load)
+- [ ] Learning → skill: a list in a record is keyed by its place, a file read in pieces is not a snapshot (PR #3066)

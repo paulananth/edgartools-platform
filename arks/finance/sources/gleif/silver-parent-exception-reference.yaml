@@ -1,0 +1,58 @@
+# The references GLEIF reporting exceptions give beside a reason (ticket data-gaps/20).
+table: gleif_parent_exception_reference
+definition: "A reference an entity gives with its reason for reporting no accounting parent, from GLEIF reporting exceptions."
+grain: "one row per LEI, parent asked about and reference as filed"
+columns:
+- name: lei
+  type: VARCHAR
+  nullable: false
+  definition: "The Legal Entity Identifier of the entity that reports the exception; the key to its Company."
+  source: "LEI"
+  sensitivity: none
+- name: category
+  type: VARCHAR
+  nullable: false
+  definition: "The parent asked about: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT or ULTIMATE_ACCOUNTING_CONSOLIDATION_PARENT."
+  source: "ExceptionCategory"
+  sensitivity: none
+- name: position
+  type: BIGINT
+  nullable: false
+  definition: "The reference's place among those its record gives for that parent, from 1."
+  source: "the order in the record"
+  sensitivity: none
+- name: reference
+  type: VARCHAR
+  nullable: false
+  definition: "The reference as filed with the exception."
+  source: "ExceptionReference"
+  sensitivity: none
+- name: published
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: false
+  definition: "The day of the GLEIF publication that last gave the row. A row older than the newest publication is no longer reported."
+  source: "the date in the file's name"
+  sensitivity: none
+key:
+- lei
+- category
+- position
+links:
+- columns:
+  - lei
+  kinds: [company]
+  identifier: lei
+  to_part: entity
+  source_key: lei
+  # Measured on the publication of 2026-12-21 against the hosted store: 2,207 of 3,016 rows have a Company.
+  # The rest are entities the Company rule holds back (not active, funds, sole proprietors, government and international bodies,
+  # annulled or duplicate records): all but 2 of 542,459 unmatched LEIs, read from GLEIF's company file.
+  inclusion: 0.73
+time:
+  as_of: published
+  as_at: published
+  event_time: null
+partition: []
+load_mode: upsert
+why: >-
+  Few records give a reference (2,984 of 6,562,010 on 2026-12-21); a table of their own keeps the reason table narrow.
