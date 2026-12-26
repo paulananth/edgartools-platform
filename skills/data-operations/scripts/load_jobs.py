@@ -2730,6 +2730,25 @@ def derive_workers(beside: int = 0) -> int:
     return 1 if free is None else max(1, min(int(free / DERIVE_WORKER_GB) - beside, os.cpu_count() or 1))
 
 
+def quality_audit(env: dict, state: Path) -> int:
+    """What the finished subpipelines' quality checks and the loaded silver tables say, by data quality dimension
+    (`rules quality-audit`), in chain-<RUN>-quality.log. It reads only, and never fails the load."""
+    done = done_subpipelines(state)
+    try:
+        runs = sorted({found for subpipeline in load_jobs() if subpipeline["name"] in done
+                       and (found := run_to_publish(subpipeline))})
+        if not runs:
+            note("quality audit: no finished run to read", state)
+            return 0
+        code = run(["rules", "quality-audit", *(part for found in runs for part in ("--bookkeeping-run", found))], env,
+                   LOGS / f"chain-{RUN}-quality.log")
+    except Exception as error:  # noqa: BLE001  the audit describes a load and never decides it
+        code = 1
+        note(f"quality audit: {type(error).__name__}", state)
+    note(f"quality audit rc={code}: chain-{RUN}-quality.log", state)
+    return code
+
+
 def finish(env: dict, state: Path) -> bool:
     """After the loads, together: the derived tables (line items and measures) and the links tables with the master binding (a silver row finds its master by a join on it,
     so no id is filled). Each reads the stored records and writes tables of its own, so none waits for another.
@@ -2746,6 +2765,7 @@ def finish(env: dict, state: Path) -> bool:
 
     with ThreadPoolExecutor(len(builds)) as pool:
         codes = dict(zip(builds, pool.map(build, builds)))
+    quality_audit(env, state)
     note(f"finish took {(time.monotonic() - began) / 60:.1f} min", state)
     failed = [f"{name} rc={code}" for name, code in codes.items() if code]
     if failed:

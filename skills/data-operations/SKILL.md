@@ -201,7 +201,7 @@ with `infra/load-pipeline/load.sh <subpipeline>...`, not from a checkout.
 For disposable qualification, [prove the configured path](../data-onboarding/LOAD.md#prove-the-configured-path).
 
 `load_jobs.py --auto` takes ready subpipelines by priority, then longest chain.
-By hand: `--begin`, one `--lane <number>` for each lane you run at once, then `--finish`.
+By hand: `--begin`, one `--lane <number>` for each lane you run at once, then `--finish`. The finish ends with the data quality audit by dimension (`chain-<RUN>-quality.log`, [data-quality](../data-quality/SKILL.md)): it reads only and never fails the load.
 `waits_for` defines dependencies; each lane is one slot. Run labels can repeat.
 `--status` reports whether a state file matches the store and its generation or is set aside.
 Size `--workers` and `--bundles` by **Fit the load into the window**.

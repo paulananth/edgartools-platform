@@ -172,6 +172,11 @@ CHECKS = {
     "in_hierarchy@1": (_in_hierarchy, {"table", "sha256", "field"}),
 }
 
+# The data quality dimension each check measures (bezalel/quality_audit.py lists them).
+DIMENSIONS = {"present@1": "completeness", "placeholder@1": "completeness", "in_set@1": "validity", "pattern@1": "validity",
+              "identifier_check_digit@1": "validity", "registered_agent_address@1": "validity",
+              "in_reference@1": "validity", "in_hierarchy@1": "consistency"}
+
 
 # --- fixes: record -> the paths they changed ------------------------------------
 

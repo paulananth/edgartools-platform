@@ -258,6 +258,26 @@ def _bookkeeping_quality(run_id: str) -> dict:
         bookkeeping.close()
 
 
+def _quality_audit(args) -> int:
+    """The end-of-load data quality audit: it reads what the runs kept and counts the filled values, and runs no check."""
+    from bezalel import quality_audit
+    from bezalel.database_connections import store_engine
+    from bezalel.silver_writer import database
+
+    try:
+        audit = quality_audit.by_dimension([_bookkeeping_quality(run) for run in args.bookkeeping_run])
+        engine = store_engine("silver")
+        try:
+            filled = database.filled(engine, audit)
+        finally:
+            engine.dispose()
+    except Exception as error:  # a driver's message quotes the address, password included
+        print(f"quality audit: {type(error).__name__}", file=sys.stderr)
+        return 1
+    print("\n".join(quality_audit.lines(audit, filled)))
+    return 0
+
+
 def _bookkeeping_status(run_id: str) -> dict:
     """Read bounded Bookkeeping execution evidence without exposing its errors."""
     from bezalel.bookkeeping.clean.cli import configured_bookkeeping
@@ -690,6 +710,10 @@ def register(subparsers):
                          help="publish: set every glossary term to Draft (a steward approves it); "
                               "by default the server's own status is left alone")
     catalog.set_defaults(handler=_catalog)
+    audit = commands.add_parser(
+        "quality-audit", help="What runs' quality checks and the loaded silver tables say, by data quality dimension")
+    audit.add_argument("--bookkeeping-run", action="append", required=True, help="A run to read; repeat for each")
+    audit.set_defaults(handler=_quality_audit)
     check = commands.add_parser("check", help="Check each rules file, offline: it loads, its targets and "
                                 "acquisition hold, the merge rules pass. A run makes the same check")
     check.add_argument("--source", action="append", help="Only this source (repeatable); default every file")

@@ -451,10 +451,12 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   fits every column: shape, format, valid, type, kind, check, data, value, correct. If the id would still read the same on
   another column, it says nothing; measure the delivery, read the standard, and write what you found. The `why` opens with
   the harm a failing row does (what it cannot join, what it misleads), then the dimension. The catalog shows the `why` first.
-- **Name the dimension in the `why`** (completeness, validity, consistency,
-  uniqueness, timeliness, or accuracy). Accuracy requires a declared authoritative
-  reference or governed cross-source comparison; without one, report it unknown.
-  The business catalog groups cases by dimension.
+- **A check's dimension is its test type's** (completeness, validity, consistency, uniqueness, timeliness, or accuracy),
+  declared once with the type in the engine, never on a rule; the `why` still names it for the reader. Accuracy requires a
+  declared authoritative reference or governed cross-source comparison; no test type measures it, so it reads "not
+  measured". Every load ends with the audit by dimension (`bezalel rules quality-audit --bookkeeping-run <id>`): checks
+  failed per table and dimension, the filled share of each silver table's columns, and "not measured" where no check ran.
+  Read it after a load, and write the missing check for a "not measured" that matters ([WORTH.md](WORTH.md)).
 - **Start with the checks that run today**, measure each on the delivery, and
   list the others as the work for a new test type.
 

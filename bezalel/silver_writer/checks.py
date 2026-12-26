@@ -479,7 +479,9 @@ def _valid_newest(item: dict, spec: dict, names: list[str], types: dict[str, str
 
 
 class TestType(NamedTuple):
-    """One test type: the keys it takes beside id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
+    """One test type: the data quality dimension it measures (bezalel/quality_audit.py lists them); the keys it takes beside
+    id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
+    dimension: str
     arguments: frozenset
     validate: Callable[[dict, dict, list[str], dict[str, str]], None]
     fails: Callable[[dict, list[dict], date], list[int]]
@@ -487,21 +489,21 @@ class TestType(NamedTuple):
 
 
 TEST_TYPES: dict[str, TestType] = {
-    "identifier": TestType(frozenset({"column", "type"}), _valid_identifier, _identifier,
+    "identifier": TestType("validity", frozenset({"column", "type"}), _valid_identifier, _identifier,
                            frozenset({"refused_as", "stand_ins"})),
-    "stand_in": TestType(frozenset({"column", "values"}), _valid_stand_in, _stand_in),
-    "in_set": TestType(frozenset({"column", "values"}), _valid_in_set, _in_set),
-    "one_value": TestType(frozenset({"column", "per"}), _valid_one_value, _one_value),
-    "not_after": TestType(frozenset({"column", "later"}), _valid_not_after, _not_after),
-    "reason_if_empty": TestType(frozenset({"column", "reason"}), _valid_reason_if_empty, _reason_if_empty),
-    "parts_sum": TestType(frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
-    "at_least": TestType(frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
-    "at_most": TestType(frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
-    "out_of_scale": TestType(frozenset({"column", "within", "order", "times", "side"}), _valid_out_of_scale, _out_of_scale,
+    "stand_in": TestType("completeness", frozenset({"column", "values"}), _valid_stand_in, _stand_in),
+    "in_set": TestType("validity", frozenset({"column", "values"}), _valid_in_set, _in_set),
+    "one_value": TestType("consistency", frozenset({"column", "per"}), _valid_one_value, _one_value),
+    "not_after": TestType("consistency", frozenset({"column", "later"}), _valid_not_after, _not_after),
+    "reason_if_empty": TestType("completeness", frozenset({"column", "reason"}), _valid_reason_if_empty, _reason_if_empty),
+    "parts_sum": TestType("consistency", frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
+    "at_least": TestType("validity", frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
+    "at_most": TestType("validity", frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
+    "out_of_scale": TestType("consistency", frozenset({"column", "within", "order", "times", "side"}), _valid_out_of_scale, _out_of_scale,
                              frozenset({"ends"})),
-    "not_null": TestType(frozenset({"column"}), _valid_not_null, _not_null),
-    "unique": TestType(frozenset({"columns"}), _valid_unique, _unique),
-    "pattern": TestType(frozenset({"column", "regex"}), _valid_pattern, _pattern),
-    "row_count": TestType(frozenset({"minimum", "maximum"}), _valid_row_count, _row_count),
-    "newest": TestType(frozenset({"column", "days"}), _valid_newest, _newest),
+    "not_null": TestType("completeness", frozenset({"column"}), _valid_not_null, _not_null),
+    "unique": TestType("uniqueness", frozenset({"columns"}), _valid_unique, _unique),
+    "pattern": TestType("validity", frozenset({"column", "regex"}), _valid_pattern, _pattern),
+    "row_count": TestType("completeness", frozenset({"minimum", "maximum"}), _valid_row_count, _row_count),
+    "newest": TestType("timeliness", frozenset({"column", "days"}), _valid_newest, _newest),
 }

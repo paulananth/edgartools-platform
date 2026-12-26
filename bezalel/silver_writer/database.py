@@ -8,7 +8,7 @@ import copy
 import hashlib
 from pathlib import Path
 
-from sqlalchemy import Index, inspect, text
+from sqlalchemy import Index, column, func, inspect, select, table, text
 
 from bezalel.control_contract import Blocked, canonical, digest as spec_digest, sets_up, runs_on
 
@@ -98,6 +98,23 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
             if row["spec"].get("build"):
                 every_partition(engine, row["spec"])
     return result
+
+
+def filled(engine, names) -> dict:
+    """{table: (rows, {column: values filled})} for each of these that is a silver table: the completeness of what a load
+    holds. One statement a table; a name that is no silver table (a master check's source) is left out."""
+    found = {}
+    reads = inspect(engine)
+    for name in names:
+        if not reads.has_table(name, schema=silver_schema(name)):
+            continue
+        columns = [held["name"] for held in reads.get_columns(name, schema=silver_schema(name))]
+        held = table(name, *(column(each) for each in columns), schema=silver_schema(name))
+        with engine.connect() as conn:
+            rows, *counts = conn.execute(select(func.count(), *(func.count(held.c[each]) for each in columns))
+                                         .select_from(held)).one()
+        found[name] = (rows, dict(zip(columns, counts)))
+    return found
 
 
 def drop(engine, name: str, *, runtime_role: str) -> dict:
