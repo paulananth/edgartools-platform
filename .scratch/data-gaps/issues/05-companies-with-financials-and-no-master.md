@@ -16,10 +16,27 @@ It also costs answers (2026-12-25): of 3,800 filers reporting net income for fis
 record, 12 of them with more than 1 billion US dollars of profit. One is among the ten most profitable, and the question
 service once dropped it from that ten for having no name.
 
+## Where the companies are
+
+Read on the hosted store as the reader, 2026-12-26. 3,548 companies with line items and measures have no Company and are
+not held back: 774,387 line item rows.
+
+| Where their filing list is | Companies |
+|---|---|
+| `sec.submissions.company/named-20261224`, which row 1 of [the load list](43-one-ordered-load-list.md) reads | 48 |
+| No captured folder a load reads | 3,500 |
+| `sec.submissions.bulk/bulk-20261225/submissions.zip`, on this Mac | all 3,548 |
+
+The `named` capture takes filers with a filing since 2026-07-01. These companies mostly stopped filing before it (the year
+of the last figure each filed runs from 2012 to 2026, most from 2017 to 2025), so no load on the list adds 3,500 of them.
+They can be captured from the bulk file with no SEC request.
+
 ## Checklist
 
 - [x] The companies with an unknown statement format compared with those without a master: 3,658 of 3,659 are the same (2026-12-20 14:50 ET)
 - [ ] The 71 captured ones: their stored reason read and carried into the company masters' reload, the rule side of this gap
-- [ ] Loaded with ticket 03's capture; the six failing Gold link tests on company facts pass
+- [x] Traced: the missing companies matched against every captured filing list and the bulk file (2026-12-26 18:08 ET)
+- [ ] The 3,500 captured from the bulk file as a folder a company load reads, and added to the load list
+- [ ] Loaded; the six failing Gold link tests on company facts pass
 - [ ] Measures with an unknown statement format counted again
 - [ ] Learning → skill
