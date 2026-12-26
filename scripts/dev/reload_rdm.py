@@ -277,15 +277,17 @@ def reload(rdm, code_set: str) -> list[tuple]:
     words = WORDS[code_set]
     done = []
     previous = None
-    for version in sorted(words["versions"]):
+    versions = sorted(words["versions"], key=int)
+    pins = {v: json.loads((PUBLISHED / code_set / v / "pin.json").read_text())["sha256"] for v in versions}
+    newest_held = next((v for v in reversed(versions) if held(rdm, code_set, v, pins[v])), None)
+    if newest_held:  # publishing a version removes the one before it, so none before the newest held is drafted again
+        previous, versions = newest_held, versions[versions.index(newest_held) + 1:]
+    for version in versions:
         folder = PUBLISHED / code_set / version
         data = (folder / "canonical.jsonl").read_bytes()
-        pin = json.loads((folder / "pin.json").read_text())["sha256"]
+        pin = pins[version]
         if hashlib.sha256(data).hexdigest() != pin:
             raise Blocked(f"{code_set} {version}: the repository's file is not its pin")
-        if held(rdm, code_set, version, pin):
-            previous = version
-            continue
         created_by, first_words = words["versions"][version]
         rows = [json.loads(line) for line in data.decode().splitlines()]
         body = draft_of(code_set, version, rows, previous)
