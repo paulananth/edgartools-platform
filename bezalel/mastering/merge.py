@@ -708,11 +708,44 @@ def _bind_decision(settings: Settings, rule: dict, subject: str, assertion_id, e
             "policy_digest": settings.policy_digest}
 
 
+def _withhold_held_elsewhere(store, settings: Settings, records: list[dict], bindings: dict) -> None:
+    """An identifier its contract declares `held_once` stays on one golden record, however it arrives (a new record, or
+    a later revision of one already bound): the oldest of those that hold it, else the oldest of those that now state
+    it, keeps it; it is withheld from every other record that states it."""
+    contracts = settings.policy["kinds"][settings.entity_type]["identifiers"]
+    stating = defaultdict(list)  # {(namespace, value): [(golden record, record)]}
+    for record in records:
+        for namespace, contract in contracts.items():
+            if contract.get("held_once"):
+                for value in _listed(record["identifiers"].get(namespace)):
+                    stating[(namespace, value)].append((bindings[record["subject"]], record["subject"]))
+    if not stating:
+        return
+    wanted = defaultdict(set)
+    for namespace, value in stating:
+        wanted[namespace].add(value)
+    holding = defaultdict(set)
+    for namespace, value, entity in store.holders(wanted):
+        holding[(namespace, value)].add(entity)
+    given = store.withheld(sorted({subject for claims in stating.values() for _, subject in claims}))
+    gave_way = {(subject, w["namespace"], w["raw"]) for subject, rows in given.items() for w in rows}
+    rows = []
+    for (namespace, value), claims in stating.items():
+        among = holding[(namespace, value)] or {entity for entity, subject in claims if (subject, namespace, value) not in gave_way}
+        if len(among | {entity for entity, _ in claims}) < 2:
+            continue
+        keeper = (store.oldest(sorted(among)) or sorted(among))[0]
+        rows += [(subject, namespace, value) for entity, subject in claims
+                 if entity != keeper and (subject, namespace, value) not in gave_way]
+    store.add_withheld(sorted(set(rows)))
+
+
 def _write_masters(store, settings: Settings, entities: list, counts: Counter) -> set:
     store.lock_masters(entities)  # beside another merge: its members, once it commits, are read in
     records = [json.loads(body) for body in store.member_bodies(entities)]
     bindings = store.members_bound(entities)
     subjects = sorted({r["subject"] for r in records})
+    _withhold_held_elsewhere(store, settings, records, bindings)
     claims = prepare_current_records(records, settings.as_of, set())
     identities = {e: {"entity_id": e, "kind": settings.entity_type, "published_at": settings.as_of} for e in entities}
     masters, reviews, _ = prepare_master_records({

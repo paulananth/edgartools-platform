@@ -130,7 +130,7 @@ it in their own tickets ("Security now, others next tickets").
 | Never | Instead |
 |---|---|
 | Join two Securities on a ticker, a ticker and exchange, or a Bloomberg ID | Lookup only (the composite and share-class FIGIs are lookup only too; a listing FIGI matches, "The mastering process") |
-| Let one identifier sit on two Securities | Every proof counts `identifiers_on_two_masters`; it must be 0 |
+| Let one identifier sit on two Securities | Every proof counts `identifiers_on_two_masters`; it must be 0. A contract that says `held_once` (ISIN) keeps it on the oldest holder, whether the value arrives with a new record or a later one of a mastered Security |
 | Let an OpenFIGI ISIN answer create a second Security for an issue its CUSIP answer already made | It joins that Security by a shared listing FIGI in MDM; FIGIs leading to two Securities merge them, the oldest surviving (built, A2a; a pair a steward split stays apart and goes to review) |
 | Let a filed CUSIP and ISIN merge two Securities | Never: the record binds by its CUSIP, else an ISIN; an ISIN another Security holds is not added |
 | Fill a security-level field by guessing between disagreeing listings | Take the primary listing's value, else leave it blank (decided) |
