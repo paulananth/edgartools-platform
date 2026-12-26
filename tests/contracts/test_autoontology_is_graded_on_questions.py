@@ -40,6 +40,10 @@ def answered(rows, sql="SELECT 1", text="Two wards."):
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T00:00:00.000", "n": 4}], "right"),  # a day may carry midnight
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-30T00:00:00.000", "n": 4}], "wrong"),
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T09:30:00", "n": 4}], "wrong"),  # another time is no day
+    ([("North", 100, None)], [{"w": "North", "a": None, "b": 100}], "wrong"),  # an empty figure has its place too
+    ([("North", 100, None)], [{"w": "North", "a": 100, "b": None}], "right"),
+    ([("North", 12), ("South", 9)], [{"w": "North", "rank": 12, "beds": 3}, {"w": "South", "rank": 1, "beds": 9}], "wrong"),  # one column answers each
+    ([("North", 12), ("South", 9)], [{"rank": 1, "w": "North", "beds": 12}, {"rank": 2, "w": "South", "beds": 9}], "right"),
     ([], [], "right"),
     ([], [{"n": 5}], "wrong"),
 ])

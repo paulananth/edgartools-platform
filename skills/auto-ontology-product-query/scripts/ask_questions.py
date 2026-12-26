@@ -86,30 +86,30 @@ def same(one, other):
         return str(one).strip().casefold() == str(other).strip().casefold()
 
 
+def columns_of(wanted, rows):
+    """Each way the answer's columns can stand for the store's, the same for every row: figures in the store's order and names
+    in the store's order, an empty figure in its place; an answer may hold more, and may set a name before or after its figures."""
+    wide = min(len(row) for row in rows)
+    could = [[at for at in range(wide) if all(any(same(each[place], row[at]) for row in rows) for each in wanted)]
+             for place in range(len(wanted[0]))]
+    numeric = [all(each[place] is None or figure(each[place]) for each in wanted) for place in range(len(wanted[0]))]
+    for chosen in itertools.product(*could):
+        if len(set(chosen)) == len(chosen) and all(
+                (chosen[one] < chosen[two]) for one in range(len(chosen)) for two in range(one + 1, len(chosen)) if numeric[one] is numeric[two]):
+            yield chosen
+
+
 def figure(value):
     return isinstance(value, (int, float, Decimal)) or (isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?(E[+-]?\d+)?", value) is not None)
 
 
-def held_by(wanted, row):
-    """Whether the row holds each wanted value in a place of its own, figures in the store's order and names in the store's order:
-    an answer may hold more, and may set a name before or after its figures."""
-    for kind in (True, False):
-        places = iter(row)
-        if not all(any(same(value, held) for held in places) for value in wanted if figure(value) is kind):
-            return False
-    return True
-
-
-def paired(wanted, rows):
-    """Whether each wanted row has a row of its own among as many rows, in any order. A wanted row that finds its rows taken moves
-    their holders to other rows, so many alike rows cost no more than a few."""
-    if len(wanted) != len(rows):
-        return False
-    holds = [[held_by(each, row) for row in rows] for each in wanted]
+def matched(holds):
+    """Whether each wanted row has a row of its own, in any order. A wanted row that finds its rows taken moves their holders to
+    other rows, so many alike rows cost no more than a few."""
     taker = {}
 
     def place(one, seen):
-        for at in range(len(rows)):
+        for at in range(len(holds)):
             if holds[one][at] and at not in seen:
                 seen.add(at)
                 if at not in taker or place(taker[at], seen):
@@ -117,7 +117,17 @@ def paired(wanted, rows):
                     return True
         return False
 
-    return all(place(one, set()) for one in range(len(wanted)))
+    return all(place(one, set()) for one in range(len(holds)))
+
+
+def paired(wanted, rows):
+    """Whether each wanted row has a row of its own among as many rows, read from the same columns throughout."""
+    if len(wanted) != len(rows):
+        return False
+    if not wanted:
+        return True
+    return any(matched([[all(same(value, row[at]) for value, at in zip(each, chosen)) for row in rows] for each in wanted])
+               for chosen in columns_of(wanted, rows))
 
 
 def admits(text, says):
