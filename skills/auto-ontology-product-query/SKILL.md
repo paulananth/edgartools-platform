@@ -73,7 +73,7 @@ figures alone, or wrong names grade right. Read an expected query's rows before 
 
 | Verdict | Meaning |
 |---|---|
-| right | Each expected row is one of the answer's rows, it holds no other, and it says what its data lacks |
+| right | Each expected row is one of the answer's rows, read from the same columns in every row (an empty figure in its place), it holds no other, and it says what its data lacks |
 | wrong | A row differs, is lacking or is extra; or a declining question was given a value |
 | silent on coverage | The rows are right and the answer does not say the data is partial |
 | no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |

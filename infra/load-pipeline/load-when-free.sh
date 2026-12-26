@@ -3,7 +3,7 @@
 # wait and try again. The arguments are load.sh's; with none, every subpipeline loads its new files, then the finish,
 # so what an earlier run gave up on is loaded too.
 #
-#   CAPTURES=<folder or s3://...> infra/load-pipeline/load-when-free.sh [load.sh arguments]
+#   CAPTURES=<folder> infra/load-pipeline/load-when-free.sh [load.sh arguments]
 #
 # The load gets a new run label. Exit 2: the wait passed LOAD_WAIT_MINUTES (default 180). Any other exit is load.sh's.
 set -euo pipefail
