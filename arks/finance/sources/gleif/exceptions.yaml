@@ -1,0 +1,69 @@
+# Why an entity reports no accounting parent: every record of GLEIF's reporting exceptions file, for silver alone. One record
+# is one LEI and one parent asked about (direct or ultimate); it may give several reasons and references, a row each.
+# A row is keyed by its place in its record, so a reason a record repeats lands as filed.
+source: gleif.reporting_exceptions
+pass:
+  name: read_exceptions
+  files: '*repex-golden-copy*'
+  context: {publication_count: {fact: publication_count}, published: {fact: published}}
+execution: {profile: source.read, workers: 1, max_artifacts: 1}
+read:
+  format: json
+  limits: {max_bytes: 1048576, max_records: 100}
+  # A record GLEIF marks as deleted (`Extension.gleif:Deletion` holds a value, or `Extension` is not an object) refuses the
+  # file: no record of the publication profiled carries one, and landing it would read as a reason still reported.
+  assertions:
+  # A record with no reason would land no row, and its entity would read as having reported nothing. Every record of the
+  # publication profiled states one.
+  - reason: missing_exception_reason
+    test: {test: {path: ExceptionReason, kind: truthy}}
+  - reason: gleif_deletion_flag
+    test:
+      choose:
+        condition: {test: {path: Extension, kind: object}}
+        then: {test: {path: 'Extension.gleif:Deletion', kind: 'null', path_mode: literal}}
+        else: {test: {path: Extension, kind: 'null'}}
+  context:
+    source_index: {type: integer}
+    publication_count: {type: integer}
+    published: {type: text, max_bytes: 64}
+  tables:
+    parent_exception:
+      key: [lei, category, position]
+      each:
+        nest:
+          each: {values: {path: '.'}}
+          keep: {LEI: entity, ExceptionCategory: parent}
+          then: {values: {path: ExceptionReason}}
+      columns:
+        lei: {text: {path: entity.$, trim: false}}
+        category: {text: {path: parent.$, trim: false}}
+        position: {ordinal: {}}
+        reason: {text: {path: $, trim: false}}
+        published: {context: {name: published}}
+    parent_exception_reference:
+      key: [lei, category, position]
+      each:
+        nest:
+          each: {values: {path: '.'}}
+          keep: {LEI: entity, ExceptionCategory: parent}
+          then: {values: {path: ExceptionReference}}
+      columns:
+        lei: {text: {path: entity.$, trim: false}}
+        category: {text: {path: parent.$, trim: false}}
+        position: {ordinal: {}}
+        reference: {text: {path: $, trim: false}}
+        published: {context: {name: published}}
+  stream:
+    wrapper: exceptions
+    container: zip
+    max_record: 1048576
+    max_records: 10000000
+    max_depth: 64
+    min_integer: -9223372036854775807
+    record_encoding: python
+    ordinal_context: source_index
+    expected_records_context: publication_count
+    partition_bytes: 8388608
+    partition_records: 100000
+    max_output_rows: 10000000

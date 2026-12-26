@@ -3,6 +3,10 @@ tables:
 - layer: silver
   table: adv_custodian
 - layer: silver
+  table: gleif_parent_exception
+- layer: silver
+  table: gleif_parent_exception_reference
+- layer: silver
   table: private_fund_report
 - layer: silver
   table: fund_solicited_adviser

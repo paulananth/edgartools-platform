@@ -148,6 +148,9 @@ records:
 
 silver:
   related_person_is_y_or_n: {fails: [X, y], passes: [Y, N, null]}
+  lei_is_18_letters_or_digits_then_2_check_digits: {fails: [ZZZZ00INVENTED000157, ZZZZ00], passes: [ZZZZ00INVENTED000156]}
+  parent_asked_about_is_the_direct_or_ultimate_accounting_parent: {fails: [INVENTED_PARENT], passes: [DIRECT_ACCOUNTING_CONSOLIDATION_PARENT, ULTIMATE_ACCOUNTING_CONSOLIDATION_PARENT]}
+  reason_is_one_of_the_ten_gleif_exception_codes: {fails: [INVENTED_REASON], passes: [NATURAL_PERSONS, NO_KNOWN_PERSON, CONSENT_NOT_OBTAINED]}
   '*_not_negative': {fails: [-1], passes: [0, 5, null]}
   one_*_per_filing:
     fails: [{rows: [{accession_number: a, form: 10-K, filed: '2025-01-02', fiscal_year_filed: 2024, fiscal_period_filed: FY},
@@ -317,11 +320,6 @@ readings:
       gives: [{type: IS_DIRECTLY_CONSOLIDATED_BY, start: gleif.level1.v1 ZZZZ00INVENTED000156, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2020-01-01T00:00:00+00:00'}]
     - row: {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_ULTIMATELY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: ACCOUNTING_PERIOD}, StartDate: {$: '2019-01-01T00:00:00Z'}}, {PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}
       gives: [{type: IS_ULTIMATELY_CONSOLIDATED_BY, start: gleif.level1.v1 ZZZZ00INVENTED000156, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2020-01-01T00:00:00+00:00'}]
-  gleif.reporting_exceptions.v1:
-    set_aside:
-      _lei: [[invalid_lei_checksum, {LEI: {$: ZZZZ00INVENTED000157}, ExceptionCategory: {$: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT}}]]
-      _deletion: [[gleif_deletion_flag, {LEI: {$: ZZZZ00INVENTED000156}, ExceptionCategory: {$: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT}, Extension: {gleif:Deletion: {$: 'true'}}}]]
-      _category: [[unsupported_exception_category, {LEI: {$: ZZZZ00INVENTED000156}, ExceptionCategory: {$: SOMETHING_ELSE}}]]
   iapd.adv.filings.v2:
     links:
     - row: {filing_id: '117', legal_name: Invented Adviser, crd: '117', custodians: [c1], related_persons: ['0000000118']}

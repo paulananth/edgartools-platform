@@ -1,0 +1,82 @@
+# Silver table of GLEIF's reporting exceptions (ticket data-gaps/20; operator, 2026-12-22: "Agreed"). Straight to silver,
+# never through the merge: an exception creates no Company and no link.
+table: gleif_parent_exception
+definition: "Why an entity reports no accounting parent, one row per reason, from GLEIF reporting exceptions."
+grain: "one row per LEI, parent asked about and reason as filed"
+columns:
+- name: lei
+  type: VARCHAR
+  nullable: false
+  definition: "The Legal Entity Identifier of the entity that reports the exception; the key to its Company."
+  source: "LEI"
+  sensitivity: none
+- name: category
+  type: VARCHAR
+  nullable: false
+  definition: "The parent asked about: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT or ULTIMATE_ACCOUNTING_CONSOLIDATION_PARENT."
+  source: "ExceptionCategory"
+  sensitivity: none
+- name: position
+  type: BIGINT
+  nullable: false
+  definition: "The reason's place among those its record gives for that parent, from 1."
+  source: "the order in the record"
+  sensitivity: none
+- name: reason
+  type: VARCHAR
+  nullable: false
+  definition: "GLEIF's reason code for not reporting that parent, such as NATURAL_PERSONS or NO_KNOWN_PERSON."
+  source: "ExceptionReason"
+  sensitivity: none
+- name: published
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: false
+  definition: "The day of the GLEIF publication that last gave the row. A row older than the newest publication is no longer reported."
+  source: "the date in the file's name"
+  sensitivity: none
+key:
+- lei
+- category
+- position
+links:
+- columns:
+  - lei
+  kinds: [company]
+  identifier: lei
+  to_part: entity
+  source_key: lei
+  # Measured on the publication of 2026-12-21 against the hosted store: 5,494,647 of 6,576,354 rows have a Company.
+  # The rest are entities the Company rule holds back (not active, funds, sole proprietors, government and international bodies,
+  # annulled or duplicate records): all but 2 of 542,459 unmatched LEIs, read from GLEIF's company file.
+  inclusion: 0.83
+time:
+  as_of: published
+  as_at: published
+  event_time: null
+partition: []
+load_mode: upsert
+why: >-
+  A company with no parent link either has a reported reason or reported nothing; this table tells the two apart. Upsert: the
+  file arrives in pieces, so it cannot replace the table, and a row's published day says whether it is still reported.
+dq_checks:
+# Measured on the publication of 2026-12-21 with the writer's own checks (6,576,354 rows): 99 rows (50 LEIs) have a wrong
+# check digit and land flagged; no row fails the other two.
+- id: lei_is_18_letters_or_digits_then_2_check_digits
+  check: identifier
+  column: lei
+  type: lei
+  on_fail: flag
+  why: A mistyped LEI finds no Company, so the company reads as having reported nothing (validity).
+- id: parent_asked_about_is_the_direct_or_ultimate_accounting_parent
+  check: in_set
+  column: category
+  values: [DIRECT_ACCOUNTING_CONSOLIDATION_PARENT, ULTIMATE_ACCOUNTING_CONSOLIDATION_PARENT]
+  on_fail: flag
+  why: A question about direct or ultimate parents would miss a row naming any other parent; GLEIF names these two (validity).
+- id: reason_is_one_of_the_ten_gleif_exception_codes
+  check: in_set
+  column: reason
+  values: [NO_LEI, NATURAL_PERSONS, NON_CONSOLIDATING, NO_KNOWN_PERSON, NON_PUBLIC, BINDING_LEGAL_COMMITMENTS, LEGAL_OBSTACLES,
+    DISCLOSURE_DETRIMENTAL, DETRIMENT_NOT_EXCLUDED, CONSENT_NOT_OBTAINED]
+  on_fail: flag
+  why: An unknown code cannot be explained to a reader; these are the codes of GLEIF's format 2.1, deprecated ones included (validity).

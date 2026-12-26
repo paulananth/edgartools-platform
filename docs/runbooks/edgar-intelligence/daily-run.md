@@ -58,8 +58,8 @@ Each daily run, in this order:
 
    The GLEIF capture downloads each file of the latest golden copy into its own `<family>/daily-<yyyymmdd-hhmm>`, unless that
    folder is complete already: the company records (`gleif`), the relationships (`gleif.relationships`) and the reporting
-   exceptions (`gleif.reporting-exceptions`). `gleif-companies` loads the newest company records and `gleif-parent-links` the
-   newest relationships; no load reads the exceptions. Neither capture nor load refuses a file for its size: a file too large
+   exceptions (`gleif.reporting-exceptions`). `gleif-companies` loads the newest company records, `gleif-parent-links` the
+   newest relationships and `gleif-parent-exceptions` the newest exceptions, into silver. Neither capture nor load refuses a file for its size: a file too large
    for the machine fails on disk space.
 
    Each folder states its facts and revision in `delivery.json` and writes its receipts last: a capture that stops leaves
