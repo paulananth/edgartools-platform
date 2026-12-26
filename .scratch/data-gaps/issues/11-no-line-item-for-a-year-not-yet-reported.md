@@ -1,7 +1,7 @@
 # A year not yet reported has no line items
 
 Type: task
-Status: open
+Status: resolved
 Kind: loader issue
 Blocked by: none
 
@@ -18,5 +18,5 @@ Loader issue: a rule. Read on the hosted store as the catalog reader, 2026-12-20
 - [x] The changed spec registered on the hosted store: `sync_store.py` reports the hosted store in step with main at 03329c9a1 (2026-12-25 21:42 ET)
 - [x] The 437 rows before 1990 stay: 12 companies, 21 amounts, each on or before its filing and filed more than ten years after its period: a period a filing reported, which the rule keeps (read on the hosted store as the catalog reader) (2026-12-20 15:06 ET)
 - [x] A figure filed before its period ended gives no line item: the guard covered opening a year, not choosing a figure. `test_a_figure_filed_before_its_period_ended_is_no_figure` failed first (`Decimal('9.0000000000') != None`); the measures' two-annual-periods check read it too (`test_a_gap_where_the_year_end_moved_is_a_changed_fiscal_year` failed first: "fiscal year changed" for a missing year) (2026-12-25 22:00 ET)
-- [ ] Rebuilt; no line item or measure after the latest reported year: no line item or measure has a fiscal year after 2026, but AutoOntology counts 20 line items whose period ends after the filing that reported it; their rows read and the cause named
+- [x] Rebuilt; no line item or measure after the latest reported year: finishing step of run local-20261225-5 (links and derived both succeeded, 122.6 min); on the hosted store 2,213,612 line items and 3,849,760 measures, none with a fiscal year after 2026, and no line item's period ends after its filing date (it was 20) (2026-12-26 04:16 ET)
 - [x] Learning → skill: company-financials, a period not ended when filed opens no fiscal year (2026-12-20 15:06 ET); a figure filed before its period ended is no figure, in line items and measures alike
