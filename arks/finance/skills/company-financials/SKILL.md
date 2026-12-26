@@ -67,8 +67,9 @@ proof is live only once its own change is proved
   neither are reported, the later one (the new year end). A window that needs a
   year with no annual period gives null with the reason "fiscal year changed",
   and a missing figure in a year that has one gives "missing year".
-- **No year before it ends.** A period that had not ended when it was filed (an amount for a year still to come)
-  opens no fiscal year, so "the latest year" is always one a filing has reported.
+- **No figure before its period ends.** A figure filed before its period ended is what the company expected (an amount
+  for a year still to come, a forecast): it gives no line item and opens no fiscal year, so "the latest year" is always
+  one a filing has reported.
 
 Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.md`, section 1.
 
