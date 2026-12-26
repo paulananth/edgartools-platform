@@ -48,6 +48,24 @@ read:
                         - {case: upper}
                         - {regex_replace: {pattern: '^(NONE|N/A|N\.A\.|NOT APPLICABLE)$', with: ''}}
                         - {regex_replace: {pattern: '[^A-Z0-9]', with: ''}}
+              # The issuer, where a line of the filing names common or ordinary stock: the id of the issuer's stock.
+              stock_of:
+                choose:
+                  condition:
+                    equal:
+                      left:
+                        transform:
+                          value:
+                            concat:
+                            - coalesce: {skip: "null", values: [{join: {path: nonDerivativeTable.nonDerivativeTransaction, item_path: securityTitle.value.$, separator: "|", max_items: 1000}}, {const: {value: ""}}]}
+                            - {const: {value: "|"}}
+                            - coalesce: {skip: "null", values: [{join: {path: nonDerivativeTable.nonDerivativeHolding, item_path: securityTitle.value.$, separator: "|", max_items: 1000}}, {const: {value: ""}}]}
+                          transforms:
+                          - {case: upper}
+                          - {regex_replace: {pattern: '(?s)^.*(COMMON|ORDINARY).*$', with: 'STOCK'}}
+                      right: {const: {value: STOCK}}
+                  then: {object: {fields: {issuer_cik: {text: {path: issuer.issuerCik.$}}}}}
+                  else: {text: {path: NO_SUCH_ELEMENT}}
               symbol:
                 text:
                   path: issuer.issuerTradingSymbol.$

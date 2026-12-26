@@ -30,7 +30,8 @@ fn push(output: &mut String, text: &str) -> Result<(), Rejected> {
     Ok(())
 }
 
-pub(crate) fn read(start: &El, args: &Value) -> Result<Val, Rejected> {
+/// `one_is_a_list`: XML has no arrays, so an element that appears once is a list of one, as `each` reads it.
+pub(crate) fn read(start: &El, args: &Value, one_is_a_list: bool) -> Result<Val, Rejected> {
     let lookup = if setting(args,"path_mode") == Some("literal") { lookup_literal } else { lookup_shape };
     let items = match lookup(start,setting(args,"path").unwrap())? {
         Found::Missing => return Ok(Val::Null),
@@ -40,6 +41,7 @@ pub(crate) fn read(start: &El, args: &Value) -> Result<Val, Rejected> {
             Some(Child::Many(items)) => items.iter().collect(),
             _ => return Err(Rejected::new("join_shape", "Join requires an array")),
         },
+        Found::El(el) if one_is_a_list => vec![el],
         _ => return Err(Rejected::new("join_shape", "Join requires an array")),
     };
     if items.len() as u64 > args["max_items"].as_u64().unwrap() { return Err(Rejected::new("join_limit", "Join exceeds max_items")); }

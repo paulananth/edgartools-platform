@@ -6,6 +6,8 @@ other source names keeps that name. Invented values only.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from bezalel.mdm import adapters
@@ -32,6 +34,32 @@ def test_a_form_4_security_is_named_by_its_company_and_symbol(issuer, symbol, ex
     record = adapters.normalize(row["record"], source_code=CODE, publication=PUBLICATION, policy=files.policy(),
                                 contract=files.source("sec.ownership")["dataset_contracts"][CODE]["contract"])
     assert record["fields"].get("name_of_issuer", {}).get("value") == expected
+
+
+def read_record(body: bytes) -> dict:
+    sgml = submission(document(b"form4.xml", b"<XML>\n" + body + b"</XML>"),
+                      header=b"ACCESSION NUMBER:\t0000000000-26-000001\nFILED AS OF DATE:\t20260106\n")
+    row, = SourceEngine(files.load(FOLDER / "ownership-security-sgml.yaml")).read(sgml).tables["security_record"]
+    return row["record"]
+
+
+def lines(table: str, *titles: str) -> bytes:
+    inner = "".join(f"<{table}><securityTitle><value>{t}</value></securityTitle></{table}>" for t in titles)
+    return f"<nonDerivativeTable>{inner}</nonDerivativeTable>".encode()
+
+
+@pytest.mark.parametrize("table, titles, states_issuer", [
+    ("nonDerivativeTransaction", ["Class A Common Stock"], True),
+    ("nonDerivativeTransaction", ["Series A Preferred Stock", "Ordinary Shares"], True),
+    ("nonDerivativeHolding", ["common stock"], True),
+    ("nonDerivativeTransaction", ["Series A Preferred Stock"], False),
+])
+def test_a_form_4_states_its_issuers_stock_only_where_a_line_names_common_or_ordinary(table, titles, states_issuer):
+    body = re.sub(rb"<nonDerivativeTable>.*</nonDerivativeTable>", lines(table, *titles), filing(symbol="EXW"), flags=re.S)
+    stated = read_record(body).get("stock_of")
+    assert bool(stated) is states_issuer
+    if states_issuer:
+        assert stated["issuer_cik"]
 
 
 def test_another_sources_name_stands_over_the_form_4_name():

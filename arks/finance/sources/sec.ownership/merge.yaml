@@ -171,6 +171,22 @@ security:
 # later filings join. The filing's issuer block states the issuer CIK and the symbol, not the security's title, so those
 # two identify it; the symbol alone is not used, since one ticker names two securities (17,941 ticker and exchange pairs
 # sit on two or more CUSIPs). The rule above runs first.
+# "Find the issuer's stock first" (operator, 2026-12-26; data-gaps 29): a filing naming common or ordinary stock, whose
+# symbol no Security holds, joins the issuer's one common stock; two or more go to review; with none, the rule below
+# creates.
+  - rule_id: form4-security-issuer-stock
+    version: 2026-12-26.1
+    family: exact_name_binding
+    source: sec.ownership.security.v2
+    holder_sources:
+    - openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    key: issuer_stock_id@1
+    cross_reference: issuer_stock
+    on_no_match: wait
+    on_several: review
   - rule_id: form4-security-issuer-symbol
     version: 2026-11-09.1
     family: exact_name_binding
@@ -192,6 +208,10 @@ security:
   - family: binding
     rule_id: form4-security-ticker
     rule_version: 2026-12-07.decided-again-by-its-lookup
+    verdict: bind
+  - family: exact_name_binding
+    rule_id: form4-security-issuer-stock
+    rule_version: 2026-12-26.1
     verdict: bind
   - family: exact_name_binding
     rule_id: form4-security-issuer-symbol

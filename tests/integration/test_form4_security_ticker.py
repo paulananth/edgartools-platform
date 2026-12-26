@@ -93,3 +93,51 @@ def test_a_held_symbol_still_joins_its_security_and_creates_none(database):
     load_creating(database, [openfigi(ONE, "EXA")], [form4("EXA")])
     assert len(securities(database)) == 1
     assert bound(database, FORM4, '["1234567","EXA","Class A Common Stock"]') == bound(database, OPENFIGI, ONE) is not None
+
+
+def stock_policy() -> dict:
+    return policy_layers.with_rules_on(creating_policy(), "security", "form4-security-issuer-stock")
+
+
+def of_issuer(cik: str) -> dict:
+    return {"issuer_stock": adapters.FORMATS["issuer_stock_id@1"]({"issuer_cik": cik})}
+
+
+def stock(cusip: str, ticker: str, cik: str = "1234567") -> dict:
+    record = openfigi(cusip, ticker)
+    return core.source(key=cusip, source_code=OPENFIGI, kind="security", fields=record["fields"],
+                       identifiers={"cusip": cusip, "ticker": ticker}, cross_references=of_issuer(cik),
+                       provenance={"matching": {"found": ["listed"]}})
+
+
+def common_form4(symbol: str, cik: str = "1234567", title: str = "Common Stock") -> dict:
+    record = form4(symbol, title, cik)
+    return core.source(key=f'["{cik}","{symbol}","{title}"]', source_code=FORM4, kind="security", fields={},
+                       cross_references={**record["cross_references"], **of_issuer(cik)})
+
+
+def test_a_filing_under_another_symbol_joins_the_issuers_one_common_stock(database):
+    masters.seed(database.application, [stock(ONE, "EXA")], stock_policy())
+    masters.seed(database.application, [common_form4("EXOLD")], stock_policy())
+    assert len(securities(database)) == 1
+    assert bound(database, FORM4, '["1234567","EXOLD","Common Stock"]') == bound(database, OPENFIGI, ONE) is not None
+
+
+def test_an_issuer_with_two_common_stocks_sends_the_filing_to_review(database):
+    masters.seed(database.application, [stock(ONE, "EXA"), stock(TWO, "EXB")], stock_policy())
+    masters.seed(database.application, [common_form4("EXOLD")], stock_policy())
+    assert len(securities(database)) == 2
+    assert bound(database, FORM4, '["1234567","EXOLD","Common Stock"]') is None
+
+
+def test_an_issuer_with_no_common_stock_still_gets_one_security(database):
+    masters.seed(database.application, [stock(ONE, "EXA", cik="7654321")], stock_policy())
+    masters.seed(database.application, [common_form4("EXOLD")], stock_policy())
+    assert len(securities(database)) == 2
+    assert bound(database, FORM4, '["1234567","EXOLD","Common Stock"]') not in (None, bound(database, OPENFIGI, ONE))
+
+
+def test_a_filing_naming_no_common_stock_in_the_same_load_makes_no_second_security(database):
+    masters.seed(database.application, [stock(ONE, "EXA")], stock_policy())
+    masters.seed(database.application, [common_form4("EXOLD"), form4("EXOLD", "Series A Preferred")], stock_policy())
+    assert len(securities(database)) == 1

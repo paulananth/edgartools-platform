@@ -1,0 +1,11 @@
+# The id of an issuer's common stock: the issuer's id as written. OpenFIGI states it for a common stock whose issuer it
+# knows, a Form 4 for a filing whose lines name common or ordinary stock, so the two meet without a shared symbol.
+# Its format is issuer_stock_id@<version>, and the version is in the id's text: a change is a new version.
+identifier: issuer_stock_id
+version: 1
+description: "The sha256 of the format name and the issuer CIK as written (spaces removed)."
+refusal: invalid_issuer_stock
+made_from:
+  - fields: [issuer_cik]
+    as: written
+hash: sha256

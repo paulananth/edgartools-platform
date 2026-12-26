@@ -1588,7 +1588,7 @@ fn eval(engine: &Engine, context: &Row, lookups: &Lookups, document: &El, item: 
             if fields.is_empty() && args["null_if_empty"].as_bool() == Some(true) { Ok(Val::Null) } else { Ok(Val::Map(fields)) }
         }
         "value" => value::read(scope(document, item, args), args),
-        "join" => join::read(scope(document, item, args), args),
+        "join" => join::read(scope(document, item, args), args, setting(&engine.read, "format") == Some("xml")),
         "lookup" => {
             let key = eval(engine, context, lookups, document, item, ordinal, &args["key"])?;
             reference::read(&engine.read, args, &key)

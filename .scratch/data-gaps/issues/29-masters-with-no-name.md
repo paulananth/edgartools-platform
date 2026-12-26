@@ -76,6 +76,23 @@ exists; the next filing under another symbol makes the next duplicate.
   test_a_form_4_security_is_named_by_its_company_and_symbol, failed first on
   `assert record["fields"].get("name_of_issuer", {}).get("value") == expected` (None); the symbol is as the record keys
   it (letters and digits); another source's name wins: test_another_sources_name_stands_over_the_form_4_name (2026-12-24 23:32 ET)
+- [x] Ruling on the cause (operator, 2026-12-26: "fix the root cause"; "Find the issuer's stock first"): a filing naming
+  common or ordinary stock, whose symbol no Security holds, joins the issuer's one common stock (2026-12-26 12:57 ET)
+- [x] Rule `form4-security-issuer-stock`, both readings stating `issuer_stock`:
+  test_a_filing_under_another_symbol_joins_the_issuers_one_common_stock and the three beside it,
+  test_only_a_common_stock_whose_issuer_is_known_states_the_id_of_its_issuers_stock, rule cases (2026-12-26 12:57 ET)
+- [x] `join` reads a single XML line: test_a_form_4_states_its_issuers_stock_only_where_a_line_names_common_or_ordinary,
+  refused `join_shape` before the fix (2026-12-26 12:57 ET)
+- [x] A later match rule sees an earlier rule's join in the same load:
+  test_a_filing_naming_no_common_stock_in_the_same_load_makes_no_second_security, failed `assert 2 == 1` before (2026-12-26 12:57 ET)
+- [x] Real filings, old reading beside new: 30,312 March 2026 filings, none newly refused, no record differs but the new
+  field; 23,789 name common or ordinary stock, each issuer number 10 digits (2026-12-26 12:57 ET)
+- [x] Quality checks on the title (operator, 2026-12-26: "data quality rules must be written"): filled, and no filler word;
+  the writer's own checks on 86,149 lines flag 0 and 5 (2026-12-26 12:57 ET)
+- [ ] A check that finds a duplicate Security on every load (a Form 4 Security beside its issuer's one common stock): no
+  check type compares two golden records
+- [ ] A filing with no common or ordinary title (6,523 of 30,312) still creates by symbol when no Security holds it
+- [ ] Rule on class letters: the match does not compare them
 - [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
 - [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load
