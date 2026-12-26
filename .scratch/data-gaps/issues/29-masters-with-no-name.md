@@ -100,7 +100,19 @@ exists; the next filing under another symbol makes the next duplicate.
 - [x] A held symbol is joined first, so a symbol never gains a second holder (`form4-security-issuer-symbol-held`):
   test_a_symbol_a_security_already_holds_never_gains_a_second_holder, failed `assert 3 == 1` before;
   a find-only rule may list its own source as a holder (the policy check refused it) (2026-12-26 13:23 ET)
-- [ ] Join the 124: the platform has no step that joins two Securities on a ruling (only the undo of a join)
+- [x] A steward can join two golden records (`mdm steward join`, undone by `steward split`): test_steward_join.py
+  (2026-12-26 14:03 ET)
+- [x] The pairs are picked only where nothing is left to guess (`form4_duplicates.py`):
+  test_form4_duplicates_are_picked_without_guessing.py; on the hosted store, 94 pairs of 1,539 Securities made by
+  Form 4 alone, read-only (2026-12-26 14:03 ET)
+- [ ] Join the pairs on the hosted store
+- Why fewer than the 124 ruled: that count asked only that a filing's share title say common or ordinary stock. The picker
+  also holds out a company with several Securities made by Form 4 or several other named ones, a title naming another
+  instrument or a class, and a named Security that states a class.
+- Known limit: a company's Securities are those an open ISSUED_BY link names (OpenFIGI, N-CEN class, N-PORT), so a
+  class known only from 13F is not counted.
+- `steward split` undoes a join while nothing has loaded since: a later record stays on the survivor. Silver and Gold name
+  the joined-away master until the next load's finish rebuilds the links.
 - [ ] Reload `security_symbols` by forced load, every loaded quarter, so the names reach the hosted store
 - [ ] Deploy the image with the engine's `contains` test before the share classes load
 - [ ] Reload N-CEN share classes, N-CEN funds and N-PORT funds by forced load, every loaded quarter (a fund record

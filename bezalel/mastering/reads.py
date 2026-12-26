@@ -16,6 +16,17 @@ def master_ids(store, source_code: str, keys) -> dict:
     return {subjects[subject]: entity for subject, entity in store.bound(subjects).items()}
 
 
+def held_by(store, source_code: str) -> dict:
+    """{master: [(source code, source key)]}: every record of each live master that holds a record of this source."""
+    found = defaultdict(list)
+    for entity, source, key in store.rows(
+            "select r.entity_id,r.source_code,r.source_key from source_record r join golden_record g "
+            "on g.entity_id=r.entity_id where g.status<>'alias' and r.entity_id in "
+            "(select entity_id from source_record where source_code=%s and entity_id is not null)", [source_code]):
+        found[str(entity)].append((source, key))
+    return dict(found)
+
+
 def sole_holders(store, namespace: str, entity_type: str, values) -> dict:
     """Each value's master of `kind` holding it as its `namespace` identifier, when exactly one does;
     a value no master holds, or several do (a reused ticker), is left out."""

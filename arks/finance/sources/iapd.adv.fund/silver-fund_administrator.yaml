@@ -70,7 +70,7 @@ columns:
   source: Who Sends Statements
   sensitivity: none
 - name: published
-  type: VARCHAR
+  type: TIMESTAMP WITH TIME ZONE
   nullable: false
   definition: The end of the month the bulk file covers, from the run (an ISO 8601 instant).
   source: the run's published fact

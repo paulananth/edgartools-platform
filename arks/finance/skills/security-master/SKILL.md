@@ -90,20 +90,21 @@ CUSIPs, the old one with its last-seen date).
 - **13F adds fields, second**, the same way: look up first, then mint.
 - **N-PORT adds fields.** A holding's record looks up its CUSIP, ISIN or other
   issued identifier; it mints only when none is found.
-- **Form 4** finds its Security, in order: by the trading symbol OpenFIGI
-  gave a Security (`form4-security-ticker`); then by the issuer and symbol a
-  Security already holds (`form4-security-issuer-symbol-held`), so a symbol
-  never gains a second holder; then, where a line names common or ordinary
-  stock and no class, by the issuer's one common stock that
-  OpenFIGI states (`form4-security-issuer-stock`, "Find the issuer's stock
-  first"); then it creates one for the issuer and symbol. Several
-  holders go to review, so OpenFIGI is mastered first. A title naming another
-  instrument or a class is left out: the match compares no class, and a rule
-  does not guess. Its name is "Company/symbol", which stands only where no
-  other source names the Security. The symbol is never an identifier of
-  the Security it finds. A single-valued identifier that fails its shape refuses
-  the whole record, so OpenFIGI's record rule leaves a bond's description in the
-  ticker field empty instead.
+- **Form 4** finds its Security only by the trading symbol OpenFIGI gave a
+  Security (`form4-security-ticker`), so OpenFIGI is mastered first; several
+  holders go to review. A Form 4 identifies its issuer and its insider, not a
+  security: its share title and symbol are related data, so no rule creates a
+  Security from them or joins by the title, and a filing whose symbol no
+  Security holds waits. The symbol is
+  never an identifier of the Security it finds. A single-valued identifier that
+  fails its shape refuses the whole record, so OpenFIGI's record rule leaves a
+  bond's description in the ticker field empty instead.
+
+**Two masters that are one Security are joined by a steward**: `bezalel mdm steward join`
+([MDM Engineering](../../../../skills/mdm-engineering/SKILL.md)); read its count without `--confirm`, then confirm.
+`scripts/form4_duplicates.py` (its header says how to run it, with a read-only login) writes candidate pairs
+of Form 4 Securities to a private file. A candidate is not proof: confirm a pair only where an identifier shows both
+are one Security.
 
 **Load order and Field Survivorship:** OpenFIGI, then 13F, then N-PORT.
 

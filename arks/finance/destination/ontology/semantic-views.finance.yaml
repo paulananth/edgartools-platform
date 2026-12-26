@@ -716,7 +716,7 @@ datasets:
         - silver.fund_solicited_adviser and silver.private_fund_primary_adviser name other advisers, never the reporting one
       - silver.private_fund_report has a row per filing and fund: a share's numerator and denominator count funds, not rows
       - A fund's country is the country column of its report, never its adviser's
-      - published is text, each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare with that text or a range of it
+      - published is a timestamp at midnight UTC of each month's last day, e.g. '2026-03-31T00:00:00+00:00': compare as a time, never as text
       - Counting funds by country, state or place: group every row of the published date by place
         - only a question that says "latest filing" takes one row per fund: the highest filing_id, compared as a number
         - a "state or country" place is COALESCE(NULLIF(state, ''), country), one column; never state and country as two places

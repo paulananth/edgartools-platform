@@ -475,16 +475,6 @@ matching:
   iapd-adv-custodian-bd:
   - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
   - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, identifiers: {bd_number: 8-129}}], record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
-  iapd-adv-custodian-name:
-  - {gives: waits, record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
-  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
-  - {gives: waits, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}, {source: sec.company.v1, key: i, identifiers: {cik: '0000000118'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
-  iapd-adv-custodian-name-form:
-  - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}}
-  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}}
-  iapd-adv-custodian-name-place:
-  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}}
-  - {gives: creates, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4'}}}
   nport-registrant-cik:
   - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
   - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
@@ -589,16 +579,6 @@ matching:
   form4-security-ticker:
   - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
   - {gives: waits, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
-  form4-security-issuer-stock:
-  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
-  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ112}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
-  - {gives: waits, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVB, issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
-  form4-security-issuer-symbol-held:
-  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}, {source: openfigi.security.v4, key: j, identifiers: {cusip: ZZZZZZ112}, matching: {found: found}, references: {issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5', issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
-  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5', issuer_stock: 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'}}}
-  form4-security-issuer-symbol:
-  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
-  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
 
 # The sources in the order their value of the field is shown. All the records are one master's; each source in turn is the
 # first that states the field. `with` holds a record that only ties the others together.
@@ -834,7 +814,7 @@ together:
   - {source: sec.ncen.class.v1, key: ncen, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}, fields: {}}
   masters: [{of: [figi a], shows: Invented A}, {of: [figi b], shows: Invented B}, {of: [form 4], shows: review}, {of: [ncen], shows: review}]
 - kind: security
-  says: a Form 4 and a fund class read before OpenFIGI each create their own Security
+  says: a Form 4 read before OpenFIGI waits and then joins it, and a fund class read before creates its own Security
   field: name_of_issuer
   as_listed: true
   records:
@@ -842,7 +822,7 @@ together:
   - {source: openfigi.security.v4, key: openfigi, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
   - {source: sec.ncen.class.v1, key: ncen, identifiers: {sec_class_id: C000000117}, references: {ticker: INVB}, fields: {}}
   - {source: openfigi.security.v4, key: openfigi b, identifiers: {cusip: ZZZZZZ112, ticker: INVB}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
-  masters: [{of: [form 4], shows: null}, {of: [openfigi], shows: From OpenFIGI}, {of: [ncen], shows: null}, {of: [openfigi b], shows: From OpenFIGI}]
+  masters: [{of: [form 4, openfigi], shows: From OpenFIGI}, {of: [ncen], shows: null}, {of: [openfigi b], shows: From OpenFIGI}]
 - kind: security
   says: a 13F filer's FIGI read before OpenFIGI answers creates its own Security
   field: name_of_issuer

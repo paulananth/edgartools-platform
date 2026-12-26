@@ -29,6 +29,15 @@ standing ruling does not settle a new kind of decision, ask one question
 with a recommendation. Claude asks that decision through the built-in AskUserQuestion tool; switch-on consent stays the operator's own words. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
 always needs separate, explicit operator consent for the exact proven version.
 
+**A rule joins or creates only on what the form identifies.** For each form or feed the data profile says three things:
+its unique identifiers, the relationships it states between them, and its related data (names, titles, symbols, places).
+A rule joins or creates on an identifier the profile shows names one thing. A rule that joins on related data stands
+only by the operator's ruling on a count from real records: how often it joins, how many joins another identifier can
+check, and how often that identifier disagrees. Read the disagreements: a filer can quote another entity's identifier,
+which is the filer's error and not a wrong join. A rule whose joins cannot be checked, or are wrong more often than 5 in
+10,000, is removed. A one-time pick (a list of pairs to join) meets the same test: every value must agree, never any one
+of them.
+
 **A rule never guesses.** It acts only on what the records state: where they do not settle which master, it waits or
 goes to review. **Nothing is claimed about a rule until it has run**, not that the engine can express it, not that two
 sources state one value, not that real files still read:
@@ -353,7 +362,9 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Run `bezalel rules check --source <source>` for each affected source.
+Run `bezalel rules check --source <source>` for each affected source. A changed matching rule is also checked as
+registration checks it (`bezalel.mdm.activation.check_policy` on the committed rules): the source check does not, and
+a merge test that hands its policy straight to the merge skips it.
 A refusal stops this revision; use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
 and the owning tests for a changed Source Extract.
 

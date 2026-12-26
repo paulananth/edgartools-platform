@@ -164,11 +164,21 @@ identifier exists. The save then checks the proposal again under the save
 lock, and a proposal another run has overtaken is proposed again (a few
 tries, then the run stops).
 
+**Two golden records of one thing are joined by a steward.** `bezalel mdm steward join --pairs <private file> --by
+<name> --reason <words> --policy-digest <digest>` counts what it would join, and `--confirm` writes one `merge` decision
+a pair: the older survives with both records and identifiers, and `steward split` undoes it; a record that arrived after the join stays on the survivor, so split before the next load. It refuses two entity
+types, two values of a one-value identifier and a pair a steward split or excluded. A rule that stops new duplicates
+does not move stored ones.
+
 **A wrong consolidation is split by a steward, never edited**. `bezalel mdm steward split
 --merge <decision id> --by <name> --reason <words> --policy-digest <digest>` previews, and `--confirm` writes one
 `reverse` decision that names the merge, in one transaction with the replay of both masters' records. Both masters
 return with their listings and links, and the reversed pair is a Match Exclusion (a later record reaching both goes
 to review). A split merge is refused a second time; `context` shows a master's splits.
+
+**A golden record read whole carries every record that is a member of it**, thousands for a widely held Security.
+A reader that wants a few values asks only about the masters it will use, and closes its transaction before another
+store's long read.
 
 **Then read only what the batch touches,** by key, through an index:
 
@@ -381,15 +391,8 @@ from the installed bundle.
 
 ### A record that carries only a name
 
-- **The name rules (`name_binding`) serve one pair of sources only**: they need a Name Matching and a place test, so
-  a Form ADV custodian named only by its name cannot use them. The rule for it is the `exact_name_binding`
-  family (`bezalel/mdm/matching.py`): a source, its `holder_sources`, `key: name_id@1`, finds
-  and never creates (`on_no_match: wait`, `on_several: review`).
-- **Both sides must carry the name id as a cross-reference** (`name_id@1`, one fold for every source);
-  a holder source that does not map it cannot be found. Adding it is a new contract version, not a new
-  source code; a test's recorded answers are recorded again from the new contract.
-- **A new candidate route changes the routes digest** that every stored record is indexed under
-  (`matching_routes_sha256`); stored records must be reindexed, a rebuild store simply loads again.
+- **A name is not an identifier.** A custodian with only a name waits, and stays a named relationship of the adviser
+  that names it ([Refining Rules](REFINING-RULES.md), "A rule never guesses").
 
 ### A lookup-only route, and the tests that pin rules
 

@@ -16,7 +16,9 @@ descriptions, expose every value, and make it a rule.
 - [ ] After the revenue rebuild: register the changed specs (a definition only, no reload), feed, apply the views
 - [x] `basis` spells the note one way, "excludes amortization": `test_one_note_is_spelled_one_way_in_every_taxonomy` failed first (2026-12-25 22:03 ET)
 - [ ] Line items derived again on the hosted store, with ticket 11's
-- [ ] `published` of the Form ADV fund tables is a date held as text: fix the reading and reload
+- [x] `published` typed as a time with a zone in the 20 Form ADV specs that held it as text (contract and architecture suites) (2026-12-26 11:49 ET)
+- [x] The drop, register and forced reload of the 20 tables are the first step of the ordered load list (ticket 43, row 0), so the change merges without a load (2026-12-26 14:06 ET)
+- [ ] The reload, on the operator's word to load
 - [x] Saved queries: the rules reach the query writer whole, in the organization instruction; the query's SQL is cut at 500 characters (2026-12-24 19:19 ET; live instruction compared with the files)
 - [x] The five longer queries are within 500 characters and a longer one is refused (2026-12-24 19:22 ET; `test_a_model_that_cannot_be_read_whole_is_refused_by_name` failed first: did not raise; reviewed, reviewer: Standards, Spec, GoF)
 - [x] Learning → skill: auto-ontology, "Every value of a code column is shown" (2026-12-24 18:42 ET)
