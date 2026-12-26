@@ -353,7 +353,9 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Run `bezalel rules check --source <source>` for each affected source.
+Run `bezalel rules check --source <source>` for each affected source. A changed matching rule is also checked as
+registration checks it (`bezalel.mdm.activation.check_policy` on the committed rules): the source check does not, and
+a merge test that hands its policy straight to the merge skips it.
 A refusal stops this revision; use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
 and the owning tests for a changed Source Extract.
 

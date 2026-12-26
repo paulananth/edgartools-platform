@@ -301,6 +301,46 @@ def check_source_priorities(policy: dict, records: list[dict]) -> None:
             raise ValueError(f"{entity_type} policy has no source priority for: " + ", ".join(sorted(missing)))
 
 
+def join_refusal(store, settings: Settings, left: str, right: str) -> str | None:
+    """Why a steward may not join these two golden records, or None."""
+    masters = store.master_bodies([left, right])
+    if len(masters) < 2:
+        return "already one" if left == right and masters else "no such master"
+    if any(body.get("status") == "alias" for body in masters.values()):
+        return "already one" if _canonical(masters, left) == _canonical(masters, right) else "a merged-away master"
+    if len({body["kind"] for body in masters.values()}) > 1:
+        return "different entity types"
+    held = quoted._Masters(store, settings, {left, right})
+    if held.kept_apart(left, right):
+        return "a steward split or excluded this pair"
+    if differ := held.differ_on(left, right):
+        return f"two values of {', '.join(sorted(differ))}"
+    return None
+
+
+def _canonical(masters: dict, entity: str) -> str:
+    return masters[entity].get("canonical_id") or entity
+
+
+def join_masters(store, settings: Settings, left: str, right: str, verdict_of) -> str | None:
+    """A steward's join in one transaction: refused as `join_refusal` says, else the older survives with both masters'
+    records and identifiers, and its values are chosen again. `verdict_of(keep, gone)` gives the decision."""
+    try:
+        store.take_lock(settings.entity_type)
+        if refused := join_refusal(store, settings, left, right):
+            store.rollback()
+            return refused
+        keep = store.oldest([left, right])[0]
+        gone = right if keep == left else left
+        merge_masters(store, settings, verdict_of(keep, gone), keep, gone, True)
+        _write_masters(store, settings, [keep], Counter())
+        store.commit()
+        return None
+    except BaseException:
+        store.rollback()
+        raise
+
+
 def refuse_if_split(store, merge_id: str, keep: str, gone: str) -> None:
     if any(d["operation"] == "reverse" and d["target"] == merge_id for d in store.decisions_about([keep, gone])):
         raise ValueError(f"Merge {merge_id} was already split")
