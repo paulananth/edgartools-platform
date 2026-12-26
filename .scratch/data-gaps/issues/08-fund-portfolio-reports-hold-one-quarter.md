@@ -15,7 +15,7 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 
 - [x] The operator decides how many quarters back: all six older quarters captured, October 2024 to March 2026, loaded one quarter's file after another ("agreed" to that recommendation) (2026-12-25 18:34 ET)
 - [ ] Captured and loaded, with the later quarters on the schedule
-- [ ] Reports counted by quarter show no gap
+- [x] Reports counted by quarter show no gap: asked of AutoOntology: portfolio reports held for every calendar quarter from 2024 Q3 to 2026 Q2, about 9K to 14K each; 2026 Q3 is still being filed (2026-12-25 21:42 ET)
 - [x] A later quarter's value stands over an earlier one's, whatever order they were captured in (2026-12-22 12:07 ET): the 2026 second quarter ranked below
   the seven captured later, so the first quarter would have replaced it for a fund the third does not name
   (the order test failed first: `['2026q2', '2026q1', '2026q3']`)
@@ -30,5 +30,5 @@ N-PORT holds the 2026 second-quarter data set only: 14,416 reports. The source a
 - [x] No filing is in two quarter files: 107,197 filings across the eight files the load takes, 107,197 distinct (counted on the captured files) (2026-12-25 19:32 ET)
 - [x] A quarter listed by name counts as captured: the load refused all six, left out of the pattern so as to be listed (`test_a_folder_listed_by_name_and_left_out_by_the_pattern_is_held` failed first: `['2025q1'] == []`) (2026-12-25 19:53 ET)
 - [x] Each quarter states the memory it takes (1.7 GB; one quarter measured at 1.62 GB), so no more start than the machine holds: six started at once on 5.9 GB and one was killed (`test_each_states_the_memory_a_quarter_takes` failed first: `assert None == 1.7`) (2026-12-25 20:36 ET)
-- [ ] Holdings of the six older quarters loaded on the hosted store from this machine
+- [x] Holdings of the six older quarters loaded on the hosted store from this machine: run local-20261225-3 finished all six parts on 2026-12-25 (2026-12-25 21:42 ET)
 - [ ] Learning → skill

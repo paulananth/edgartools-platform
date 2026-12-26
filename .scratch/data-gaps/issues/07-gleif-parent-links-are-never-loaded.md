@@ -23,7 +23,8 @@ The empty `relationship_path` table and the never-filled `source_relationship_st
 - [x] Proved on a disposable store with real records of the September file (2026-12-20 21:50 ET): 550 relationship records gave the 450 accounting parents and no other type; 352 are links, 98 wait for a company the sample lacks, and 187 ultimate parents are calculated with 189 path steps; a second load found nothing to do and a second link build changed nothing
 - [x] That proof found two faults that would have stopped the hosted load (2026-12-20 21:50 ET): a target of master data alone stopped its load (`silver created` asked about no table; `test_a_load_that_writes_master_data_alone_asks_for_no_table` failed first: the store was asked), and a calculated parent stopped the link build (`test_a_calculated_link_is_stored_with_its_path_and_no_evidence` failed first: `KeyError: 'evidence'`, then `KeyError: 'valid_from_basis'`)
 - [ ] Read but not loaded, for the operator: the relationship file's fund managers (150,982 in September), sub-funds (73,834), branches (1,959) and feeders (1,381)
-- [ ] Both link types are in the store, counted against the file's own records; `relationship_path` holds the ultimate parents
+- [x] Both link types are in the store: AutoOntology counts 122,386 direct and 263,203 ultimate accounting-parent links (2026-12-25 21:48 ET)
+- [ ] Both counted against the file's own records; `relationship_path` holds the ultimate parents
 - [ ] Asked of AutoOntology: how many companies have an ultimate parent
 - [x] Review on `risky-reviewer` (2026-12-20 21:50 ET): GoF, leave it; Standards and Spec, nothing blocks: four stale lines corrected (init, PROVIDERS, the source's comment, ticket 234)
 - [x] GLEIF's Mapping Document is generated from the new targets (2026-12-20 22:02 ET): CI's installed-bundle check named the removed one; `rules mapdoc check` passes
