@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -35,7 +36,7 @@ CLOSE = Decimal("0.001")  # an answer may round
 MIDNIGHT = re.compile(r"[T ]00:00:00(?:\.0+)?(?:Z|\+00:00)?$")
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
 # how any answer says the data lacks what was asked, whatever words its question lists
-LACKS = re.compile(r"\bno\b[^.]{0,60}\b(?:are|is) held\b|\bfound no\b|\bholds? no\b|\bcan(?:'t|not) (?:tell|give|say|answer|determine)\b", re.IGNORECASE)
+LACKS = re.compile(r"\bno\b[^.]{0,60}\b(?:are|is) held\b|\b(?:is|are) not held\b|\bfound no\b|\bholds? no\b|\bcan(?:'t|not) (?:tell|give|say|answer|determine)\b", re.IGNORECASE)
 # words of a reply about the model or the query, not about the data: never a reason the data gives
 BROKE = re.compile(r"usage limit|rate limit|timed out|time(?:d)? ?out|\bfailed\b|\b429\b", re.IGNORECASE)
 AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)
@@ -328,12 +329,32 @@ def graded(engine, site, refused, question):
                      "expected": wanted, "answer": answer}
 
 
-def graded_all(engine, site, refused, questions, at_once, wrote):
-    """Each question graded, in the order given. `wrote` gets the results at the start and after each answer, the unanswered ones waiting."""
+def missed_before(folder):
+    """The questions any saved run in the folder did not get right: the ones a change is most likely to have missed."""
+    return {each["question"] for saved in Path(folder).glob("answers-*.json") for each in json.loads(saved.read_text())
+            if each["verdict"] not in ("right", "waiting")}
+
+
+def graded_all(engine, site, refused, questions, at_once, wrote, stop_at_misses=0, first=frozenset()):
+    """Each question graded, those in `first` asked before the rest, the results in the order given. `wrote` gets the results at the start and after each answer, the unanswered ones waiting.
+    With `stop_at_misses`, no question is asked once that many answers are not right; those left stay waiting."""
     results = [{"question": each["question"], "view": each["view"], "kind": each.get("kind"), "verdict": "waiting"} for each in questions]
     wrote(results)
+    misses, enough = [], threading.Event()
+
+    def ask(place):
+        if enough.is_set():
+            return results[place]
+        result = graded(engine, site, refused, questions[place])
+        if stop_at_misses and result["verdict"] != "right":
+            misses.append(place)
+            if len(misses) >= stop_at_misses:
+                enough.set()
+        return result
+
     with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
-        asked = {pool.submit(graded, engine, site, refused, question): place for place, question in enumerate(questions)}
+        order = sorted(range(len(questions)), key=lambda place: questions[place]["question"] not in first)
+        asked = {pool.submit(ask, place): place for place in order}
         for done in concurrent.futures.as_completed(asked):
             results[asked[done]] = done.result()
             wrote(results)
@@ -350,6 +371,8 @@ def main(argv=None):
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--missed", type=Path, metavar="RUN", help="Ask only what this saved run of every question did not get right")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
+    parser.add_argument("--stop-at-misses", type=int, default=0, metavar="COUNT",
+                        help="With --out: ask first what a saved run missed, and nothing more once COUNT answers are not right")
     parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
     parser.add_argument("--joins", action="store_true", help="With --probe: ask about the semantic model's joins instead")
     parser.add_argument("--stores", default="master,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
@@ -413,7 +436,8 @@ def grades(site, feed, args):
 
                 question_dashboard.write(args.dashboard)
 
-        results = graded_all(engine, site, feed.Refused, questions, args.at_once, wrote)
+        results = graded_all(engine, site, feed.Refused, questions, args.at_once, wrote, args.stop_at_misses,
+                             missed_before(args.out) if args.stop_at_misses else frozenset())
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     for each in results:

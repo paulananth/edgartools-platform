@@ -169,6 +169,13 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   Count with the field the code reads, not a neighbour that looks the same,
   and give every number with where it was measured; an estimate says so.
 
+**True data only** (operator, 2026-12-25: "never invent any data to wherever it needed to be bezalel always provides
+wisdom with true data")
+- Every figure, name, date and fact given anywhere (an answer, a chart, a story, a report, a question's expected rows)
+  comes from a source that can be named. Never invent, fill in or assume one.
+- What the data lacks is said, beside the figure it touches. An estimate is called an estimate, with what it rests on.
+- Invented values appear only in tests and committed examples, where they are marked invented.
+
 **Merging**
 - Merge when every CI check is green and the PR is ready, without asking
   ("Talking with the operator", below). Watch CI, merge on green, and report
