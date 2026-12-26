@@ -12,7 +12,7 @@ table holds a `body`. All five tables, not the golden record alone.
 ## Checklist
 
 - [x] What each of the five bodies holds, from the code that writes it: every key, one or many, and who reads it (see "What the bodies hold": code search, and a sampled count on the hosted store as `ops_reader`) (2026-12-26 12:19 ET)
-- [ ] The tables and columns, one design for all five, shown to the operator before code
+- [x] The tables and columns, one design for all five, shown to the operator before code (in chat; the operator answered with the order below) (2026-12-26 12:26 ET)
 - [ ] The merge stage writes and reads them; the master views, Gold and the held-back report read columns
 - [ ] Every existing store brought to the new tables
 - [ ] Learning → skill: MASTER-FIELDS.md holds "no JSON text column" in place of its stored-text rule
@@ -89,6 +89,8 @@ Checked against every entity type (hosted store, reader login, 2026-12-24):
 Checked while building, before the tables are final: the keys of each body against its builder (the sample holds only
 what has happened so far); the types of a relationship's `held`, `on` and `scope`; and that two copies of one revision,
 one read back and one delivered again, are still seen as the same record.
+
+Order (operator, 2026-12-26): build and conversion come "after the ticket 43 loads, as you recommend".
 
 The build is held unmerged, as a draft pull request: every merge to `main` builds the loader image, and a load from that
 image stops until the hosted store has these tables (ticket 43).
