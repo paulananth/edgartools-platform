@@ -29,6 +29,18 @@ standing ruling does not settle a new kind of decision, ask one question
 with a recommendation. Claude asks that decision through the built-in AskUserQuestion tool; switch-on consent stays the operator's own words. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
 always needs separate, explicit operator consent for the exact proven version.
 
+**A rule never guesses.** It acts only on what the records state: where they do not settle which master, it waits or
+goes to review. **Nothing is claimed about a rule until it has run**, not that the engine can express it, not that two
+sources state one value, not that real files still read:
+
+- run the real reading on invented input before saying configuration can do it;
+- where two sources must state one value to meet, a test runs both real readings; a matching case that types the value
+  by hand proves only the match;
+- before a rule is set, read real captured files with it: count the files it refuses and the records that state what
+  the rule rests on;
+- measure how often the new match disagrees with a match already trusted, and put that number in the choice given to
+  the operator.
+
 ## Start here: refine one configured part
 
 1. **Pin the starting point.** For interrupted work, [resume the revision](#resume-a-live-revision).
