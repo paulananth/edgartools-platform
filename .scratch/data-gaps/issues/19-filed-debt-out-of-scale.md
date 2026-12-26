@@ -1,7 +1,7 @@
 # Total debt that is out of scale or breaks between years
 
 Type: task
-Status: open
+Status: resolved
 Kind: data quality
 Blocked by: none
 

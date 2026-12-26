@@ -55,7 +55,6 @@ flags:
   - {flag: includes impairment, match: broad}
   - {flag: continuing operations, match: narrow}
   - {flag: excludes amortization, match: narrow}
-  - {flag: excludes amortisation, match: narrow}
   - {flag: cash only, match: narrow}
   - {flag: cover-page date, match: close}
   - {flag: larger total filed, match: close}
@@ -169,7 +168,7 @@ entries:
   - {line_item: da, taxonomy: ifrs-full, position: 1, concept: DepreciationAndAmortisationExpense}
   - {line_item: da, taxonomy: ifrs-full, position: 2, concept: AdjustmentsForDepreciationAndAmortisationExpense}
   - {line_item: da, taxonomy: ifrs-full, position: 3, concept: DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss, flag: includes impairment}
-  - {line_item: da, taxonomy: ifrs-full, position: 4, concept: DepreciationExpense, flag: excludes amortisation}
+  - {line_item: da, taxonomy: ifrs-full, position: 4, concept: DepreciationExpense, flag: excludes amortization}
   - {line_item: dividends_paid, taxonomy: us-gaap, position: 1, concept: PaymentsOfDividendsCommonStock}
   - {line_item: dividends_paid, taxonomy: us-gaap, position: 2, concept: PaymentsOfDividends}
   # Ordinary dividends alone (data-gaps 34): last, so it fills a year no other concept does.

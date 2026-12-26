@@ -39,6 +39,8 @@ DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGN
 LACKS = re.compile(r"\bno\b[^.]{0,60}\b(?:are|is) held\b|\b(?:is|are) not held\b|\bfound no\b|\bholds? no\b|\bcan(?:'t|not) (?:tell|give|say|answer|determine)\b", re.IGNORECASE)
 # words of a reply about the model or the query, not about the data: never a reason the data gives
 BROKE = re.compile(r"usage limit|rate limit|timed out|time(?:d)? ?out|\bfailed\b|\b429\b", re.IGNORECASE)
+# The service itself failed, whatever reason the text goes on to give
+DOWN = re.compile(r"service (?:is )?(?:temporarily )?unavailable|try (?:again )?later|usage limit|rate limit|\b429\b", re.IGNORECASE)
 AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)
 
 
@@ -90,26 +92,36 @@ def figure(value):
     return isinstance(value, (int, float, Decimal)) or (isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?(E[+-]?\d+)?", value) is not None)
 
 
-def held_by(wanted, row):
-    """Whether the row holds each wanted value in a place of its own, figures in the store's order and names in the store's order:
-    an answer may hold more, and may set a name before or after its figures."""
-    for kind in (True, False):
-        places = iter(row)
-        if not all(any(same(value, held) for held in places) for value in wanted if figure(value) is kind):
-            return False
-    return True
+def columns_of(wanted, rows):
+    """For each way the answer's columns can stand for the store's, the same for every row, which rows hold which: figures in
+    the store's order and names in the store's order, an empty figure in its place; an answer may hold more, and may set a
+    name before or after its figures. A choice no rows can fill is dropped before another column is added to it."""
+    places, wide = range(len(wanted[0])), range(min(len(row) for row in rows))
+    holds = [[[[same(each[place], row[at]) for row in rows] for each in wanted] for at in wide] for place in places]
+    numeric = [all(each[place] is None or figure(each[place]) for each in wanted) for place in places]
+
+    def chosen(taken, so_far):
+        place = len(taken)
+        if place == len(wanted[0]):
+            yield so_far
+            return
+        after = max((at for one, at in enumerate(taken) if numeric[one] is numeric[place]), default=-1)
+        for at in wide[after + 1:]:
+            if at not in taken:
+                both = [[was and now for was, now in zip(left, right)] for left, right in zip(so_far, holds[place][at])]
+                if matched(both):
+                    yield from chosen((*taken, at), both)
+
+    yield from chosen((), [[True] * len(rows) for _ in wanted])
 
 
-def paired(wanted, rows):
-    """Whether each wanted row has a row of its own among as many rows, in any order. A wanted row that finds its rows taken moves
-    their holders to other rows, so many alike rows cost no more than a few."""
-    if len(wanted) != len(rows):
-        return False
-    holds = [[held_by(each, row) for row in rows] for each in wanted]
+def matched(holds):
+    """Whether each wanted row has a row of its own, in any order. A wanted row that finds its rows taken moves their holders to
+    other rows, so many alike rows cost no more than a few."""
     taker = {}
 
     def place(one, seen):
-        for at in range(len(rows)):
+        for at in range(len(holds)):
             if holds[one][at] and at not in seen:
                 seen.add(at)
                 if at not in taker or place(taker[at], seen):
@@ -117,7 +129,16 @@ def paired(wanted, rows):
                     return True
         return False
 
-    return all(place(one, set()) for one in range(len(wanted)))
+    return all(place(one, set()) for one in range(len(holds)))
+
+
+def paired(wanted, rows):
+    """Whether each wanted row has a row of its own among as many rows, read from the same columns throughout."""
+    if len(wanted) != len(rows):
+        return False
+    if not wanted:
+        return True
+    return next(columns_of(wanted, rows), None) is not None
 
 
 def admits(text, says):
@@ -136,7 +157,8 @@ def verdict(question, wanted, answer):
         return "no answer"
     if question.get("declines"):
         valued = AMOUNT.search(answer["text"]) or any(value is not None for row in answer["rows"] for value in row.values())
-        return "wrong" if valued else "right" if told or (LACKS.search(answer["text"]) and not BROKE.search(answer["text"])) else "no answer"
+        gave_reason = not DOWN.search(answer["text"]) and (told or (LACKS.search(answer["text"]) and not BROKE.search(answer["text"])))
+        return "wrong" if valued else "right" if gave_reason else "no answer"
     if not answer["sql"]:
         return "no answer"
     if not paired(wanted, [list(row.values()) for row in answer["rows"]]):

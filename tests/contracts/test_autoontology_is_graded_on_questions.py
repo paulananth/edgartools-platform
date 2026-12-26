@@ -40,6 +40,10 @@ def answered(rows, sql="SELECT 1", text="Two wards."):
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T00:00:00.000", "n": 4}], "right"),  # a day may carry midnight
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-30T00:00:00.000", "n": 4}], "wrong"),
     ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T09:30:00", "n": 4}], "wrong"),  # another time is no day
+    ([("North", 100, None)], [{"w": "North", "a": None, "b": 100}], "wrong"),  # an empty figure has its place too
+    ([("North", 100, None)], [{"w": "North", "a": 100, "b": None}], "right"),
+    ([("North", 12), ("South", 9)], [{"w": "North", "rank": 12, "beds": 3}, {"w": "South", "rank": 1, "beds": 9}], "wrong"),  # one column answers each
+    ([("North", 12), ("South", 9)], [{"rank": 1, "w": "North", "beds": 12}, {"rank": 2, "w": "South", "beds": 9}], "right"),
     ([], [], "right"),
     ([], [{"n": 5}], "wrong"),
 ])
@@ -285,3 +289,31 @@ def test_an_identifier_keeps_its_zeros():
     assert not asking.same("0001234", 1234)
     assert asking.same("0001234", "0001234")
     assert asking.same("0.50", 0.5)  # a figure the store holds as text is still a figure
+
+
+def test_a_wide_answer_is_graded_in_seconds():
+    """Many columns that repeat the same few values: the columns that cannot work are dropped early."""
+    wanted = [tuple((row * step) % 5 for step in (1, 2, 3, 4, 1)) for row in range(100)]
+    rows = [{f"c{column}": (row * (column % 4 + 1)) % 5 for column in range(12)} for row in range(100)]
+    rows[7]["c4"] = rows[7]["c0"] = 9
+    began = time.monotonic()
+    assert asking.verdict({"sql": "..."}, wanted, {"sql": "q", "text": "", "rows": rows}) == "wrong"
+    assert time.monotonic() - began < 20
+
+
+@pytest.mark.parametrize("text", ["Based on available data, Ward A rose the most.", "The service is unavailable, please try later."])
+def test_no_declared_question_that_declines_passes_an_invented_name_or_a_failed_answer(text):
+    """The declared words of each are the data's own reason, never words any answer may hold."""
+    declared = [each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                for each in asking.declared_questions(path) if each.get("declines")]
+    assert declared
+    for each in declared:
+        assert asking.verdict(each, None, asking.answer_of(answered(None, sql="", text=text))) != "right", each["question"]
+
+
+@pytest.mark.parametrize("text", ["The available data shows no revenue for 2040.",
+                                  "That filing failed validation, so there is no forecast."])
+def test_a_declared_reason_stands_though_it_speaks_of_a_failure_in_the_data(text):
+    question = next(each for path in ROOT.glob("arks/*/destination/ontology/questions.*.yaml")
+                    for each in asking.declared_questions(path) if each.get("declines") and "2040" in each["question"])
+    assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text=text))) == "right"

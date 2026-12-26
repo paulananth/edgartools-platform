@@ -134,6 +134,14 @@ FACTS = [
 ]
 
 
+# Filed in June for a year that ended in December: what the company expected, never that year's figure.
+FACTS.append(year_2025(US, "PaymentsForRepurchaseOfCommonStock", 9, accession_number="0000000001-25-000007", filed="2025-06-01"))
+
+
+# A depreciation figure that leaves amortisation out, filed under the international standard.
+FACTS.append(year_2025(EU, "DepreciationExpense", 4, taxonomy="ifrs-full", unit="EUR", accession_number="0000000003-26-000001"))
+
+
 @pytest.fixture(params=["each", "together"])
 def built(postgres, request):
     """Both tables built by the builds their specs declare (`derived.run`), each alone or from one evaluation of the
@@ -243,6 +251,17 @@ def test_a_proxy_statement_gives_no_figure(built):
     income, tax = rows[(US, 2025, "net_income")], rows[(US, 2025, "income_tax")]
     assert (income["line_item_amount"], income["accession_number"]) == (Decimal(12), "0000000001-27-000001")
     assert (tax["line_item_amount"], tax["null_reason"]) == (None, "no concept filed")
+
+
+def test_a_figure_filed_before_its_period_ended_is_no_figure(built):
+    _, rows = built
+    buybacks = rows[(US, 2025, "buybacks")]
+    assert (buybacks["line_item_amount"], buybacks["null_reason"], buybacks["input_rows"]) == (None, "no concept filed", [])
+
+
+def test_one_note_is_spelled_one_way_in_every_taxonomy(built):
+    _, rows = built
+    assert rows[(EU, 2025, "da")]["basis"] == "excludes amortization"
 
 
 def test_computed_values_are_exact_and_name_their_inputs(built):
