@@ -24,6 +24,12 @@ its details. So a target that reads a report's details takes them from every lat
 of the period; a report list loaded from all files beside details loaded from one leaves amended reports empty. After the
 load, count the latest reports that have no details, by filing quarter: none is the pass.
 
+## Several periods at once
+
+One subpipeline loads its deliveries one after another, on one lane. A backfill of several periods whose rows are written by
+each filing's own key takes one subpipeline for each period, each `concurrent: true`, so the lanes take them together. A
+master load stays one subpipeline: its periods merge into the same masters.
+
 ## Capture only the approved scope
 
 - Use [Data Profiling](../data-profiling/SKILL.md) to distinguish user-facing identifier masking from an acquisition exclusion.

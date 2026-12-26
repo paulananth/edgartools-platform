@@ -596,10 +596,63 @@ subpipelines:
   minutes: 30
   attempts: 3
 - name: nport-security-silver
+  concurrent: true
   priority: 2
   source: sec.nport.security
   target: silver
+  input: [2026q2, quarterly]
   minutes: 240
+  attempts: 3
+  # One part for each quarter before the second of 2026, so the lanes take them together. They run together
+  # (`concurrent: true`): a holding's row is written by its own filing's key, and a filing is in one quarter's file.
+  # Each part is written out: this file has no loop, and the parts share the one loader.
+- name: nport-security-silver-part-1
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2024q4]
+  minutes: 120
+  attempts: 3
+- name: nport-security-silver-part-2
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2025q1]
+  minutes: 120
+  attempts: 3
+- name: nport-security-silver-part-3
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2025q2]
+  minutes: 120
+  attempts: 3
+- name: nport-security-silver-part-4
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2025q3]
+  minutes: 120
+  attempts: 3
+- name: nport-security-silver-part-5
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2025q4]
+  minutes: 120
+  attempts: 3
+- name: nport-security-silver-part-6
+  concurrent: true
+  priority: 2
+  source: sec.nport.security
+  target: silver
+  input: [2026q1]
+  minutes: 120
   attempts: 3
 - name: nport-fund-silver
   source: sec.nport.fund

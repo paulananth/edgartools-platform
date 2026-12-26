@@ -497,6 +497,25 @@ def test_the_same_rows_delivered_by_two_deliveries_at_once_land_once(stores):
     assert sum(r["inserted"] for r in results.values()) == 3  # each row landed once, whichever delivery got it
 
 
+def test_two_upserts_of_different_keys_at_once_leave_the_rows_they_leave_in_turn(stores):
+    import threading
+
+    owner, runtime = stores
+    silver.register(owner, visit_spec(load_mode="upsert"), runtime_role=RUNTIME)
+    sink = PostgresSink(runtime)
+    spec = sink.spec("visit")
+    first, second, third = visits()
+    results = {}
+    threads = [threading.Thread(target=_deliver, args=(sink, spec, rows, results, name))
+               for name, rows in (("a", [first]), ("b", [second, third]))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(60)
+    assert (results["a"]["inserted"], results["b"]["inserted"]) == (1, 2), results
+    assert sorted(table(runtime)) == [1, 2, 3]
+
+
 def test_two_deliveries_changing_the_same_rows_in_opposite_orders_refuse_the_one_the_database_ends(stores):
     """A deadlock between a delivery's updates and another merge's is refused in words ("deliver again"), and the other merge lands."""
     import threading
